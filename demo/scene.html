@@ -1,0 +1,189 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Ekagra demo</title>
+<style>
+  html, body { margin: 0; padding: 0; }
+  body { width: 1920px; height: 1080px; overflow: hidden; position: relative; background: #0B0912;
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif; color: #F6F3FA; }
+  .bg { position: absolute; inset: -10%; background:
+      radial-gradient(55% 55% at 10% 10%, rgba(124,77,255,.42) 0%, transparent 62%),
+      radial-gradient(45% 45% at 92% 8%, rgba(76,201,196,.30) 0%, transparent 70%),
+      radial-gradient(60% 55% at 96% 100%, rgba(255,122,89,.55) 0%, transparent 66%),
+      radial-gradient(40% 40% at 4% 100%, rgba(255,92,147,.25) 0%, transparent 70%),
+      #0B0912; }
+  .grain { position: absolute; inset: 0; opacity: .05; background-image: radial-gradient(rgba(255,255,255,.9) 1px, transparent 1px); background-size: 6px 6px; }
+  .abs { position: absolute; left: 0; top: 0; will-change: transform, opacity, filter; }
+  .mono { font-family: "SF Mono", Menlo, monospace; }
+
+  #logo { display: flex; align-items: center; gap: 36px; }
+  #logo img { width: 160px; height: 160px; filter: drop-shadow(0 24px 50px rgba(255,122,89,.35)); }
+  #logo .word { font-family: Baskerville, "Baskerville Old Face", serif; font-weight: 600; font-size: 124px; letter-spacing: -1px; }
+  #tag { font-size: 22px; letter-spacing: 7px; text-transform: uppercase; color: #CFC8DC; white-space: nowrap; }
+
+  #stage { width: 1920px; height: 1080px; perspective: 2400px; }
+  #mac { width: 1120px; height: 724px; transform-style: preserve-3d; transform-origin: 50% 50%; }
+  .bezel { position: absolute; inset: 0; border-radius: 30px; background: linear-gradient(150deg, #2c2a33, #0f0e13 45%, #24222b); padding: 16px; box-sizing: border-box;
+    box-shadow: 0 70px 130px rgba(0,0,0,.6), 0 0 0 2px rgba(255,255,255,.08) inset; }
+  .display { position: relative; width: 100%; height: 100%; border-radius: 16px; overflow: hidden; background: #000; }
+  .display img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
+  .glare { position: absolute; inset: 16px; border-radius: 16px; background: linear-gradient(115deg, rgba(255,255,255,.12), transparent 32%); pointer-events: none; }
+
+  .card { filter: drop-shadow(0 30px 50px rgba(0,0,0,.5)); border-radius: 26px; }
+  .chip { font-size: 22px; letter-spacing: 3px; padding: 16px 26px; border-radius: 99px;
+    background: rgba(20,16,30,.55); border: 1px solid rgba(255,255,255,.16); white-space: nowrap; display: flex; align-items: center; gap: 14px; }
+  .chip i { width: 12px; height: 12px; border-radius: 50%; background: #FF7A59; box-shadow: 0 0 14px #FF7A59; }
+  .chip kbd { font-family: inherit; font-weight: 600; letter-spacing: 1px; }
+  .head { font-size: 74px; font-weight: 700; letter-spacing: -2px; line-height: 1.04; white-space: nowrap; }
+  .sub { font-size: 22px; letter-spacing: 4px; text-transform: uppercase; color: #B7AFC6; margin-top: 24px; white-space: nowrap; }
+
+  #rail { height: 560px; display: flex; gap: 34px; }
+  .lens { width: 300px; flex: none; }
+  .lens .win { width: 300px; height: 429px; border-radius: 26px; overflow: hidden; box-shadow: 0 40px 80px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.12); }
+  .lens img { width: 100%; display: block; }
+  .lens .name { margin-top: 22px; text-align: center; font-size: 20px; letter-spacing: 4px; text-transform: uppercase; color: #D9D2E6; }
+  .lens .name b { display: block; font-weight: 400; font-size: 15px; letter-spacing: 3px; color: #8E86A0; margin-top: 6px; }
+  .shot { border-radius: 22px; box-shadow: 0 50px 100px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.1); }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="grain"></div>
+
+<div id="stage" class="abs">
+  <div id="mac" class="abs">
+    <div class="bezel"><div class="display">
+      <img id="d_panel" src="assets/screen-panel.jpg">
+      <img id="d_break" src="assets/screen-break.jpg">
+    </div></div>
+    <div class="glare"></div>
+  </div>
+</div>
+
+<img id="headsup" class="abs card" src="assets/headsup.jpg" width="520" style="border-radius:30px">
+<img id="menu" class="abs card" src="assets/menu.jpg" width="340">
+
+<div id="chip1" class="abs chip"><i></i><kbd>⌃⌥Space</kbd>&nbsp;starts it from any app</div>
+<div id="chip2" class="abs chip"><i></i>A heads-up 10 seconds before</div>
+<div id="chip3" class="abs chip"><i></i>Esc always gets you out</div>
+
+<div id="copyA" class="abs"><div class="head">A quiet timer<br>in your menu bar.</div><div class="sub">Focus · break · repeat</div></div>
+<div id="copyB" class="abs"><div class="head">Breaks that<br>actually happen.</div><div class="sub">Full screen, never locked</div></div>
+<div id="copyC" class="abs"><div class="head">Six themes. Light and dark.</div></div>
+<div id="copyD" class="abs"><div class="head">Your keys.<br>Your look.</div><div class="sub">No Accessibility permission</div></div>
+
+<div id="rail" class="abs"></div>
+
+<img id="setLook" class="abs shot" src="assets/settings-look.jpg" width="600">
+<img id="setKeys" class="abs shot" src="assets/settings-shortcuts.jpg" width="780">
+
+<div id="logo" class="abs"><img src="assets/icon.png"><div class="word">Ekagra</div></div>
+<div id="tag" class="abs">One-pointed focus for your Mac</div>
+<div id="tag2" class="abs" style="font-size:20px;letter-spacing:5px;text-transform:uppercase;color:#A79FB8;white-space:nowrap">On your Mac · iCloud sync optional · no account</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, k) => a + (b - a) * k;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+const easeInOut = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const back = k => { const c = 1.5; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+function set(el, x, y, { s = 1, o = 1, blur = 0 } = {}) {
+  el.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+  el.style.opacity = o;
+  el.style.filter = blur ? `blur(${blur}px)` : '';
+}
+const size = el => [el.offsetWidth, el.offsetHeight];
+
+// The theme rail: the panel under its menu-bar item, in every theme.
+const THEMES = [
+  ['aurora', 'Aurora Glass', 'dark'], ['appleGlass', 'Apple Glass', 'light'], ['ink', 'Ink', 'light'],
+  ['midnight', 'Midnight', 'dark'], ['forest', 'Forest', 'light'], ['highContrast', 'High Contrast', 'dark'],
+];
+$('rail').innerHTML = THEMES.map(([id, name, mode]) =>
+  `<div class="lens" id="l_${id}"><div class="win"><img src="assets/panel-${id}.jpg"></div><div class="name">${name}<b>${mode}</b></div></div>`).join('');
+
+window.DURATION = 24;
+window.render = function (t) {
+  // --- Logo: intro 0–2.8, outro 21–24
+  const inK = easeOut(seg(t, 0.2, 1.4)), outK = seg(t, 2.2, 2.9), endK = easeOut(seg(t, 21.2, 22.3));
+  const logo = $('logo'), tag = $('tag'), tag2 = $('tag2');
+  const [lw, lh] = size(logo), [tw] = size(tag), [t2w] = size(tag2);
+  const intro = t < 12;
+  const lo = intro ? inK * (1 - outK) : endK;
+  const ls = intro ? lerp(0.84, 1, inK) * lerp(1, 0.92, outK) : lerp(0.9, 1, endK);
+  set(logo, 960 - lw * ls / 2, 450 - lh * ls / 2, { s: ls, o: lo, blur: intro ? (1 - inK) * 18 + outK * 14 : (1 - endK) * 18 });
+  const tagK = intro ? easeOut(seg(t, 0.9, 1.9)) * (1 - outK) : 0;
+  set(tag, 960 - tw / 2, 590 + (1 - tagK) * 20, { o: tagK });
+  const t2K = easeOut(seg(t, 21.8, 22.8));
+  set(tag2, 960 - t2w / 2, 590 + (1 - t2K) * 20, { o: t2K });
+
+  // --- The Mac display: rises 2.6–3.9, zooms into the panel 5.0–7.6, back out 8.6–9.6, leaves 12.4–13.2
+  const mac = $('mac');
+  const enter = easeOut(seg(t, 2.6, 3.9)), leave = easeInOut(seg(t, 12.3, 13.1));
+  const ry = lerp(-24, -9, enter) + Math.sin(t * 0.5) * 2.5;
+  const rx = lerp(24, 5, enter) + Math.sin(t * 0.4) * 1.2;
+  mac.style.transform = `translate(${720}px, ${lerp(1150, 190, enter) + leave * 1100}px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${lerp(.86, 1, enter)})`;
+  mac.style.opacity = enter * (1 - leave);
+  // Zoom inside the display towards the panel at top-right (panel centre ≈ 79% x, 36% y of the screen).
+  const zin = easeInOut(seg(t, 5.0, 7.6)), zout = easeInOut(seg(t, 8.6, 9.6));
+  const z = lerp(1, 1.8, zin * (1 - zout));
+  const W = 1088, H = 692, fx = 0.79 * W, fy = 0.42 * H;
+  const zx = (W / 2 - fx * z) * (zin * (1 - zout)) + (1 - zin * (1 - zout)) * 0, zy = (H / 2 - fy * z) * (zin * (1 - zout));
+  const tf = `translate(${clamp(zx, W - W * z, 0)}px, ${clamp(zy, H - H * z, 0)}px) scale(${z})`;
+  const brk = easeInOut(seg(t, 10.0, 10.6));
+  $('d_panel').style.transform = tf; $('d_panel').style.opacity = 1;
+  $('d_break').style.transform = `scale(${lerp(1.06, 1, brk)})`; $('d_break').style.transformOrigin = '50% 50%';
+  $('d_break').style.opacity = brk;
+
+  // --- Copy
+  const copyA = $('copyA'), aIn = easeOut(seg(t, 3.2, 4.2)), aOut = easeInOut(seg(t, 8.5, 9.1));
+  set(copyA, 150 - aOut * 50, 330 + (1 - aIn) * 40, { o: aIn * (1 - aOut) });
+  const copyB = $('copyB'), bIn = easeOut(seg(t, 10.5, 11.2)), bOut = easeInOut(seg(t, 12.2, 12.8));
+  set(copyB, 150 - bOut * 50, 330 + (1 - bIn) * 40, { o: bIn * (1 - bOut) });
+  const copyC = $('copyC'), cIn = easeOut(seg(t, 13.0, 13.8)), cOut = easeInOut(seg(t, 17.3, 17.9));
+  const [cw] = size(copyC);
+  set(copyC, 960 - cw / 2, 90 + (1 - cIn) * 30, { o: cIn * (1 - cOut) });
+  const copyD = $('copyD'), dIn = easeOut(seg(t, 18.0, 18.8)), dOut = easeInOut(seg(t, 20.6, 21.2));
+  set(copyD, 150 - dOut * 50, 360 + (1 - dIn) * 40, { o: dIn * (1 - dOut) });
+
+  // --- Chips
+  const chip = (id, a, b, x, y) => {
+    const k = easeOut(seg(t, a, a + 0.5)) * (1 - easeInOut(seg(t, b, b + 0.4)));
+    set($(id), x, y + (1 - k) * 16, { o: k });
+  };
+  chip('chip1', 6.0, 8.4, 150, 660);
+  chip('chip2', 9.2, 10.1, 150, 660);
+  chip('chip3', 11.0, 12.2, 150, 660);
+
+  // --- Heads-up card and right-click menu float beside the display
+  const pop = a => { const k = seg(t, a, a + 0.55); return k <= 0 ? 0 : back(k); };
+  const hu = pop(9.1), huOut = easeInOut(seg(t, 10.2, 10.6));
+  set($('headsup'), 150 + Math.sin(t * 1.1) * 6, 300 + Math.sin(t * 1.3) * 8 - huOut * 30, { s: Math.max(0.001, hu * lerp(1, .9, huOut)), o: clamp(hu) * (1 - huOut) });
+  const mn = pop(7.7), mnOut = easeInOut(seg(t, 8.8, 9.3));
+  set($('menu'), 1540 + Math.sin(t * 0.9) * 6, 560 + Math.sin(t * 1.2) * 8 - mnOut * 30, { s: Math.max(0.001, mn * lerp(1, .9, mnOut)), o: clamp(mn) * (1 - mnOut) });
+
+  // --- Theme rail 13.0–17.9: slides right to left, each lens pops in
+  const rail = $('rail');
+  const railIn = easeOut(seg(t, 13.0, 13.8)), railOut = easeInOut(seg(t, 17.4, 18.0));
+  const span = THEMES.length * 334 - 34;
+  const rx0 = lerp(220, 1920 - span - 220, easeInOut(seg(t, 13.4, 17.6)));
+  set(rail, rx0, 260 + (1 - railIn) * 60 + railOut * 60, { o: railIn * (1 - railOut) });
+  THEMES.forEach(([id], i) => {
+    const k = pop(13.1 + i * 0.22), el = $('l_' + id);
+    el.style.transform = `translateY(${Math.sin(t * 1.2 + i) * 6}px) scale(${Math.max(0.001, Math.min(k, 1.06))})`;
+    el.style.opacity = clamp(k);
+  });
+
+  // --- Settings 17.9–21.2: the Look grid and the Shortcuts tab
+  const sIn = easeOut(seg(t, 18.0, 18.9)), sOut = easeInOut(seg(t, 20.7, 21.3));
+  const kIn = easeOut(seg(t, 18.4, 19.3));
+  set($('setLook'), 700 + (1 - sIn) * 60 + Math.sin(t * .8) * 4, 90 + sOut * 50, { o: sIn * (1 - sOut), s: lerp(.95, 1, sIn) });
+  set($('setKeys'), 1060 + (1 - kIn) * 60, 420 + Math.sin(t * 1.0) * 6 + sOut * 50, { o: kIn * (1 - sOut), s: lerp(.95, 1, kIn) });
+};
+window.render(0);
+</script>
+</body>
+</html>

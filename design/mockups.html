@@ -1,0 +1,886 @@
+<title>Focus Mockups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a design board. Each section is a spec label + two columns: the same Soft Frost glass UI in the Mac's Light and Dark looks. */
+:root {
+  --page: #E7E9EE;
+  --page-dot: rgba(60, 66, 84, .13);
+  --ink: #1C2029;
+  --ink-2: #4E5566;
+  --ink-3: #7D8496;
+  --rule: rgba(28, 32, 41, .12);
+  --chip: rgba(255, 255, 255, .7);
+  --coral: #F0583A;
+  --coral-hi: #FF8A66;
+  --mint: #1E9E78;
+  --mint-hi: #4FD3A8;
+  --f-display: "Instrument Sans", -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --f-mac: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --f-round: ui-rounded, "SF Pro Rounded", -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0E1117; --page-dot: rgba(200, 210, 230, .07); --ink: #E9ECF2; --ink-2: #A9B0BF; --ink-3: #747C8E;
+    --rule: rgba(233, 236, 242, .1); --chip: rgba(255, 255, 255, .06); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0E1117; --page-dot: rgba(200, 210, 230, .07); --ink: #E9ECF2; --ink-2: #A9B0BF; --ink-3: #747C8E;
+  --rule: rgba(233, 236, 242, .1); --chip: rgba(255, 255, 255, .06); color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--page);
+  background-image: radial-gradient(var(--page-dot) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--f-display);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.wrap {
+  max-width: 1180px; margin: 0 auto; padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 64px;
+}
+.eyebrow { font-family: var(--f-mono); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink-3); }
+h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.05; letter-spacing: -.02em; margin: 6px 0 10px; text-wrap: balance; font-weight: 600; }
+h2 { font-size: 22px; letter-spacing: -.01em; margin: 0; font-weight: 600; text-wrap: balance; }
+p { margin: 0; max-width: 66ch; color: var(--ink-2); }
+.head { display: grid; gap: 20px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--chip); border: 1px solid var(--rule); }
+.seg button { font: 500 13px var(--f-display); color: var(--ink-2); background: none; border: 0; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--coral); outline-offset: 2px; }
+.ctl-label { font-family: var(--f-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); margin-right: 6px; }
+.principles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.principles div { border-top: 1px solid var(--rule); padding-top: 10px; font-size: 13.5px; color: var(--ink-2); }
+.principles b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
+@media (max-width: 900px) { .principles { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { .principles { grid-template-columns: 1fr; } }
+
+section { display: grid; gap: 22px; }
+.sec-head { display: grid; gap: 6px; border-top: 1px solid var(--rule); padding-top: 18px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.col { display: grid; gap: 12px; justify-items: center; align-content: start; min-width: 0; }
+.col-name { justify-self: start; font-family: var(--f-mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3); display: flex; gap: 8px; align-items: center; }
+.col-name i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; border: 1px solid var(--ink-3); }
+.col-name i.d { background: var(--ink-3); }
+@media (max-width: 900px) { .cols { grid-template-columns: 1fr; } }
+
+/* ================================================================ stage: wallpaper the glass sits on */
+.stage { width: 100%; border-radius: 20px; padding: 28px 16px; display: grid; justify-items: center; gap: 18px; overflow: hidden; position: relative; isolation: isolate; }
+.stage[data-look="light"] {
+  background:
+    radial-gradient(40% 50% at 18% 22%, rgba(255, 150, 120, .75), transparent 70%),
+    radial-gradient(38% 45% at 85% 30%, rgba(190, 170, 255, .7), transparent 70%),
+    radial-gradient(45% 50% at 55% 95%, rgba(140, 215, 240, .75), transparent 70%),
+    linear-gradient(160deg, #F6F2F0, #E1E5EE);
+}
+.stage[data-look="dark"] {
+  background:
+    radial-gradient(40% 50% at 18% 22%, rgba(240, 88, 58, .5), transparent 70%),
+    radial-gradient(38% 45% at 85% 30%, rgba(122, 92, 255, .45), transparent 70%),
+    radial-gradient(45% 50% at 55% 95%, rgba(47, 181, 200, .4), transparent 70%),
+    linear-gradient(160deg, #1B2030, #090B11);
+}
+/* system palette per look (macOS-like) */
+.stage[data-look="light"] {
+  --t1: #1D1F26; --t2: rgba(29, 31, 38, .62); --t3: rgba(29, 31, 38, .4); --hair: rgba(0, 0, 0, .09);
+  --g-fill: rgba(255, 255, 255, .38); --g-fill-2: rgba(255, 255, 255, .55); --g-hi: rgba(255, 255, 255, .95); --g-lo: rgba(255, 255, 255, .35);
+  --g-shadow: 0 16px 44px rgba(40, 45, 80, .18), 0 2px 6px rgba(40, 45, 80, .08);
+  --well: rgba(30, 34, 60, .07); --well-edge: rgba(255, 255, 255, .6);
+  --win: rgba(246, 246, 248, .86); --group: rgba(255, 255, 255, .75); --sys-blue: #0A7AFF;
+  --track: rgba(30, 34, 60, .12); --switch-off: rgba(30, 34, 60, .14);
+}
+.stage[data-look="dark"] {
+  --t1: #F2F3F6; --t2: rgba(242, 243, 246, .62); --t3: rgba(242, 243, 246, .38); --hair: rgba(255, 255, 255, .1);
+  --g-fill: rgba(40, 43, 54, .4); --g-fill-2: rgba(70, 74, 88, .5); --g-hi: rgba(255, 255, 255, .45); --g-lo: rgba(255, 255, 255, .08);
+  --g-shadow: 0 18px 48px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .3);
+  --well: rgba(0, 0, 0, .28); --well-edge: rgba(255, 255, 255, .06);
+  --win: rgba(32, 33, 38, .88); --group: rgba(255, 255, 255, .05); --sys-blue: #0A84FF;
+  --track: rgba(255, 255, 255, .14); --switch-off: rgba(255, 255, 255, .16);
+}
+[data-mode="focus"] { --accent: var(--coral); --accent-hi: var(--coral-hi); }
+[data-mode="break"] { --accent: var(--mint); --accent-hi: var(--mint-hi); }
+
+/* ================================================================ glass primitive */
+.glass {
+  position: relative; background: var(--g-fill); color: var(--t1);
+  -webkit-backdrop-filter: blur(26px) saturate(1.8); backdrop-filter: blur(26px) saturate(1.8);
+  box-shadow: var(--g-shadow), inset 0 1px 0 var(--g-hi), inset 0 -1px 0 var(--g-lo);
+}
+.glass::before { /* specular rim: bright top-left and bottom-right, clear in between */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, var(--g-hi), transparent 32%, transparent 68%, var(--g-hi));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.well { background: var(--well); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12), 0 1px 0 var(--well-edge); }
+
+/* ================================================================ menu bar (macOS 26 bar is clear) */
+.menubar { width: 100%; height: 26px; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding: 0 12px; font: 500 13px var(--f-mac); color: var(--t1); border-radius: 8px; }
+.menubar .left { margin-right: auto; display: flex; gap: 16px; }
+.menubar .left b { font-weight: 700; }
+.mb-item { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.mb-item.on { background: var(--g-fill-2); box-shadow: inset 0 1px 0 var(--g-hi), 0 1px 3px rgba(0, 0, 0, .08); }
+.mb-item svg { width: 16px; height: 16px; flex: none; }
+.mb-sys { opacity: .85; font-variant-numeric: tabular-nums; }
+
+/* ================================================================ panel */
+.panel { width: 324px; max-width: 100%; padding: 18px 18px 14px; border-radius: 26px; display: grid; gap: 14px; font-family: var(--f-mac); }
+.top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.mode { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.mode i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.rounds { display: inline-flex; gap: 5px; align-items: center; color: var(--t2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rounds b { width: 7px; height: 7px; border-radius: 50%; background: var(--track); box-shadow: inset 0 1px 1px rgba(0, 0, 0, .15); }
+.rounds b.done { background: var(--accent); box-shadow: none; }
+.dial { position: relative; width: 232px; height: 232px; justify-self: center; }
+.dial .disc { position: absolute; inset: 0; border-radius: 50%; }
+.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.read { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.time { font: 600 46px/1 var(--f-round); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.of { font-size: 12px; color: var(--t2); margin-top: 6px; }
+.field { border-radius: 999px; padding: 9px 14px; font-size: 13px; display: flex; gap: 8px; align-items: center; min-width: 0; }
+.field span { color: var(--t3); }
+.field input { all: unset; flex: 1; min-width: 0; color: var(--t1); }
+.actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+/* glass buttons, like .buttonStyle(.glass) / .glassProminent */
+.gbtn { border: 0; cursor: pointer; font: 600 15px var(--f-mac); height: 46px; border-radius: 999px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.gbtn:active { transform: scale(.98); }
+.gbtn.prom { position: relative; color: #fff; isolation: isolate; overflow: visible;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-hi) 88%, transparent), color-mix(in srgb, var(--accent) 92%, transparent));
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(0, 0, 0, .12); }
+.gbtn.prom::after { /* the Soft Frost signature: an iridescent bloom under the main button */
+  content: ""; position: absolute; left: 14%; right: 8%; bottom: -12px; height: 22px; z-index: -1; filter: blur(11px); opacity: .8;
+  background: linear-gradient(90deg, #F7B6E6, #FFD9A8 40%, #E8F7A6 55%, #9FE6F2 75%, #A9C4FF);
+}
+.stage[data-look="dark"] .gbtn.prom::after { opacity: .45; }
+.gbtn.round { width: 46px; padding: 0; color: var(--t2); }
+.gbtn.round svg { width: 18px; height: 18px; }
+.gbtn.sm { height: 36px; font-size: 13.5px; }
+.today { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--hair); padding-top: 10px; font-size: 12px; color: var(--t2); }
+.today b { color: var(--t1); font-weight: 600; font-variant-numeric: tabular-nums; }
+.tools { display: flex; gap: 12px; color: var(--t3); } .tools svg { width: 16px; height: 16px; }
+
+/* ================================================================ native menu (macOS 26) */
+.nsmenu { width: 268px; max-width: 100%; border-radius: 14px; padding: 6px; font: 13px var(--f-mac); }
+.nsmenu .it { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 8px; }
+.nsmenu .it .k { margin-left: auto; color: var(--t3); font-size: 12px; }
+.nsmenu .it.dim { color: var(--t3); }
+.nsmenu .it.hi { background: var(--sys-blue); color: #fff; } .nsmenu .it.hi .k { color: rgba(255, 255, 255, .75); }
+.nsmenu .sep { height: 1px; margin: 5px 10px; background: var(--hair); }
+.nsmenu .stat { padding: 6px 10px 4px; display: grid; gap: 2px; }
+.nsmenu .stat b { font-variant-numeric: tabular-nums; }
+.nsmenu .stat small { color: var(--t2); font-size: 11px; }
+.nsmenu .prog { height: 4px; border-radius: 2px; margin: 4px 10px 2px; background: var(--track); overflow: hidden; }
+.nsmenu .prog i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+
+/* ================================================================ notification + waiting card */
+.banner { width: 364px; max-width: 100%; border-radius: 22px; padding: 12px 14px; display: grid; grid-template-columns: 38px 1fr auto; gap: 10px; font: 13px var(--f-mac); }
+.banner img { width: 38px; height: 38px; }
+.banner b { display: block; }
+.banner p { color: var(--t2); font-size: 12.5px; }
+.banner .when { font-size: 11px; color: var(--t3); }
+.banner .acts { grid-column: 2 / -1; display: flex; gap: 6px; }
+.banner .acts span { padding: 5px 12px; border-radius: 999px; background: var(--g-fill-2); box-shadow: inset 0 1px 0 var(--g-hi); font-size: 12px; font-weight: 500; }
+.wait { width: 324px; max-width: 100%; padding: 16px; border-radius: 26px; display: grid; gap: 12px; font-family: var(--f-mac); }
+.wait-title { font-size: 15px; font-weight: 600; }
+.wait-sub { font-size: 12.5px; color: var(--t2); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ================================================================ windows: native grouped form on a glass sidebar-less window */
+.win { width: 540px; max-width: 100%; border-radius: 24px; overflow: hidden; font-family: var(--f-mac); background: var(--win); color: var(--t1);
+  -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--g-shadow), inset 0 0 0 .5px var(--hair); }
+.win-bar { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; position: relative; }
+.win-bar i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.win-bar i:nth-child(1) { background: #FF5F57; } .win-bar i:nth-child(2) { background: #FEBC2E; } .win-bar i:nth-child(3) { background: #28C840; }
+.win-bar span { position: absolute; left: 0; right: 0; text-align: center; font-size: 13px; font-weight: 600; pointer-events: none; }
+.win-body { padding: 4px 18px 20px; display: grid; gap: 16px; }
+.grp { display: grid; gap: 6px; }
+.grp-h { font-size: 12px; font-weight: 600; color: var(--t2); padding-left: 4px; }
+.form { border-radius: 12px; background: var(--group); box-shadow: inset 0 0 0 .5px var(--hair); }
+.form > * + * { border-top: 1px solid var(--hair); }
+.fr { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; font-size: 13px; min-height: 40px; }
+.fr small { display: block; font-size: 11.5px; color: var(--t2); }
+.fr.slide { grid-template-columns: 112px 1fr 58px; }
+.fr .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--t2); }
+@media (max-width: 480px) { .fr.slide { grid-template-columns: 1fr 52px; } .fr.slide .rng { grid-column: 1 / -1; grid-row: 2; } }
+.note { font-size: 11.5px; color: var(--t3); padding-left: 4px; }
+
+/* native slider: thin track, accent fill, glass thumb, tick marks */
+.rng { position: relative; min-width: 0; height: 28px; }
+.rng .bed { position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--track); pointer-events: none; }
+.rng .bed i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p); border-radius: 2px; background: var(--coral); }
+.rng .tk { position: absolute; left: 10px; right: 10px; top: 20px; height: 4px; pointer-events: none; }
+.rng .tk svg { width: 100%; height: 100%; display: block; }
+input[type="range"] { -webkit-appearance: none; appearance: none; position: absolute; inset: 0; width: 100%; height: 22px; background: transparent; margin: 0; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { height: 22px; background: transparent; }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 20px; margin-top: 1px; border-radius: 999px; border: 0;
+  background: rgba(255, 255, 255, .85); box-shadow: 0 2px 6px rgba(0, 0, 0, .22), inset 0 0 0 .5px rgba(0, 0, 0, .12), inset 0 1px 0 #fff; }
+input[type="range"]::-moz-range-track { height: 22px; background: transparent; }
+input[type="range"]::-moz-range-thumb { width: 30px; height: 20px; border-radius: 999px; border: 0; background: rgba(255, 255, 255, .9); box-shadow: 0 2px 6px rgba(0, 0, 0, .22); }
+/* native switch, app tint */
+.sw { position: relative; width: 40px; height: 24px; border-radius: 999px; border: 0; cursor: pointer; background: var(--switch-off); transition: background .18s; flex: none; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 28px; height: 20px; border-radius: 999px; background: #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, .25); transition: transform .18s; }
+.sw[aria-checked="true"] { background: var(--coral); }
+.sw[aria-checked="true"]::after { transform: translateX(8px); }
+/* native popup button */
+.popup { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 10px; border-radius: 7px; font: 13px var(--f-mac); color: var(--t1); background: var(--g-fill-2); box-shadow: 0 1px 2px rgba(0, 0, 0, .1), inset 0 0 0 .5px var(--hair); }
+.popup svg { width: 14px; height: 14px; color: var(--t2); }
+.sync-ic { width: 26px; height: 26px; border-radius: 7px; display: inline-grid; place-items: center; background: linear-gradient(180deg, #5BB0FF, #1F7BF2); color: #fff; vertical-align: middle; margin-right: 8px; }
+.sync-ic svg { width: 16px; height: 16px; }
+.state { display: inline-flex; align-items: center; gap: 6px; }
+.state i { width: 7px; height: 7px; border-radius: 50%; background: #30C55A; }
+.state[data-on="false"] i { background: var(--t3); }
+
+/* history */
+.hist { padding: 6px 12px; }
+.hrow { display: grid; grid-template-columns: 78px 1fr 86px; gap: 12px; align-items: center; font-size: 13px; padding: 6px 0; }
+.hrow + .hrow { border-top: 1px solid var(--hair); }
+.hrow .d small, .hrow .n small { display: block; font-size: 11px; color: var(--t2); }
+.hrow .n { text-align: right; font-variant-numeric: tabular-nums; }
+.hbar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.hbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--coral-hi), var(--coral)); }
+.hrow.today .d { font-weight: 600; }
+.htotal { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 0 4px; }
+.htotal b { font-size: 22px; font-variant-numeric: tabular-nums; display: block; }
+.htotal span small { font-size: 12px; color: var(--t2); }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 4px 10px; border-radius: 999px; color: var(--t2); }
+.badge i { width: 6px; height: 6px; border-radius: 50%; background: #30C55A; }
+
+/* ================================================================ icons */
+.icons { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+.icon-card { display: grid; gap: 14px; justify-items: center; padding: 20px 12px; border-radius: 18px; border: 1px solid var(--rule); background: var(--chip); min-width: 0; }
+.icon-card .hero { width: min(220px, 100%); aspect-ratio: 1; }
+.icon-card .vars { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+.icon-card .vars figure { margin: 0; display: grid; gap: 4px; justify-items: center; }
+.icon-card .vars img { width: 96px; height: 96px; }
+.icon-card figcaption, .icon-card .sizes span { font-family: var(--f-mono); font-size: 10px; letter-spacing: .1em; color: var(--ink-3); text-transform: uppercase; }
+.icon-card .sizes { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; justify-content: center; }
+.icon-card .sizes div { display: grid; gap: 4px; justify-items: center; }
+.icon-card h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.icon-card p { font-size: 13px; text-align: center; }
+.icon-card.main { grid-template-columns: auto 1fr; align-items: center; justify-items: start; gap: 22px; }
+.icon-card.main .side { display: grid; gap: 14px; justify-items: start; min-width: 0; }
+.icon-card.main p { text-align: left; }
+@media (max-width: 900px) { .icons { grid-template-columns: 1fr; } .icon-card.main { grid-template-columns: 1fr; justify-items: center; } .icon-card.main .side { justify-items: center; } .icon-card.main p { text-align: center; } }
+.docks { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.docks > div { border-radius: 18px; padding: 34px 12px 16px; display: grid; justify-items: center; }
+.dock { display: flex; gap: 14px; padding: 12px 18px; border-radius: 26px; justify-content: center; flex-wrap: wrap; }
+.dock img { width: 60px; height: 60px; }
+@media (max-width: 700px) { .docks { grid-template-columns: 1fr; } }
+
+/* menubar glyph table */
+.gtable { overflow-x: auto; border-radius: 18px; border: 1px solid var(--rule); background: var(--chip); }
+.gtable table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 13px; }
+.gtable th, .gtable td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.gtable th { font-family: var(--f-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3); font-weight: 500; }
+.gtable tr:last-child td { border-bottom: 0; }
+.gtable .big svg { width: 54px; height: 54px; }
+.bar { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; gap: 5px; font: 500 13px var(--f-mac); font-variant-numeric: tabular-nums; }
+.bar svg { width: 16px; height: 16px; }
+.bar.l { background: #ECEDF0; color: #1D1F24; }
+.bar.d { background: #1F2128; color: #F1F2F5; }
+.modes { display: flex; flex-wrap: wrap; gap: 18px; }
+
+/* ================================================================ heads-up card */
+.toast { width: 330px; max-width: 100%; border-radius: 22px; padding: 12px 14px 14px; display: grid; grid-template-columns: 44px 1fr; gap: 6px 12px; align-items: center; font: 13px var(--f-mac); overflow: hidden; }
+.toast .ring { width: 44px; height: 44px; position: relative; grid-row: span 2; }
+.toast .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.toast .ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 600 16px var(--f-round); font-variant-numeric: tabular-nums; }
+.toast .tt b { display: block; font-size: 13.5px; }
+.toast .tt span { color: var(--t2); font-size: 12px; }
+.toast .ta { display: flex; gap: 6px; }
+.toast .ta button { border: 0; cursor: pointer; font: 500 12px var(--f-mac); color: var(--t1); padding: 4px 11px; border-radius: 999px; background: var(--g-fill-2); box-shadow: inset 0 1px 0 var(--g-hi), 0 1px 2px rgba(0, 0, 0, .08); }
+.toast .closing { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 2px; border-radius: 1px; background: var(--track); overflow: hidden; }
+.toast .closing i { display: block; height: 100%; width: 100%; background: var(--t3); transform-origin: left; }
+.toast.run .closing i { animation: closing 3s linear forwards; }
+@keyframes closing { to { transform: scaleX(0); } }
+.toast { transition: opacity .35s, transform .35s cubic-bezier(.2, .9, .3, 1.2); }
+.toast.gone { opacity: 0; transform: translateY(-14px) scale(.96); pointer-events: none; }
+.heads-stage { justify-items: end; min-height: 180px; align-content: start; }
+
+/* ================================================================ full-screen break */
+.fs-bar { display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; }
+.fs-bar label { display: inline-flex; gap: 8px; align-items: center; font-size: 13.5px; color: var(--ink-2); cursor: pointer; }
+.fs-bar .sw { --switch-off: var(--rule); }
+.fs-bar .play { border: 1px solid var(--rule); background: var(--chip); color: var(--ink); font: 600 13px var(--f-display); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.screen { padding: 0; aspect-ratio: 16 / 10; min-height: 560px; display: block; border-radius: 16px; box-shadow: 0 0 0 10px #15171C, 0 0 0 11px #2C2F37, 0 30px 60px rgba(0, 0, 0, .25); margin: 11px 0 24px; }
+.screen .menubar { position: absolute; top: 0; left: 0; right: 0; border-radius: 0; z-index: 6; }
+.desk-win { position: absolute; border-radius: 14px; background: var(--win); box-shadow: var(--g-shadow), inset 0 0 0 .5px var(--hair); overflow: hidden; }
+.desk-win .win-bar { padding: 10px 12px; }
+.desk-win .lines { padding: 8px 16px; display: grid; gap: 9px; }
+.desk-win .lines i { display: block; height: 7px; border-radius: 4px; background: var(--track); }
+.screen .toast { position: absolute; top: 36px; right: 14px; z-index: 4; }
+.takeover { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 40px 20px 24px; text-align: center; font-family: var(--f-mac); color: var(--t1);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); transition: opacity .4s; }
+.stage[data-look="light"] .takeover { background: rgba(244, 246, 250, .34); }
+.stage[data-look="dark"] .takeover { background: rgba(8, 10, 16, .42); }
+.takeover.gone { opacity: 0; pointer-events: none; }
+.to-inner { display: grid; gap: 16px; justify-items: center; max-width: 520px; }
+.to-eye { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--t2); display: inline-flex; gap: 8px; align-items: center; }
+.to-eye i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.to-h { font: 600 clamp(28px, 4vw, 40px)/1.1 var(--f-round); letter-spacing: -.01em; margin: 0; }
+.to-dial { position: relative; width: 210px; height: 210px; }
+.to-dial .disc { position: absolute; inset: 0; border-radius: 50%; }
+.to-dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.to-dial .read { position: absolute; inset: 0; display: grid; place-content: center; }
+.to-dial .time { font-size: 50px; }
+.to-sub { color: var(--t2); font-size: 14px; max-width: 42ch; }
+.to-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.to-acts .gbtn { height: 44px; min-width: 120px; }
+.to-hint { font-size: 12px; color: var(--t3); }
+.to-hint kbd { font: 600 11px var(--f-mac); padding: 1px 6px; border-radius: 5px; background: var(--g-fill-2); box-shadow: inset 0 0 0 .5px var(--hair); }
+
+footer { font-family: var(--f-mono); font-size: 11px; color: var(--ink-3); letter-spacing: .06em; border-top: 1px solid var(--rule); padding-top: 16px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <div>
+      <div class="eyebrow">apps/focus · design · Soft Frost on glass · Nov 2026</div>
+      <h1>Focus</h1>
+      <p>A menu-bar Pomodoro timer for Mac with optional iCloud sync. The chosen direction is Soft Frost, built on the Mac's own glass: clear, blurred panels that let the wallpaper through, native controls, and one signature touch, the iridescent glow under the main button. Focus runs coral, breaks run mint. Each surface is shown in the Light and Dark looks.</p>
+    </div>
+    <div class="principles">
+      <div><b>System glass first</b>Panels and buttons use the standard glass material, so Focus looks like part of macOS.</div>
+      <div><b>Native controls</b>Settings and History are standard grouped forms with system sliders, switches and pop-ups.</div>
+      <div><b>One accent at a time</b>Coral during focus, mint during a break. Everything else stays neutral.</div>
+      <div><b>A dial, not a dashboard</b>The panel centers on one clear readout. Stats stay to a single line.</div>
+    </div>
+    <div class="controls" role="group" aria-label="Mockup controls">
+      <div><span class="ctl-label">Interval</span>
+        <span class="seg" id="modeSeg"><button data-v="focus" aria-pressed="true">Focus</button><button data-v="break" aria-pressed="false">Short break</button></span></div>
+      <div><span class="ctl-label">Clock</span>
+        <span class="seg" id="speedSeg"><button data-v="1" aria-pressed="true">Real time</button><button data-v="30" aria-pressed="false">30× demo</button></span></div>
+    </div>
+  </header>
+
+  <!-- 1. menu bar + panel -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">01 · Menu-bar item and panel</div>
+      <h2>Click the item, the glass panel drops from it</h2>
+      <p>The panel is a glass window (the standard <code>MenuBarExtra</code> window style), so the wallpaper shows through. It holds the dial, the round count, the one-line label, start or pause, skip, and today's total. Pause and Skip work, and the label is editable.</p>
+    </div>
+    <div class="cols js-pair" data-sec="panel"></div>
+  </section>
+
+  <!-- 2. drop-down -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">02 · Menu-bar drop-down</div>
+      <h2>Right-click for the short native menu</h2>
+      <p>A standard macOS menu. It has the same controls as the panel for people who don't want the panel, plus History, Settings and Quit. The thin bar shows how far through the interval you are.</p>
+    </div>
+    <div class="cols js-pair" data-sec="menu"></div>
+  </section>
+
+  <!-- 3. heads-up -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">03 · Heads-up before a break</div>
+      <h2>Ten seconds' warning, gone in three</h2>
+      <p>Ten seconds before focus ends, a small glass card slides in under the menu-bar item and counts down. It closes by itself after about 3 seconds; the hairline at the bottom shows when. While it is up, +5 min pushes the break back and Skip break skips it. It can be turned off.</p>
+    </div>
+    <div class="cols js-pair" data-sec="heads"></div>
+  </section>
+
+  <!-- 4. full-screen break -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">04 · Full-screen break</div>
+      <h2>The break takes the whole screen</h2>
+      <p>When focus ends, a glass layer covers every display with the break dial in the middle. With auto-start off it waits for you: Start break, +5 min or Skip break. You can delay the same break at most twice in a row; after that +5 min is greyed out. Try it: press +5 min, then Play, twice. With auto-start on, the break counts down straight away and you can end it early. Esc always hides it; the break keeps running in the menu bar. Press Play to watch the whole sequence from ten seconds before the break.</p>
+    </div>
+    <div class="fs-bar">
+      <span class="seg" id="fsLook"><button data-v="light" aria-pressed="true">Light</button><button data-v="dark" aria-pressed="false">Dark</button></span>
+      <label><button class="sw" role="switch" aria-checked="false" id="fsAutoBreak" aria-label="Start breaks automatically"></button>Start breaks automatically</label>
+      <label><button class="sw" role="switch" aria-checked="false" id="fsAutoFocus" aria-label="Start focus automatically after a break"></button>Start focus automatically</label>
+      <button class="play" id="fsPlay">▶ Play from 10 s before</button>
+      <span class="seg" id="fsState"><button data-v="waiting" aria-pressed="true">Waiting</button><button data-v="running" aria-pressed="false">Running</button><button data-v="over" aria-pressed="false">Over</button></span>
+    </div>
+    <div class="stage screen" id="fsScreen" data-look="light" data-mode="break">
+      <div class="menubar"><span class="left"><b>Xcode</b><span>File</span><span>Edit</span><span>View</span></span><span class="mb-item on" id="fsMb"></span><span class="mb-sys js-clock">Sat 21 Nov 9:41</span></div>
+      <div class="desk-win" style="left:6%;top:12%;width:56%;height:64%"><div class="win-bar"><i></i><i></i><i></i><span>FocusApp.swift</span></div><div class="lines"><i style="width:62%"></i><i style="width:80%"></i><i style="width:45%"></i><i style="width:70%"></i><i style="width:55%"></i><i style="width:84%"></i><i style="width:38%"></i><i style="width:66%"></i></div></div>
+      <div class="desk-win" style="left:52%;top:30%;width:40%;height:56%"><div class="win-bar"><i></i><i></i><i></i><span>Notes</span></div><div class="lines"><i style="width:70%"></i><i style="width:52%"></i><i style="width:78%"></i><i style="width:40%"></i></div></div>
+      <div class="glass toast gone" id="fsToast"></div>
+      <div class="takeover" id="fsTake">
+        <div class="to-inner">
+          <div class="to-eye"><i></i><span id="fsEye">Short break · round 3 of 4</span></div>
+          <h3 class="to-h" id="fsH">Time for a break</h3>
+          <div class="to-dial"><div class="disc glass"></div><svg viewBox="0 0 210 210" aria-hidden="true"><circle cx="105" cy="105" r="80" fill="none" stroke-width="14" id="fsGroove"/><path id="fsArc" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round"/></svg>
+            <div class="read"><div class="time" id="fsTime">05:00</div><div class="of" id="fsOf">short break</div></div></div>
+          <p class="to-sub" id="fsSub"></p>
+          <div class="to-acts" id="fsActs"></div>
+          <div class="to-hint" id="fsHint"><kbd>esc</kbd> hides this screen. The break keeps running in the menu bar.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. notification alternative -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">05 · Break alert: Notification</div>
+      <h2>Or a notification, and the panel waits</h2>
+      <p>For people who set Break alert to Notification instead of Full screen. A banner fires and a sound plays. Unless breaks start automatically, the panel waits until you start or skip the break.</p>
+    </div>
+    <div class="cols js-pair" data-sec="end"></div>
+  </section>
+
+  <!-- 4. settings -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">06 · Settings window</div>
+      <h2>Lengths, alerts and iCloud sync</h2>
+      <p>A standard grouped settings form. Changes apply to the next interval, not the one that's running. Sync is off by default. When it's on, settings and history match on every Mac signed in to your iCloud. The sliders and switches work.</p>
+    </div>
+    <div class="cols js-pair" data-sec="settings"></div>
+  </section>
+
+  <!-- 5. history -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">07 · History window</div>
+      <h2>The last seven days</h2>
+      <p>Finished focus intervals and the minutes they added up to. Skipped intervals don't count; paused ones count only the time that actually ran. The figures are sample data.</p>
+    </div>
+    <div class="cols js-pair" data-sec="history"></div>
+  </section>
+
+  <!-- 6. app icon -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">08 · App icon</div>
+      <h2>A clear glass dial over soft light</h2>
+      <p>The dial and coral arc from the current icon, redrawn as a glass layer over a softly lit background, in the style of current macOS icons. It comes in light, dark and tinted. The small sizes check that the arc and knob still read at 16 px.</p>
+    </div>
+    <div class="icons">
+      <div class="icon-card"><h3>Current</h3><img class="hero js-current" src="current-icon.png" alt="Current Focus icon: red stopwatch"><p>Flat red stopwatch.</p></div>
+      <div class="icon-card main"><img class="hero" src="icons/glass-light.svg" alt="New Focus icon: glass dial with a coral arc">
+        <div class="side"><h3>Soft Frost glass</h3>
+          <div class="vars"><figure><img src="icons/glass-light.svg" alt=""><figcaption>Light</figcaption></figure><figure><img src="icons/glass-dark.svg" alt=""><figcaption>Dark</figcaption></figure><figure><img src="icons/glass-tinted.svg" alt=""><figcaption>Tinted</figcaption></figure></div>
+          <div class="sizes js-sizes" data-src="icons/glass-light.svg"></div></div></div>
+    </div>
+    <div class="docks">
+      <div class="stage" data-look="light" style="padding:34px 12px 16px"><div class="dock glass"><img class="js-current" src="current-icon.png" alt="Current icon in a light Dock"><img src="icons/glass-light.svg" alt="New icon in a light Dock"><img src="icons/glass-tinted.svg" alt="Tinted icon in a light Dock"></div></div>
+      <div class="stage" data-look="dark" style="padding:34px 12px 16px"><div class="dock glass"><img class="js-current" src="current-icon.png" alt="Current icon in a dark Dock"><img src="icons/glass-dark.svg" alt="New dark icon in a dark Dock"><img src="icons/glass-light.svg" alt="New light icon in a dark Dock"></div></div>
+    </div>
+  </section>
+
+  <!-- 7. menu-bar glyphs -->
+  <section>
+    <div class="sec-head">
+      <div class="eyebrow">09 · Menu-bar icon set</div>
+      <h2>One template glyph, five states</h2>
+      <p>Menu-bar icons are monochrome template images that macOS tints for light and dark bars. Each glyph is a ring like the dial: a filled wedge for the focus time left, an open ring for a break, bars when paused, and a check when an interval is waiting for you.</p>
+    </div>
+    <div class="gtable"><table class="js-gtable"><thead><tr><th>State</th><th>4× detail</th><th>Light bar</th><th>Dark bar</th><th>When</th></tr></thead><tbody></tbody></table></div>
+    <div style="display:grid;gap:10px"><div class="eyebrow">Display modes (a setting)</div><div class="modes js-modes"></div></div>
+  </section>
+
+  <footer>Mockup only. The Mac app will use SwiftUI: a MenuBarExtra panel, Settings and History windows, the standard glass effect and glass button styles, and SwiftData with an optional CloudKit private database. Icon sources are in design/icons and design/menubar and are regenerated by design/tools/make_icons.py.</footer>
+</div>
+
+<!-- templates: each section renders once per look -->
+<template id="t-panel">
+  <div class="stage" data-mode="focus">
+    <div class="menubar"><span class="left"><b>Notes</b><span>File</span><span>Edit</span><span>View</span></span><span class="mb-item on js-mb"></span><span class="mb-sys js-clock">Sat 21 Nov 9:41</span></div>
+    <div class="glass panel">
+      <div class="top"><span class="mode"><i></i><span class="js-modename">Focus</span></span><span class="rounds js-rounds"></span></div>
+      <div class="dial">
+        <div class="disc glass"></div>
+        <svg viewBox="0 0 232 232" aria-hidden="true">
+          <defs>
+            <linearGradient id="IRIS" x1="0" x2="1"><stop offset="0" stop-color="#F7B6E6"/><stop offset=".4" stop-color="#FFD9A8"/><stop offset=".6" stop-color="#E8F7A6"/><stop offset=".8" stop-color="#9FE6F2"/><stop offset="1" stop-color="#A9C4FF"/></linearGradient>
+            <filter id="BLUR" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+          </defs>
+          <path class="js-iris" fill="none" stroke-width="4" stroke-linecap="round"/>
+          <g class="js-ticks"></g>
+          <circle cx="116" cy="116" r="86" fill="none" class="js-groove" stroke-width="16"/>
+          <path class="js-arc-glow" fill="none" stroke-width="12" stroke-linecap="round" opacity=".45"/>
+          <path class="js-arc" fill="none" stroke-width="10" stroke-linecap="round"/>
+        </svg>
+        <div class="read"><div class="time js-time">25:00</div><div class="of js-of">of 25:00</div></div>
+      </div>
+      <label class="field well"><span>For</span><input class="js-label" value="Write the iCloud sync spec" aria-label="What this stretch is for"></label>
+      <div class="actions"><button class="gbtn prom js-toggle">Pause</button><button class="gbtn round glass js-skip" aria-label="Skip to next interval" title="Skip to next interval"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M3.5 5l6.5 5-6.5 5zM11 5l6.5 5-6.5 5z"/></svg></button></div>
+      <div class="today"><span>Today <b class="js-count">3 focus</b> · <b class="js-mins">75 min</b></span><span class="tools"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 13V7M6 13V3M10 13V8M14 13V5"/></svg><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></span></div>
+    </div>
+  </div>
+</template>
+
+<template id="t-heads">
+  <div class="stage heads-stage" data-mode="focus">
+    <div class="menubar"><span class="left"><b>Notes</b><span>File</span><span>Edit</span></span><span class="mb-item on js-mb-heads"></span><span class="mb-sys js-clock">Sat 21 Nov 9:41</span></div>
+    <div class="glass toast js-toast"></div>
+  </div>
+</template>
+
+<template id="t-menu">
+  <div class="stage" data-mode="focus">
+    <div class="menubar"><span class="left"><b>Notes</b><span>File</span><span>Edit</span></span><span class="mb-item on js-mb"></span><span class="mb-sys js-clock">Sat 21 Nov 9:41</span></div>
+    <div class="glass nsmenu js-menu"></div>
+  </div>
+</template>
+
+<template id="t-end">
+  <div class="stage" data-mode="break">
+    <div class="glass banner"><img class="js-icon" src="icons/glass-light.svg" alt=""><div><b>Focus done</b><p>25 minutes on “Write the iCloud sync spec”. Your 5-minute break is ready.</p></div><span class="when">now</span><div class="acts"><span>Start break</span><span>Skip</span></div></div>
+    <div class="glass wait">
+      <div class="top"><span class="mode"><i></i>Break ready</span><span class="rounds"><b class="done"></b><b class="done"></b><b class="done"></b><b></b> 3 of 4</span></div>
+      <div><div class="wait-title">That was round 3.</div><div class="wait-sub">Short break · 5:00. The next focus waits until you come back.</div></div>
+      <div class="two"><button class="gbtn sm prom">Start break</button><button class="gbtn sm glass">Skip break</button></div>
+    </div>
+  </div>
+</template>
+
+<template id="t-settings">
+  <div class="stage" data-mode="focus">
+    <div class="win">
+      <div class="win-bar"><i></i><i></i><i></i><span>Focus Settings</span></div>
+      <div class="win-body">
+        <div class="grp"><div class="grp-h">Intervals</div><div class="form js-sliders"></div></div>
+        <div class="grp"><div class="grp-h">Breaks</div><div class="form">
+          <div class="fr"><span>Break alert</span><span class="popup">Full screen <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4.5 5.5L7 3l2.5 2.5M4.5 8.5L7 11l2.5-2.5"/></svg></span></div>
+          <div class="fr"><span>Heads-up 10 seconds before<small>A small card that closes itself after 3 seconds.</small></span><button class="sw js-sw" role="switch" aria-checked="true" aria-label="Heads-up 10 seconds before a break"></button></div>
+          <div class="fr"><span>Start breaks automatically<small>Off: the full screen waits until you press Start break.</small></span><button class="sw js-sw" role="switch" aria-checked="false" aria-label="Start breaks automatically"></button></div>
+          <div class="fr"><span>Start focus automatically<small>After a 5-second countdown you can cancel.</small></span><button class="sw js-sw" role="switch" aria-checked="false" aria-label="Start focus automatically after a break"></button></div>
+          <div class="fr"><span>Sound</span><span class="popup">Soft chime <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4.5 5.5L7 3l2.5 2.5M4.5 8.5L7 11l2.5-2.5"/></svg></span></div>
+        </div></div>
+        <div class="grp"><div class="grp-h">iCloud</div><div class="form">
+          <div class="fr"><span><span class="sync-ic"><svg viewBox="0 0 20 20" fill="currentColor"><path d="M6 16a4 4 0 0 1-.6-7.95A5 5 0 0 1 15 7.5a3.75 3.75 0 0 1 .25 7.5L15 16z"/></svg></span>Sync with iCloud</span><button class="sw js-sync" role="switch" aria-checked="true" aria-label="Sync with iCloud"></button></div>
+          <div class="fr"><span class="state js-state" data-on="true"><i></i><span class="js-synctxt">Synced 2 min ago · 2 Macs</span></span><span class="popup">Sync now</span></div>
+        </div>
+        <div class="note">Uses your private iCloud. There's no Focus account. The running timer stays on each Mac.</div></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="t-history">
+  <div class="stage" data-mode="focus">
+    <div class="win">
+      <div class="win-bar"><i></i><i></i><i></i><span>History</span></div>
+      <div class="win-body">
+        <div class="htotal"><span><small>This week</small><b class="js-wk"></b></span><span class="badge glass"><i></i>Synced across 2 Macs</span></div>
+        <div class="form hist js-hist"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const NS = 'http://www.w3.org/2000/svg';
+
+  // ---------------------------------------------------------------- build light + dark copies of each section
+  let uid = 0;
+  $$('.js-pair').forEach(host => {
+    const tpl = $('#t-' + host.dataset.sec);
+    ['light', 'dark'].forEach(look => {
+      const col = document.createElement('div');
+      col.className = 'col';
+      col.innerHTML = `<div class="col-name"><i class="${look === 'dark' ? 'd' : ''}"></i>${look === 'dark' ? 'Dark look' : 'Light look'}</div>`;
+      const node = tpl.content.cloneNode(true);
+      const stage = node.querySelector('.stage');
+      stage.dataset.look = look;
+      // unique SVG ids per copy
+      uid++;
+      node.querySelectorAll('[id]').forEach(el => { const old = el.id; el.id = old + uid; node.querySelectorAll(`[stroke="url(#${old})"],[filter="url(#${old})"]`).forEach(r => { if (r.getAttribute('stroke') === `url(#${old})`) r.setAttribute('stroke', `url(#${old}${uid})`); if (r.getAttribute('filter') === `url(#${old})`) r.setAttribute('filter', `url(#${old}${uid})`); }); });
+      node.querySelectorAll('.js-iris').forEach(p => { p.setAttribute('stroke', `url(#IRIS${uid})`); p.setAttribute('filter', `url(#BLUR${uid})`); });
+      node.querySelectorAll('.js-arc-glow').forEach(p => p.setAttribute('filter', `url(#BLUR${uid})`));
+      node.querySelectorAll('.js-icon').forEach(i => i.src = `icons/glass-${look}.svg`);
+      col.appendChild(node);
+      host.appendChild(col);
+    });
+  });
+
+  // ---------------------------------------------------------------- state
+  const LENGTH = { focus: 25 * 60, break: 5 * 60 };
+  const S = { mode: 'focus', left: 24 * 60 + 10, running: true, round: 3, rounds: 4, speed: 1, count: 3, mins: 75, sync: true, label: 'Write the iCloud sync spec' };
+
+  const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const polar = (cx, cy, r, deg) => { const t = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; };
+  const arcPath = (cx, cy, r, a0, a1) => {
+    if (a1 - a0 >= 359.99) a1 = a0 + 359.99;
+    const [x0, y0] = polar(cx, cy, r, a0), [x1, y1] = polar(cx, cy, r, a1);
+    return `M${x0.toFixed(2)},${y0.toFixed(2)} A${r},${r} 0 ${(a1 - a0) > 180 ? 1 : 0} 1 ${x1.toFixed(2)},${y1.toFixed(2)}`;
+  };
+
+  // ---------------------------------------------------------------- glyphs (template images in currentColor)
+  const wedge = (f, r = 5.2) => {
+    if (f >= .999) return `<circle cx="9" cy="9" r="${r}" fill="currentColor" stroke="none"/>`;
+    if (f <= .001) return '';
+    const [x, y] = polar(9, 9, r, 360 * f);
+    return `<path d="M9,9 L9,${9 - r} A${r},${r} 0 ${f > .5 ? 1 : 0} 1 ${x.toFixed(2)},${y.toFixed(2)} Z" fill="currentColor" stroke="none"/>`;
+  };
+  const G = {
+    idle: () => '<circle cx="9" cy="9" r="7.25"/><path d="M9 4.6v4.4"/><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none"/>',
+    focus: f => '<circle cx="9" cy="9" r="7.25"/>' + wedge(f),
+    break: () => `<path d="${arcPath(9, 9, 7.25, 40, 320)}"/><circle cx="9" cy="9" r="2.1" fill="currentColor" stroke="none"/>`,
+    paused: () => '<circle cx="9" cy="9" r="7.25"/><path d="M7 6.2v5.6M11 6.2v5.6"/>',
+    done: () => '<circle cx="9" cy="9" r="7.25"/><path d="M6 9.3l2 2 4-4.4"/>',
+    arc: f => '<circle cx="9" cy="9" r="7.25" opacity=".3"/>' + `<path d="${arcPath(9, 9, 7.25, 0, 360 * f)}" stroke-width="2"/>` + wedge(f, 3.6),
+  };
+  const svgG = inner => `<svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+
+  // ---------------------------------------------------------------- dial statics
+  $$('.stage').forEach(st => {
+    const dark = st.dataset.look === 'dark';
+    st.querySelectorAll('.js-ticks').forEach(g => {
+      for (let i = 0; i < 12; i++) {
+        const [x0, y0] = polar(116, 116, 106, i * 30), [x1, y1] = polar(116, 116, i % 3 ? 101 : 98, i * 30);
+        const l = document.createElementNS(NS, 'line');
+        Object.entries({ x1: x0, y1: y0, x2: x1, y2: y1, stroke: dark ? 'rgba(255,255,255,.4)' : 'rgba(30,34,60,.35)', 'stroke-width': i % 3 ? 1.2 : 1.8, 'stroke-linecap': 'round' }).forEach(([k, v]) => l.setAttribute(k, v));
+        g.appendChild(l);
+      }
+    });
+    st.querySelectorAll('.js-groove').forEach(c => c.setAttribute('stroke', dark ? 'rgba(0,0,0,.3)' : 'rgba(30,34,60,.08)'));
+    st.querySelectorAll('.js-iris').forEach(p => { p.setAttribute('d', arcPath(116, 118, 113, 105, 250)); p.setAttribute('opacity', dark ? .5 : .95); });
+  });
+
+  // ---------------------------------------------------------------- settings
+  const SL = [
+    { id: 'focus', label: 'Focus', min: 5, max: 60, v: 25, unit: 'min', every: 5 },
+    { id: 'short', label: 'Short break', min: 1, max: 15, v: 5, unit: 'min', every: 1 },
+    { id: 'long', label: 'Long break', min: 5, max: 40, v: 15, unit: 'min', every: 5 },
+    { id: 'rounds', label: 'Long break after', min: 2, max: 8, v: 4, unit: 'focus', every: 1 },
+  ];
+  const tickSVG = (n, every) => { let s = ''; for (let i = 0; i <= n; i++) { if (i % every) continue; const x = (i / n) * 198 + 1; s += `<line x1="${x}" x2="${x}" y1="0" y2="4" stroke="currentColor" stroke-width="1"/>`; } return s; };
+  $$('.js-sliders').forEach((host, hi) => {
+    host.innerHTML = SL.map(s => `
+      <div class="fr slide"><label for="s${hi}${s.id}">${s.label}</label>
+        <span class="rng" style="--p:${(s.v - s.min) / (s.max - s.min) * 100}%">
+          <span class="bed"><i></i></span>
+          <span class="tk" style="color:var(--t3)"><svg preserveAspectRatio="none" viewBox="0 0 200 4">${tickSVG(s.max - s.min, s.every)}</svg></span>
+          <input type="range" id="s${hi}${s.id}" min="${s.min}" max="${s.max}" value="${s.v}" data-unit="${s.unit}">
+        </span><span class="val">${s.v} ${s.unit}</span></div>`).join('');
+    $$('input[type=range]', host).forEach(inp => inp.addEventListener('input', () => {
+      const p = (inp.value - inp.min) / (inp.max - inp.min) * 100;
+      inp.parentElement.style.setProperty('--p', p + '%');
+      inp.closest('.fr').querySelector('.val').textContent = `${inp.value} ${inp.dataset.unit}`;
+    }));
+  });
+  $$('.js-sw').forEach(f => f.addEventListener('click', () => f.setAttribute('aria-checked', f.getAttribute('aria-checked') !== 'true')));
+  const setSync = on => {
+    S.sync = on;
+    $$('.js-sync').forEach(f => f.setAttribute('aria-checked', on));
+    $$('.js-state').forEach(el => el.dataset.on = on);
+    $$('.js-synctxt').forEach(el => el.textContent = on ? 'Synced 2 min ago · 2 Macs' : 'Off. History stays on this Mac.');
+    render();
+  };
+  $$('.js-sync').forEach(f => f.addEventListener('click', () => setSync(!S.sync)));
+
+  // ---------------------------------------------------------------- history (sample)
+  const days = [['Sun', '15 Nov', 2, 50], ['Mon', '16 Nov', 5, 125], ['Tue', '17 Nov', 4, 92], ['Wed', '18 Nov', 6, 150], ['Thu', '19 Nov', 3, 68], ['Fri', '20 Nov', 4, 100], ['Today', 'Sat 21 Nov', 3, 75]];
+  const maxM = Math.max(...days.map(d => d[3]));
+  const tot = days.reduce((a, d) => [a[0] + d[2], a[1] + d[3]], [0, 0]);
+  $$('.js-hist').forEach(h => h.innerHTML = days.map((d, i) => `
+    <div class="hrow${i === days.length - 1 ? ' today' : ''}"><span class="d">${d[0]}<small>${d[1]}</small></span>
+      <span class="hbar"><i style="width:${d[3] / maxM * 100}%"></i></span>
+      <span class="n">${d[2]} focus<small>${d[3]} min</small></span></div>`).join(''));
+  $$('.js-wk').forEach(b => b.textContent = `${tot[0]} focus · ${Math.floor(tot[1] / 60)} h ${tot[1] % 60} min`);
+
+  // ---------------------------------------------------------------- icons
+  $$('.js-sizes').forEach(el => el.innerHTML = [128, 64, 32, 16].map(s => `<div><img src="${el.dataset.src}" width="${s}" height="${s}" alt=""><span>${s}</span></div>`).join(''));
+  $$('.js-current').forEach(img => img.addEventListener('error', () => { if (!img.dataset.fb) { img.dataset.fb = 1; img.src = '../icon/AppIcon.png'; } }));
+
+  // glyph table
+  const rows = [
+    ['Focus running', G.focus(.7), 'The wedge shrinks as time runs out', '24:10'],
+    ['Paused', G.paused(), 'Pause pressed; time held', '24:10'],
+    ['Break running', G.break(), 'Short or long break counting down', '04:12'],
+    ['Waiting for you', G.done(), 'Interval ended; next one not started', 'Break'],
+    ['Ready', G.idle(), 'Nothing running yet today', ''],
+  ];
+  $('.js-gtable tbody').innerHTML = rows.map(r => `<tr><td><b>${r[0]}</b></td><td class="big">${svgG(r[1])}</td>
+    <td><span class="bar l">${svgG(r[1])}${r[3]}</span></td><td><span class="bar d">${svgG(r[1])}${r[3]}</span></td><td>${r[2]}</td></tr>`).join('');
+  $('.js-modes').innerHTML = [['Glyph + time', G.focus(.7), '24:10'], ['Glyph only, 75% left', G.arc(.75), ''], ['Glyph only, 50% left', G.arc(.5), ''], ['Time only', '', '24:10']]
+    .map(m => `<span style="display:grid;gap:6px"><span class="ctl-label">${m[0]}</span><span style="display:flex;gap:8px"><span class="bar l">${m[1] ? svgG(m[1]) : ''}${m[2]}</span><span class="bar d">${m[1] ? svgG(m[1]) : ''}${m[2]}</span></span></span>`).join('');
+
+  // ---------------------------------------------------------------- render
+  const live = ['panel', 'menu'].flatMap(k => $$(`.js-pair[data-sec="${k}"] .stage`));
+  const render = () => {
+    const total = LENGTH[S.mode], frac = Math.max(0, S.left / total);
+    live.forEach(st => st.dataset.mode = S.mode);
+    $$('.js-time').forEach(e => e.textContent = fmt(S.left));
+    $$('.js-of').forEach(e => e.textContent = `of ${fmt(total)}${S.running ? '' : ' · paused'}`);
+    $$('.js-modename').forEach(e => e.textContent = S.mode === 'focus' ? 'Focus' : 'Short break');
+    $$('.js-toggle').forEach(b => b.textContent = S.running ? 'Pause' : (S.left >= total ? 'Start' : 'Resume'));
+    const done = S.mode === 'focus' ? S.round - 1 : S.round;
+    $$('.js-rounds').forEach(e => e.innerHTML = Array.from({ length: S.rounds }, (_, i) => `<b class="${i < done ? 'done' : ''}"></b>`).join('') + ` ${S.round} of ${S.rounds}`);
+    const a = 360 * frac;
+    $$('.js-arc, .js-arc-glow').forEach(p => { p.setAttribute('d', a > .5 ? arcPath(116, 116, 86, 0, a) : ''); p.setAttribute('stroke', 'var(--accent)'); });
+    const glyph = !S.running ? G.paused() : S.mode === 'focus' ? G.focus(frac) : G.break();
+    $$('.js-mb').forEach(e => e.innerHTML = svgG(glyph) + fmt(S.left));
+    $$('.js-count').forEach(e => e.textContent = `${S.count} focus`);
+    $$('.js-mins').forEach(e => e.textContent = `${S.mins} min`);
+    const pct = Math.round((1 - frac) * 100);
+    const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    $$('.js-menu').forEach(m => m.innerHTML = `
+      <div class="stat"><b>${S.mode === 'focus' ? 'Focus' : 'Short break'} · ${fmt(S.left)} left</b><small>${S.mode === 'focus' ? '“' + esc(S.label || 'No label') + '”' : 'Round ' + S.round + ' of ' + S.rounds}${S.running ? '' : ' · paused'}</small></div>
+      <div class="prog"><i style="width:${pct}%"></i></div>
+      <div class="sep"></div>
+      <div class="it hi">${S.running ? 'Pause' : 'Resume'}<span class="k">⌘P</span></div>
+      <div class="it">Skip to ${S.mode === 'focus' ? 'break' : 'focus'}<span class="k">⌘→</span></div>
+      <div class="it">Restart this interval</div>
+      <div class="sep"></div>
+      <div class="it dim">Today: ${S.count} focus · ${S.mins} min</div>
+      <div class="sep"></div>
+      <div class="it">History…<span class="k">⌘Y</span></div>
+      <div class="it">Settings…<span class="k">⌘,</span></div>
+      <div class="it dim">iCloud: ${S.sync ? 'synced 2 min ago' : 'off'}</div>
+      <div class="sep"></div>
+      <div class="it">Quit Focus<span class="k">⌘Q</span></div>`);
+  };
+
+  // ---------------------------------------------------------------- controls
+  const seg = (id, fn) => $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $$('button', $(id)).forEach(x => x.setAttribute('aria-pressed', x === b)); fn(b.dataset.v);
+  });
+  seg('#modeSeg', v => { S.mode = v; S.left = v === 'focus' ? 24 * 60 + 10 : 4 * 60 + 12; S.running = true; render(); });
+  seg('#speedSeg', v => { S.speed = +v; });
+  const syncModeSeg = () => $$('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.mode));
+  $$('.js-toggle').forEach(b => b.addEventListener('click', () => { S.running = !S.running; render(); }));
+  const next = () => {
+    if (S.mode === 'focus') S.mode = 'break'; else { S.mode = 'focus'; S.round = S.round % S.rounds + 1; }
+    S.left = LENGTH[S.mode]; S.running = false; syncModeSeg(); render();
+  };
+  $$('.js-skip').forEach(b => b.addEventListener('click', next));
+  $$('.js-label').forEach(inp => inp.addEventListener('input', () => { S.label = inp.value; $$('.js-label').forEach(o => { if (o !== inp) o.value = inp.value; }); render(); }));
+
+  const clock = () => {
+    const d = new Date();
+    const t = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+    $$('.js-clock').forEach(e => e.textContent = t);
+  };
+
+  let last = performance.now();
+  setInterval(() => {
+    const now = performance.now(), dt = (now - last) / 1000; last = now;
+    if (S.running) {
+      S.left -= dt * S.speed;
+      if (S.left <= 0) { if (S.mode === 'focus') { S.count += 1; S.mins += 25; } next(); }
+    }
+    render();
+  }, 250);
+
+  // ---------------------------------------------------------------- heads-up card
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const toastHTML = n => {
+    const c = 2 * Math.PI * 19;
+    return `<div class="ring"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19" fill="none" stroke="var(--track)" stroke-width="3.5"/>
+      <circle cx="22" cy="22" r="19" fill="none" stroke="var(--coral)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - n / 10)}"/></svg><b>${n}</b></div>
+      <div class="tt"><b>Break in ${n} second${n === 1 ? '' : 's'}</b><span>Wrapping up “${esc0(S.label || 'focus')}”</span></div>
+      <div class="ta"><button type="button">+5 min</button><button type="button">Skip break</button></div>
+      <span class="closing"><i></i></span>`;
+  };
+  function esc0(t) { return t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  const headsToasts = $$('.js-toast');
+  $$('.js-mb-heads').forEach(e => e.innerHTML = svgG(G.focus(10 / 1500)) + '00:10');
+  const headsCycle = () => {
+    let n = 10;
+    const paint = () => {
+      headsToasts.forEach(t => { const run = t.classList.contains('run'); t.innerHTML = toastHTML(n); if (run) t.classList.add('run'); });
+      $$('.js-mb-heads').forEach(e => e.innerHTML = svgG(G.focus(n / 1500)) + fmt(n));
+    };
+    headsToasts.forEach(t => { t.classList.remove('gone', 'run'); void t.offsetWidth; });
+    paint();
+    headsToasts.forEach(t => t.classList.add('run'));
+    if (reduce) return;
+    const iv = setInterval(() => { n -= 1; paint(); }, 1000);
+    setTimeout(() => { clearInterval(iv); headsToasts.forEach(t => t.classList.add('gone')); setTimeout(headsCycle, 1800); }, 3000);
+  };
+  headsCycle();
+
+  // ---------------------------------------------------------------- full-screen break
+  const F = { state: 'waiting', delays: 0, left: 300, autoBreak: false, autoFocus: false, focusIn: 0, toastN: 0, timers: [] };
+  const fs = { screen: $('#fsScreen'), take: $('#fsTake'), toast: $('#fsToast'), mb: $('#fsMb') };
+  $('#fsGroove').setAttribute('stroke', 'var(--track)');
+  const clearTimers = () => { F.timers.forEach(clearTimeout); F.timers = []; };
+  const setStateSeg = () => $$('#fsState button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === F.state));
+  const go = (state) => {
+    F.state = state;
+    if (state === 'running' && F.left <= 0) F.left = 300;
+    if (state === 'waiting') F.left = 300;
+    if (state === 'over') { F.left = 0; F.focusIn = F.autoFocus ? 5 : 0; }
+    setStateSeg(); paintFs();
+  };
+  const btn = (label, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'gbtn ' + cls; b.textContent = label; b.addEventListener('click', fn); return b; };
+  const toDesk = (mode) => { clearTimers(); F.state = 'desk'; F.deskMode = mode; setStateSeg(); paintFs(); };
+  const paintFs = () => {
+    const st = F.state;
+    fs.take.classList.toggle('gone', st === 'desk' || st === 'heads');
+    fs.screen.dataset.mode = (st === 'heads' || (st === 'desk' && F.deskMode !== 'break')) ? 'focus' : 'break';
+    // menu-bar item
+    const mbGlyph = st === 'heads' ? G.focus(F.toastN / 1500) : st === 'waiting' ? G.done() : st === 'over' ? G.done()
+      : st === 'running' || F.deskMode === 'break' ? G.break() : G.focus(.98);
+    const mbTime = st === 'heads' ? fmt(F.toastN) : st === 'waiting' ? 'Break' : st === 'over' ? 'Focus' : st === 'running' || F.deskMode === 'break' ? fmt(F.left) : F.deskMode === 'delay' ? '05:00' : '25:00';
+    fs.mb.innerHTML = svgG(mbGlyph) + mbTime;
+    if (st === 'desk' || st === 'heads') return;
+    const frac = st === 'running' ? F.left / 300 : st === 'waiting' ? 1 : 0;
+    $('#fsArc').setAttribute('d', frac > .002 ? arcPath(105, 105, 80, 0, 360 * frac) : '');
+    $('#fsTime').textContent = fmt(F.left);
+    const acts = $('#fsActs'); acts.innerHTML = '';
+    if (st === 'waiting') {
+      $('#fsH').textContent = 'Time for a break';
+      $('#fsOf').textContent = 'short break';
+      $('#fsSub').textContent = `25 minutes on “${S.label || 'focus'}”. Stand up, stretch, and look at something far away.`;
+      const left = 2 - F.delays;
+      const delay = btn(left > 0 ? `+5 min (${left} left)` : 'No more delays', 'glass', () => { F.delays += 1; toDesk('delay'); });
+      delay.disabled = left <= 0; if (left <= 0) { delay.style.opacity = .45; delay.style.cursor = 'not-allowed'; delay.title = 'You can delay a break twice in a row'; }
+      acts.append(btn('Start break', 'prom', () => { F.delays = 0; go('running'); }), delay, btn('Skip break', 'glass', () => { F.delays = 0; toDesk('focus'); }));
+      $('#fsHint').innerHTML = '<kbd>esc</kbd> hides this screen. The break waits in the menu bar.';
+    } else if (st === 'running') {
+      $('#fsH').textContent = 'On a break';
+      $('#fsOf').textContent = 'left of 5:00';
+      $('#fsSub').textContent = 'Look away from the screen. Stand, stretch, get some water.';
+      acts.append(btn('End break early', 'glass', () => go('over')), btn('Hide', 'glass', () => toDesk('break')));
+      $('#fsHint').innerHTML = '<kbd>esc</kbd> hides this screen. The break keeps running in the menu bar.';
+    } else if (st === 'over') {
+      $('#fsH').textContent = "Break's over";
+      $('#fsOf').textContent = 'round 4 of 4 next';
+      $('#fsSub').textContent = F.autoFocus && F.focusIn > 0 ? `Focus starts in ${F.focusIn} second${F.focusIn === 1 ? '' : 's'}.` : 'Ready for the next 25 minutes? After this round comes the long break.';
+      acts.append(btn('Start focus', 'prom', () => toDesk('focus')));
+      acts.append(F.autoFocus && F.focusIn > 0 ? btn('Cancel', 'glass', () => { F.autoFocus = false; $('#fsAutoFocus').setAttribute('aria-checked', 'false'); F.focusIn = 0; paintFs(); }) : btn('5 more minutes', 'glass', () => { F.left = 300; go('running'); }));
+      $('#fsHint').innerHTML = '<kbd>esc</kbd> hides this screen.';
+    }
+  };
+  const play = () => {
+    clearTimers();
+    F.state = 'heads'; F.toastN = 10; setStateSeg();
+    fs.toast.classList.remove('gone', 'run'); fs.toast.innerHTML = toastHTML(10); void fs.toast.offsetWidth; fs.toast.classList.add('run');
+    paintFs();
+    for (let i = 1; i <= 10; i++) F.timers.push(setTimeout(() => {
+      F.toastN = 10 - i;
+      if (i < 3) { fs.toast.innerHTML = toastHTML(F.toastN); fs.toast.classList.add('run'); }
+      if (i === 3) fs.toast.classList.add('gone');
+      if (i === 10) { F.left = 300; go(F.autoBreak ? 'running' : 'waiting'); } else paintFs();
+    }, i * 1000));
+  };
+  $('#fsPlay').addEventListener('click', play);
+  $('#fsAutoBreak').addEventListener('click', e => { F.autoBreak = !F.autoBreak; e.currentTarget.setAttribute('aria-checked', F.autoBreak); });
+  $('#fsAutoFocus').addEventListener('click', e => { F.autoFocus = !F.autoFocus; e.currentTarget.setAttribute('aria-checked', F.autoFocus); if (F.state === 'over') { F.focusIn = F.autoFocus ? 5 : 0; paintFs(); } });
+  $('#fsState').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; clearTimers(); fs.toast.classList.add('gone'); go(b.dataset.v); });
+  $('#fsLook').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('#fsLook button').forEach(x => x.setAttribute('aria-pressed', x === b)); fs.screen.dataset.look = b.dataset.v; });
+  setInterval(() => {
+    if (F.state === 'running' || (F.state === 'desk' && F.deskMode === 'break')) { F.left = Math.max(0, F.left - S.speed); if (F.left <= 0) go('over'); else paintFs(); }
+    else if (F.state === 'over' && F.autoFocus && F.focusIn > 0) { F.focusIn -= 1; if (F.focusIn === 0) toDesk('focus'); else paintFs(); }
+  }, 1000);
+  paintFs();
+
+  clock(); setInterval(clock, 30000); render();
+})();
+</script>

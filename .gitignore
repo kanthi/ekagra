@@ -1,0 +1,15 @@
+.DS_Store
+
+# Secrets (also ignored at the repo root; kept here so the app stays safe after extraction)
+.env
+.env.*
+!.env.example
+
+# Build output and VM test tools
+.build/
+build/
+.swiftpm/
+*.xcodeproj/xcuserdata/
+
+# Side-by-side with crops of third-party reference shots: kept local, not ours to publish
+design/porcelain/compare-closeups.png

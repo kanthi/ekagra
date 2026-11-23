@@ -1,0 +1,48 @@
+{
+  "app" : "Ekagra",
+  "device" : {
+    "id" : "3f2a9c1e-phone",
+    "name" : "Pixel"
+  },
+  "format" : 1,
+  "history" : [
+    {
+      "countsAsInterval" : true,
+      "end" : "2026-11-20T09:25:00Z",
+      "label" : "Essay",
+      "seconds" : 1500,
+      "start" : "2026-11-20T09:00:00Z"
+    },
+    {
+      "countsAsInterval" : true,
+      "end" : "2026-11-20T09:25:00Z",
+      "label" : "Essay",
+      "seconds" : 1500,
+      "start" : "2026-11-20T09:00:00Z"
+    },
+    {
+      "countsAsInterval" : false,
+      "end" : "2026-11-20T10:12:00Z",
+      "label" : "",
+      "seconds" : 720,
+      "start" : "2026-11-20T10:00:00Z"
+    },
+    {
+      "countsAsInterval" : true,
+      "end" : "2026-11-20T11:00:00Z",
+      "label" : "Broken",
+      "seconds" : 0,
+      "start" : "2026-11-20T11:00:00Z"
+    }
+  ],
+  "savedAt" : "2026-11-20T12:00:00Z",
+  "settings" : {
+    "focusMinutes" : 40,
+    "longBreakMinutes" : 20,
+    "roundsBeforeLongBreak" : 3,
+    "shortBreakMinutes" : 8,
+    "syncMethod" : "folder",
+    "theme" : "forest"
+  },
+  "settingsChangedAt" : "2026-11-20T08:00:00Z"
+}

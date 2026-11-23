@@ -1,0 +1,628 @@
+<title>Ekagra Themes</title>
+<meta charset="utf-8">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: a header with preview switches, a gallery of every theme's panel, then the chosen theme on a fake desktop. */
+:root {
+  --bg: #f2f3f6; --surface: #ffffff; --fg: #15171c; --muted: #5b6270; --line: #dcdfe6; --accent: #d1533a;
+  --display: "Space Grotesk", Inter, system-ui, sans-serif; --body: Inter, -apple-system, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #0e1015; --surface: #161920; --fg: #e8eaf0; --muted: #99a0ad; --line: #272b34; --accent: #ff7a5c; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #0e1015; --surface: #161920; --fg: #e8eaf0; --muted: #99a0ad; --line: #272b34; --accent: #ff7a5c; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.5 var(--body); }
+.wrap { max-width: 1180px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 64px; display: flex; flex-direction: column; gap: 34px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -.01em; }
+h1 { font-size: clamp(30px, 5vw, 44px); }
+h2 { font-size: 24px; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.lead { color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+.ctl { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: none; color: var(--fg); font: 500 13px var(--body); padding: 5px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.seg button:focus-visible, .gcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section { display: flex; flex-direction: column; gap: 14px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 16px; }
+.gcard { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 8px; display: flex; flex-direction: column; gap: 10px; cursor: pointer; text-align: left; color: var(--fg); font: inherit; min-width: 0; }
+.gcard[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.gmeta { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 0 8px 6px; }
+.gmeta b { font-family: var(--display); font-size: 17px; }
+.gmeta span { font-size: 12.5px; color: var(--muted); text-align: right; }
+.badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); margin-left: 6px; vertical-align: 2px; }
+.detail-head { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 14px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.note { font-size: 13px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 12px; }
+.rec { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.rec ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 760px) { .detail-head { grid-template-columns: 1fr; } }
+
+/* ---------- the fake desktop ---------- */
+.stage { position: relative; border-radius: 16px; overflow: hidden; isolation: isolate; padding: 48px 18px 26px; display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; align-items: flex-start; }
+.stage.mini { padding: 22px 10px; border-radius: 14px; }
+.stage.light { background:
+  radial-gradient(50% 70% at 12% 18%, #9fc4ff 0, transparent 62%),
+  radial-gradient(45% 60% at 88% 26%, #ffc0a6 0, transparent 62%),
+  radial-gradient(55% 55% at 55% 105%, #c9b6ff 0, transparent 62%),
+  linear-gradient(160deg, #dde8fb, #f7e5ea); --mbBg: rgba(255,255,255,.45); --mbFg: rgba(0,0,0,.82); }
+.stage.dark { background:
+  radial-gradient(50% 70% at 12% 18%, #2a4fae 0, transparent 62%),
+  radial-gradient(45% 60% at 88% 26%, #7a2f55 0, transparent 62%),
+  radial-gradient(55% 55% at 55% 105%, #3b2c86 0, transparent 62%),
+  linear-gradient(160deg, #0b1229, #1a0f24); --mbBg: rgba(20,20,28,.45); --mbFg: rgba(255,255,255,.88); }
+.deco { position: absolute; z-index: -1; pointer-events: none; }
+.deco.c1 { width: 160px; height: 160px; border-radius: 50%; left: 8%; top: 38%; background: #ff8a5c; opacity: .55; }
+.deco.c2 { width: 110px; height: 110px; border-radius: 50%; right: 12%; top: 58%; background: #3fc1c9; opacity: .5; }
+.deco.win { width: 220px; height: 150px; right: 30%; top: 20%; border-radius: 12px; background: repeating-linear-gradient(180deg, rgba(255,255,255,.7) 0 12px, rgba(255,255,255,.25) 12px 24px); opacity: .5; }
+.stage.dark .deco.win { background: repeating-linear-gradient(180deg, rgba(255,255,255,.22) 0 12px, rgba(255,255,255,.06) 12px 24px); }
+.mbar { position: absolute; inset: 0 0 auto; height: 26px; background: var(--mbBg); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); display: flex; justify-content: flex-end; align-items: center; gap: 14px; padding: 0 14px; font: 500 12.5px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--mbFg); }
+.mbar .si { display: flex; gap: 5px; align-items: center; padding: 1px 7px; border-radius: 5px; background: rgba(127,127,127,.25); font-variant-numeric: tabular-nums; }
+.dim-overlay { position: absolute; inset: 0; z-index: -1; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); background: var(--veil); }
+.stage.break { min-height: 520px; align-items: center; padding: 40px 16px; }
+
+/* ---------- theme components (every value comes from the theme's variables) ---------- */
+.t { font-family: var(--font); color: var(--fg); }
+.card { position: relative; background: var(--card); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: var(--rimW) solid var(--rim); border-radius: var(--radius); box-shadow: var(--shadow), inset 0 1px 0 var(--hi); overflow: hidden; }
+.card::before { content: ""; position: absolute; left: 10%; right: 10%; top: var(--glowY, -40%); height: 80%; background: radial-gradient(closest-side, var(--acc), transparent); opacity: var(--glow); filter: blur(12px); pointer-events: none; }
+.card > * { position: relative; }
+.panel { width: var(--pw, 320px); max-width: 100%; padding: 20px 16px 14px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.pill { display: inline-flex; gap: 7px; align-items: center; padding: 4px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--rim2); font-size: 12px; white-space: nowrap; }
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+.native .pill { background: none; border: 0; color: var(--muted); padding: 0; }
+.native .pill i { box-shadow: none; }
+.label { font-size: 14px; color: var(--muted); text-align: center; }
+.clock { font-family: var(--num); font-weight: var(--numW); font-size: 60px; letter-spacing: var(--numLs, -.04em); line-height: 1; font-variant-numeric: tabular-nums; text-shadow: var(--ts); white-space: nowrap; }
+.clock .d, .dur .d { color: var(--dim); }
+canvas.tcan { width: 100%; height: var(--th, 88px); display: block; }
+.ov { position: relative; width: 196px; height: 196px; display: grid; place-items: center; }
+.ov canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ov .clock { font-size: 44px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+.tile { position: relative; overflow: hidden; border-radius: var(--r2); background: var(--tile); border: 1px solid var(--rim2); padding: 11px 12px; min-height: 88px; display: flex; flex-direction: column; justify-content: space-between; gap: 4px; }
+.tile::before { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 90% at 10% 115%, var(--tileA), transparent 70%), radial-gradient(60% 80% at 105% -5%, var(--tileB), transparent 70%); opacity: var(--blob); filter: blur(6px); }
+.tile.b::before { transform: scaleX(-1); }
+.tile > * { position: relative; }
+.tile .k { font-size: 12px; color: var(--muted); }
+.tile b { font-family: var(--num); font-weight: var(--numW); font-size: 23px; line-height: 1.1; }
+.tile .n { font-size: 11px; color: var(--muted); }
+.btns { display: flex; gap: 8px; width: 100%; }
+.b1 { display: grid; place-items: center; flex: 1; height: var(--bh, 40px); border-radius: var(--br); background: var(--btn); color: var(--btnFg); border: 0; font: 600 14px var(--font); box-shadow: var(--btnSh); }
+.b2 { width: 52px; height: var(--bh, 40px); border-radius: var(--br); background: var(--glass); border: 1px solid var(--rim2); color: var(--fg); display: grid; place-items: center; }
+.foot { display: flex; justify-content: space-between; align-items: center; width: 100%; font-size: 11.5px; color: var(--muted); padding: 0 6px; }
+.foot .ic { display: flex; gap: 12px; }
+.menu { width: 272px; max-width: 100%; padding: 8px; display: flex; flex-direction: column; gap: 1px; font-size: 13.5px; }
+.mh { padding: 8px 10px 6px; display: flex; flex-direction: column; gap: 5px; }
+.mh .clock { font-size: 30px; letter-spacing: -.02em; }
+.mh .clock small { font-size: 15px; color: var(--dim); font-family: var(--font); font-weight: 400; letter-spacing: 0; }
+.mh canvas { width: 100%; height: 22px; display: block; }
+.row { display: flex; justify-content: space-between; gap: 12px; padding: 5px 10px; border-radius: var(--rr); }
+.row.on { background: var(--hl); color: var(--hlFg); }
+.row.off { color: var(--muted); }
+.row kbd { font: inherit; opacity: .6; }
+.sep { height: 1px; background: var(--rim2); margin: 5px 8px; }
+.hu { width: 316px; max-width: 100%; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.hu .top { display: flex; gap: 14px; align-items: center; }
+.hu .clock { font-size: 36px; }
+.hu .txt { font-size: 13px; display: flex; flex-direction: column; }
+.hu .txt span { color: var(--muted); font-size: 12px; }
+.hu .btns { --bh: 32px; }
+.hu .b1, .hu .b2 { font-size: 12.5px; font-weight: 500; flex: 1; width: auto; background: var(--glass); color: var(--fg); border: 1px solid var(--rim2); box-shadow: none; }
+.brk { width: 470px; max-width: 100%; padding: 26px 22px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.brk h4 { margin: 0; font: 500 20px var(--font); }
+.brk .clock { font-size: 84px; }
+.brk .ov { width: 230px; height: 230px; }
+.brk .ov .clock { font-size: 54px; }
+.brk .btns .b2 { width: auto; flex: .6; font: 500 13px var(--font); }
+.hint { font-size: 11.5px; color: var(--muted); }
+
+/* custom-card Settings / History */
+.win { width: 430px; max-width: 100%; padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; }
+.win .pill { align-self: center; }
+.grp { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 6px 6px 0; font-weight: 600; }
+.well { background: var(--well); border: 1px solid var(--rim2); border-radius: 14px; }
+.wrow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--rim2); }
+.wrow:first-child { border-top: 0; }
+.wrow.col { flex-direction: column; align-items: stretch; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.chip { padding: 3px 9px; border-radius: 999px; background: var(--glass); border: 1px solid var(--rim2); font-size: 11.5px; white-space: nowrap; }
+.chip.on { background: var(--btn); color: var(--btnFg); border-color: transparent; }
+.swg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.swi { display: flex; align-items: center; gap: 6px; font-size: 11px; padding: 5px 6px; border-radius: 9px; border: 1px solid var(--rim2); min-width: 0; }
+.swi span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swi.on { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+.swi i { flex: none; width: 15px; height: 15px; border-radius: 50%; border: 1px solid rgba(127,127,127,.4); }
+.tog { flex: none; width: 34px; height: 20px; border-radius: 999px; background: var(--ctl); position: relative; }
+.tog::after { content: ""; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.steps { display: flex; gap: 4px; align-items: center; }
+.steps i { width: 6px; height: 6px; border-radius: 50%; background: var(--track); }
+.steps i.on { background: var(--fg); }
+.steps b { font-weight: 500; margin-left: 8px; font-variant-numeric: tabular-nums; }
+.hist { width: 430px; max-width: 100%; padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.hist .clock { font-size: 52px; }
+.hist canvas { width: 100%; height: 130px; display: block; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); width: 100%; font-size: 11px; color: var(--muted); text-align: center; }
+.days .today { color: var(--fg); font-weight: 600; }
+
+/* Apple Glass: standard window chrome and controls */
+.nwin { width: 440px; max-width: 100%; border-radius: 14px; background: var(--winBg); border: .5px solid var(--rim); box-shadow: var(--shadow); overflow: hidden; color: var(--fg); font-size: 13px; backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
+.tb { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 8px; background: var(--tbBg); border-bottom: .5px solid var(--rim2); }
+.tb .top { display: flex; align-items: center; gap: 8px; }
+.lights { display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; }
+.lights i:nth-child(3) { background: #28c840; }
+.tb .ttl { flex: 1; text-align: center; font-weight: 600; margin-right: 52px; }
+.tabs { display: flex; justify-content: center; gap: 2px; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; padding: 4px 10px; border-radius: 7px; color: var(--muted); }
+.tab.on { background: var(--glass); color: var(--ctl); }
+.form { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 6px; }
+.form .gl { font-size: 13px; font-weight: 600; margin: 8px 4px 2px; }
+.gbox { background: var(--gBox); border-radius: 10px; border: .5px solid var(--rim2); }
+.gbox .wrow { padding: 8px 12px; border-top: .5px solid var(--rim2); }
+.gbox .wrow:first-child { border-top: 0; }
+.pop { padding: 2px 6px 2px 9px; border-radius: 6px; background: var(--popBg); box-shadow: 0 0 0 .5px rgba(0,0,0,.18), 0 1px 1.5px rgba(0,0,0,.12); display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.pop::after { content: "⌃⌄"; font-size: 8px; letter-spacing: -1px; writing-mode: vertical-lr; opacity: .7; }
+.nseg { display: inline-flex; background: var(--glass); border-radius: 7px; padding: 2px; }
+.nseg span { padding: 1px 10px; border-radius: 5px; }
+.nseg .on { background: var(--popBg); box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.14); }
+.nstep { display: inline-flex; align-items: center; gap: 8px; }
+.nstep .sb { display: inline-flex; flex-direction: column; border-radius: 5px; background: var(--popBg); box-shadow: 0 0 0 .5px rgba(0,0,0,.18); font-size: 8px; line-height: 9px; padding: 0 3px; }
+.nhist { padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 10px; }
+.nhist .sum { display: flex; justify-content: space-between; align-items: end; }
+.nhist .sum b { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nhist canvas { width: 100%; height: 150px; display: block; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Ekagra Themes</h1>
+    <p class="lead">Six of the seven looks for the same timer (Porcelain's renders are in <code>design/porcelain/</code>), chosen in Settings → Look. Each theme follows Light and Dark Mode unless it says it pins one. Pick a theme below to see every surface: the panel, the right-click menu, the heads-up card, the full-screen break, Settings and History.</p>
+    <div class="controls">
+      <div class="ctl">Preview<div class="seg" id="modeSeg"><button id="m-light" data-mode="light">Light Mode</button><button id="m-dark" data-mode="dark">Dark Mode</button></div></div>
+      <div class="ctl">Timer<div class="seg" id="stateSeg"><button id="s-focus" data-state="focus">Focus</button><button id="s-break" data-state="break">Break</button></div></div>
+    </div>
+  </header>
+
+  <section class="section">
+    <h3>All themes</h3>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section class="section" id="detail"></section>
+
+  <section class="rec">
+    <h2>The set</h2>
+    <p>Seven themes ship: Aurora Glass (the default), Apple Glass, Ink, Midnight, Forest, Porcelain and High Contrast. Porcelain isn't drawn on this page; its renders from the real SwiftUI components are in <code>design/porcelain/</code>. Ghatika, Usha and Instrument were dropped on 2026-11-22; their Water, Sunrise and Dial timers remain as timer styles.</p>
+    <p class="note">This page is a browser mockup. Blur, glass and fonts are close to the real thing, not exact. In the app the glass comes from macOS materials, so it reacts to whatever is behind the window.</p>
+  </section>
+</div>
+
+<script>
+(() => {
+const SYS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif';
+const SYSD = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
+
+// Every theme: a light and a dark set of variables, a timer style and a chart style.
+const THEMES = [
+ { id: 'aurora', name: 'Aurora Glass', tag: 'Current look · dot field', timer: 'dots', chart: 'dots', rec: true,
+   about: 'The look Ekagra has today. Frosted glass lit from inside, with time shown as a field of dots. Coral glows for focus and cyan for breaks.',
+   facts: [['Material', 'Frosted glass over the desktop, navy tint, inner glow'], ['Timer', 'Dot field: lit columns are the time left'], ['Type', 'System font, seconds and units dimmed'], ['Sound', 'Glass (system)']],
+   light: { card: 'linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.06)), rgba(11,20,38,.34)', blur: 'blur(30px) saturate(150%)', rim: 'rgba(255,255,255,.6)', rim2: 'rgba(255,255,255,.38)', hi: 'rgba(255,255,255,.45)', shadow: '0 18px 40px rgba(10,20,40,.3)', fg: '#eef3fb', muted: 'rgba(225,232,247,.8)', dim: 'rgba(255,255,255,.5)', focus: '#ff6a4a', brk: '#48b4dc', tile: 'rgba(255,255,255,.12)', tileA: '#48b4dc', tileB: '#f0707a', blob: .5, btn: 'linear-gradient(#ffffff, #e6edf8)', btnFg: '#0b1426', btnSh: '0 6px 18px rgba(255,255,255,.25)', glass: 'rgba(255,255,255,.16)', glow: .3, ts: '0 2px 7px rgba(11,20,38,.35)', track: 'rgba(255,255,255,.18)', hl: 'rgba(255,255,255,.16)', well: 'rgba(255,255,255,.08)' },
+   dark: { card: 'linear-gradient(160deg, rgba(255,255,255,.09), rgba(255,255,255,.02)), rgba(11,20,38,.46)', blur: 'blur(30px) saturate(150%)', rim: 'rgba(255,255,255,.3)', rim2: 'rgba(255,255,255,.16)', hi: 'rgba(255,255,255,.2)', shadow: '0 18px 40px rgba(0,0,0,.5)', fg: '#eef3fb', muted: 'rgba(220,228,245,.72)', dim: 'rgba(255,255,255,.45)', focus: '#ff6a4a', brk: '#48b4dc', tile: 'rgba(255,255,255,.1)', tileA: '#48b4dc', tileB: '#f0707a', blob: .6, btn: 'linear-gradient(#ffffff, #e6edf8)', btnFg: '#0b1426', btnSh: '0 6px 18px rgba(255,255,255,.18)', glass: 'rgba(255,255,255,.1)', glow: .36, track: 'rgba(255,255,255,.13)', hl: 'rgba(255,255,255,.14)', well: 'rgba(0,0,0,.22)' } },
+
+ { id: 'apple', name: 'Apple Glass', tag: 'Built from macOS itself · ring', timer: 'ring', chart: 'bars', rec: true, native: true,
+   about: 'Uses only what macOS provides: its glass material, your accent colour, SF Pro, SF Symbols and the standard controls. It looks like it came with the Mac and keeps up when macOS changes its look.',
+   facts: [['Material', 'Liquid Glass (NSGlassEffectView / SwiftUI glassEffect) on macOS 26; the popover material of NSVisualEffectView on macOS 14–15'], ['Colour', 'Your system accent colour for buttons, switches and menu highlights. System orange for focus, system mint for breaks'], ['Timer', 'A progress ring around the time'], ['Type', 'SF Pro at standard sizes, SF Symbols for icons'], ['Controls', 'Standard push buttons, switches, pop-up buttons and segmented controls. Right-click opens a real system menu. Settings is a toolbar-tab window with a grouped form. History is a Swift Charts bar chart'], ['Accessibility', 'Reduce Transparency, Increase Contrast and the accent colour are handled by macOS'], ['Sound', 'Any system alert sound']],
+   source: 'Based on Apple’s macOS design resources (the Apple Design Resources UI kits) and the Human Interface Guidelines for materials, colour, menus and Settings windows.',
+   light: { card: 'rgba(246,246,248,.62)', blur: 'blur(26px) saturate(185%)', rim: 'rgba(255,255,255,.75)', rimW: '.5px', rim2: 'rgba(0,0,0,.08)', hi: 'rgba(255,255,255,.9)', shadow: '0 0 0 .5px rgba(0,0,0,.14), 0 12px 32px rgba(0,0,0,.2)', fg: 'rgba(0,0,0,.86)', muted: 'rgba(0,0,0,.5)', dim: 'rgba(0,0,0,.36)', focus: '#ff9500', brk: '#00c7be', ctl: '#007aff', tile: 'rgba(0,0,0,.04)', blob: 0, btn: '#007aff', btnFg: '#ffffff', glass: 'rgba(0,0,0,.06)', glow: 0, track: 'rgba(0,0,0,.08)', hl: '#007aff', hlFg: '#ffffff', rr: '5px', radius: '20px', r2: '10px', br: '999px', bh: '32px', font: SYS, num: SYSD, numW: 300, numLs: '-.02em', well: 'rgba(0,0,0,.04)', winBg: 'rgba(246,246,248,.82)', tbBg: 'rgba(255,255,255,.35)', gBox: 'rgba(0,0,0,.035)', popBg: '#ffffff' },
+   dark: { card: 'rgba(38,38,42,.55)', blur: 'blur(26px) saturate(185%)', rim: 'rgba(255,255,255,.2)', rimW: '.5px', rim2: 'rgba(255,255,255,.1)', hi: 'rgba(255,255,255,.18)', shadow: '0 0 0 .5px rgba(0,0,0,.6), 0 12px 32px rgba(0,0,0,.45)', fg: 'rgba(255,255,255,.88)', muted: 'rgba(255,255,255,.55)', dim: 'rgba(255,255,255,.38)', focus: '#ff9f0a', brk: '#63e6e2', ctl: '#0a84ff', tile: 'rgba(255,255,255,.05)', blob: 0, btn: '#0a84ff', btnFg: '#ffffff', glass: 'rgba(255,255,255,.1)', glow: 0, track: 'rgba(255,255,255,.12)', hl: '#0a84ff', hlFg: '#ffffff', rr: '5px', radius: '20px', r2: '10px', br: '999px', bh: '32px', font: SYS, num: SYSD, numW: 300, numLs: '-.02em', well: 'rgba(255,255,255,.05)', winBg: 'rgba(36,36,40,.82)', tbBg: 'rgba(255,255,255,.04)', gBox: 'rgba(255,255,255,.05)', popBg: 'rgba(255,255,255,.16)' } },
+
+ { id: 'ink', name: 'Ink', tag: 'Paper, no glow · bar', timer: 'bar', chart: 'bars', rec: true,
+   about: 'Paper and ink, like an e-reader. No glow, no blur, no colour except a slate tint for breaks. Only the numbers move.',
+   facts: [['Material', 'Matte paper in Light Mode, charcoal in Dark Mode. Opaque'], ['Timer', 'A thin bar on a 25-minute scale'], ['Type', 'IBM Plex Mono numerals, IBM Plex Sans text'], ['Sound', 'A wood block']],
+   light: { card: '#f5f3ef', rim: '#d8d3ca', rim2: '#e2ded6', shadow: '0 1px 0 rgba(0,0,0,.04), 0 10px 26px rgba(0,0,0,.1)', fg: '#1c1c1a', muted: '#6b6760', dim: '#a29d94', focus: '#1c1c1a', brk: '#55697a', tile: 'transparent', blob: 0, btn: '#1c1c1a', btnFg: '#f5f3ef', glass: 'transparent', glow: 0, track: '#ddd8cf', hl: '#1c1c1a', hlFg: '#f5f3ef', rr: '4px', radius: '10px', r2: '6px', br: '6px', font: '"IBM Plex Sans", ' + SYS, num: '"IBM Plex Mono", ui-monospace, monospace', numW: 400, numLs: '-.05em', well: 'transparent' },
+   dark: { card: '#1c1c1b', rim: '#34332f', rim2: '#2c2b28', shadow: '0 10px 26px rgba(0,0,0,.5)', fg: '#e9e6e0', muted: '#9c988f', dim: '#6c6962', focus: '#e9e6e0', brk: '#8fa6b8', tile: 'transparent', blob: 0, btn: '#e9e6e0', btnFg: '#1c1c1b', glass: 'transparent', glow: 0, track: '#363531', hl: '#e9e6e0', hlFg: '#1c1c1b', rr: '4px', radius: '10px', r2: '6px', br: '6px', font: '"IBM Plex Sans", ' + SYS, num: '"IBM Plex Mono", ui-monospace, monospace', numW: 400, numLs: '-.05em', well: 'transparent' } },
+
+ { id: 'midnight', name: 'Midnight', tag: 'True black · always dark', timer: 'dimdots', chart: 'dots', pins: 'dark',
+   about: 'True black for OLED displays and late nights. One quiet amber accent, thin numerals, and nothing bright on screen. It stays dark in Light Mode too.',
+   facts: [['Material', 'Solid black, hairline edges. Always dark'], ['Timer', 'One row of dim dots'], ['Type', 'Thin system numerals'], ['Sound', 'A soft low tone']],
+   dark: { card: '#000000', rim: 'rgba(255,255,255,.1)', rim2: 'rgba(255,255,255,.08)', shadow: '0 14px 36px rgba(0,0,0,.6)', fg: 'rgba(255,255,255,.8)', muted: 'rgba(255,255,255,.42)', dim: 'rgba(255,255,255,.3)', focus: '#e8a04c', brk: '#6b9bd1', tile: '#0b0b0c', blob: 0, btn: 'rgba(255,255,255,.1)', btnFg: 'rgba(255,255,255,.88)', glass: 'rgba(255,255,255,.05)', glow: .1, track: 'rgba(255,255,255,.08)', hl: 'rgba(255,255,255,.08)', num: SYSD, numW: 200, numLs: '-.02em', well: '#0a0a0b' } },
+
+ { id: 'forest', name: 'Forest', tag: 'Moss and mist · falling leaves', timer: 'leaves', chart: 'dots',
+   about: 'Moss and mist glass. The timer is a canopy of leaves; as time passes, leaves fall and fade.',
+   facts: [['Material', 'Green-tinted frosted glass'], ['Timer', 'A canopy of leaves; spent time falls away'], ['Type', 'Literata numerals'], ['Sound', 'Light rain']],
+   light: { card: 'linear-gradient(170deg, rgba(236,245,232,.72), rgba(210,228,208,.6))', blur: 'blur(28px) saturate(140%)', rim: 'rgba(255,255,255,.7)', rim2: 'rgba(40,80,50,.14)', hi: 'rgba(255,255,255,.8)', shadow: '0 16px 36px rgba(30,60,40,.22)', fg: '#1d3223', muted: '#52705d', dim: '#8aa394', focus: '#3b8a55', brk: '#4f95aa', tile: 'rgba(255,255,255,.35)', tileA: '#8cc084', tileB: '#b8d6c9', blob: .55, btn: '#2c5c3b', btnFg: '#eef6ea', glass: 'rgba(255,255,255,.4)', glow: .2, track: 'rgba(40,80,50,.15)', hl: 'rgba(255,255,255,.5)', num: '"Literata", Georgia, serif', numW: 500, numLs: '-.03em', well: 'rgba(255,255,255,.3)' },
+   dark: { card: 'linear-gradient(170deg, rgba(20,38,27,.75), rgba(10,24,18,.78))', blur: 'blur(28px) saturate(140%)', rim: 'rgba(180,230,190,.22)', rim2: 'rgba(180,230,190,.12)', hi: 'rgba(200,255,210,.1)', shadow: '0 18px 40px rgba(0,0,0,.5)', fg: '#e3efe0', muted: '#9fbaa6', dim: '#6e8a77', focus: '#7cc58f', brk: '#8cc4d4', tile: 'rgba(255,255,255,.06)', tileA: '#3e8a55', tileB: '#4f95aa', blob: .55, btn: 'linear-gradient(#cdebd2, #a5d3b0)', btnFg: '#10241a', glass: 'rgba(255,255,255,.08)', glow: .25, track: 'rgba(180,230,190,.12)', hl: 'rgba(255,255,255,.1)', num: '"Literata", Georgia, serif', numW: 500, numLs: '-.03em', well: 'rgba(0,0,0,.2)' } },
+
+ { id: 'contrast', name: 'High Contrast', tag: 'Solid colour, bold type · blocks', timer: 'blocks', chart: 'bars',
+   about: 'Solid colours, thick edges and heavy type for low vision or a bright room. No blur and no transparency.',
+   facts: [['Material', 'Solid white or black with a 2-point edge'], ['Timer', '25 bold blocks, one per minute'], ['Type', 'Semibold system font'], ['Sound', 'A clear beep']],
+   light: { card: '#ffffff', rim: '#000000', rimW: '2px', rim2: '#000000', shadow: '0 0 0 rgba(0,0,0,0)', fg: '#000000', muted: '#1f1f1f', dim: '#555555', focus: '#c00000', brk: '#0038b8', tile: '#ffffff', blob: 0, btn: '#000000', btnFg: '#ffffff', glass: '#ffffff', glow: 0, track: '#d0d0d0', hl: '#000000', hlFg: '#ffffff', rr: '4px', radius: '14px', r2: '8px', br: '8px', font: SYS, num: SYSD, numW: 700, numLs: '-.02em', well: '#ffffff' },
+   dark: { card: '#000000', rim: '#ffffff', rimW: '2px', rim2: '#ffffff', shadow: '0 0 0 rgba(0,0,0,0)', fg: '#ffffff', muted: '#e6e6e6', dim: '#a8a8a8', focus: '#ff6b6b', brk: '#7fb2ff', tile: '#000000', blob: 0, btn: '#ffffff', btnFg: '#000000', glass: '#000000', glow: 0, track: '#444444', hl: '#ffffff', hlFg: '#000000', rr: '4px', radius: '14px', r2: '8px', br: '8px', font: SYS, num: SYSD, numW: 700, numLs: '-.02em', well: '#000000' } },
+];
+
+const DEFAULTS = { blur: 'none', rimW: '1px', hi: 'rgba(255,255,255,0)', ts: 'none', btnSh: 'none', glow: 0, blob: 0, rr: '10px', radius: '28px', r2: '16px', br: '14px', font: SYS, num: SYS, numW: 500, numLs: '-.04em', tileA: 'transparent', tileB: 'transparent' };
+
+const state = { theme: 'aurora', mode: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', st: 'focus', focusLeft: 18 * 60 + 42, breakLeft: 3 * 60 + 10 };
+const FOCUS_TOTAL = 25 * 60, BREAK_TOTAL = 5 * 60;
+const WEEK = [95, 140, 60, 185, 120, 30, 100];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Today'];
+
+const IC = {
+  skip: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 3.2l6 4.8-6 4.8zM8 3.2l6 4.8-6 4.8z" fill="currentColor"/></svg>',
+  chart: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 14V8h3v6zM6.5 14V3h3v11zM11 14V6h3v8z" fill="currentColor"/></svg>',
+  gear: '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="2.4" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  glyph: '<svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true"><circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9 9V3A6 6 0 0 1 14.2 12z" fill="currentColor"/></svg>',
+  tabGeneral: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3M4.3 4.3l2.1 2.1M13.6 13.6l2.1 2.1M4.3 15.7l2.1-2.1M13.6 6.4l2.1-2.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  tabLook: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg>',
+  tabBreaks: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 8h10v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM14 9h1.5a2 2 0 0 1 0 4H14M7 3v3M10 3v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  tabSync: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M6 15h8.5a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 5.3 8.6 3.3 3.3 0 0 0 6 15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+};
+
+const themeById = id => THEMES.find(t => t.id === id);
+const modeFor = t => t.pins || state.mode;
+function vars(t, st) {
+  const v = Object.assign({}, DEFAULTS, t[modeFor(t)]);
+  v.acc = st === 'break' ? v.brk : v.focus;
+  v.ctl = v.ctl || v.acc;
+  v.hlFg = v.hlFg || v.fg;
+  v.winBg = v.winBg || v.card; v.gBox = v.gBox || v.well; v.popBg = v.popBg || v.glass; v.tbBg = v.tbBg || 'transparent';
+  v.metal = v.metal || v.fg;
+  return Object.entries(v).map(([k, x]) => `--${k}:${String(x).replace(/"/g, "'")}`).join(';');
+}
+const pad = n => String(n).padStart(2, '0');
+const clockHTML = s => `${Math.floor(s / 60)}<span class="d">:${pad(s % 60)}</span>`;
+const dur = m => (m >= 60 ? `${Math.floor(m / 60)}<span class="d">h</span> ${pad(m % 60)}<span class="d">m</span>` : `${m}<span class="d"> min</span>`);
+const OVERLAY = { ring: 1, dial: 1 };
+const TH = { dots: 88, water: 112, sunrise: 96, bar: 34, dimdots: 26, leaves: 82, blocks: 24 };
+const stageBg = (t, extra = '') => `class="stage ${modeFor(t)} ${extra}"`;
+const deco = '<i class="deco c1"></i><i class="deco c2"></i><i class="deco win"></i>';
+
+function timerBlock(t, kind, cls = '') {
+  const clock = `<div class="clock" data-clock="${kind}">${clockHTML(kind === 'break' ? state.breakLeft : left())}</div>`;
+  const cv = `<canvas class="tcan" data-style="${t.timer}" data-f="${kind}" style="--th:${TH[t.timer] || 88}px"></canvas>`;
+  return OVERLAY[t.timer] ? `<div class="ov ${cls}">${cv.replace('class="tcan" ', '')}${clock}</div>` : clock + cv;
+}
+const left = () => (state.st === 'break' ? state.breakLeft : state.focusLeft);
+const pillText = () => (state.st === 'break' ? 'Short break · 2 of 4' : 'Focus · 2 of 4');
+
+function panel(t, w) {
+  const brk = state.st === 'break';
+  return `<div class="t card panel ${t.native ? 'native' : ''}" style="${vars(t, state.st)};--pw:${w || 320}px">
+    <span class="pill"><i></i>${pillText()}</span>
+    <div class="label">${brk ? 'Look away. Stand up. Get some water.' : 'Draft the chapter outline'}</div>
+    ${timerBlock(t, 'main')}
+    <div class="tiles">
+      <div class="tile a"><span class="k">Today</span><b class="dur">${dur(100)}</b><span class="n">4 focus</span></div>
+      <div class="tile b"><span class="k">Next</span><b class="dur">${brk ? '25<span class="d"> min</span>' : '5<span class="d"> min</span>'}</b><span class="n">${brk ? 'focus' : 'short break'}</span></div>
+    </div>
+    <div class="btns"><span class="b1">${brk ? 'End break' : 'Pause'}</span><span class="b2" aria-label="Skip">${IC.skip}</span></div>
+    <div class="foot"><span>Space pauses</span><span class="ic">${IC.chart}${IC.gear}</span></div>
+  </div>`;
+}
+
+function menu(t) {
+  const rows = [['Pause', '⌘P', 'on'], ['Skip to break', '⌘→'], ['+5 min', '⌘D'], 0, ['History…', '⌘Y'], ['Settings…', '⌘,'], 0, ['Quit Ekagra', '⌘Q']];
+  return `<div class="t card menu ${t.native ? 'native' : ''}" style="${vars(t, state.st)}${t.native ? ';--radius:12px' : ''}">
+    <div class="mh"><span class="pill"><i></i>${pillText()}</span>
+      <div class="clock" data-clock="main">${clockHTML(left())}</div>
+      ${t.native ? '' : `<canvas data-style="dots" data-f="main" data-small="1"></canvas>`}
+    </div>
+    <div class="sep"></div>
+    ${rows.map(r => (r ? `<div class="row ${r[2] || ''}"><span>${r[0]}</span><kbd>${r[1]}</kbd></div>` : '<div class="sep"></div>')).join('')}
+  </div>`;
+}
+
+function headsUp(t) {
+  return `<div class="t card hu ${t.native ? 'native' : ''}" style="${vars(t, 'focus')};--glowY:20%">
+    <div class="top"><div class="clock">0<span class="d">:07</span></div>
+      <div class="txt"><b>Focus ends soon</b><span>Wrapping up “Draft the chapter outline”</span></div></div>
+    <div class="btns"><span class="b1">+5 min</span><span class="b2">Skip break</span></div>
+  </div>`;
+}
+
+function breakScreen(t) {
+  const m = modeFor(t);
+  const veil = t.id === 'midnight' ? 'rgba(0,0,0,.82)' : m === 'dark' ? 'rgba(6,10,22,.38)' : 'rgba(255,255,255,.12)';
+  return `<div ${stageBg(t, 'break')} style="--veil:${veil}">${deco}<i class="dim-overlay"></i>
+    <div class="t card brk ${t.native ? 'native' : ''}" style="${vars(t, 'break')}">
+      <span class="pill"><i></i>Short break · 5 min</span>
+      <h4>Time for a break</h4>
+      ${timerBlock(t, 'break')}
+      <div class="tiles">
+        <div class="tile a"><span class="k">Done today</span><b class="dur">${dur(100)}</b><span class="n">4 focus intervals</span></div>
+        <div class="tile b"><span class="k">After this</span><b class="dur">25<span class="d"> min</span></b><span class="n">focus 3 of 4</span></div>
+      </div>
+      <div class="btns"><span class="b1">End break</span><span class="b2">Hide</span></div>
+      <span class="hint">Esc hides this screen. The break keeps running in the menu bar.</span>
+    </div></div>`;
+}
+
+function themeSwatches(t) {
+  return `<div class="swg">${THEMES.map(x => {
+    const v = x[x.pins || state.mode];
+    return `<div class="swi ${x.id === t.id ? 'on' : ''}"><i style="background:${v.focus};box-shadow:inset -7px 0 0 ${v.brk}"></i><span>${x.name}</span></div>`;
+  }).join('')}</div>`;
+}
+function steps(n, max, label) { return `<span class="steps">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}<b>${label}</b></span>`; }
+
+function settings(t) {
+  const pinned = t.pins ? `<span class="chip on">Always dark</span>` : `<span class="chip on">Follow system</span><span class="chip">Light</span><span class="chip">Dark</span>`;
+  if (t.native) {
+    return `<div class="t nwin" style="${vars(t, 'focus')}">
+      <div class="tb"><div class="top"><span class="lights"><i></i><i></i><i></i></span><span class="ttl">Look</span></div>
+        <div class="tabs"><span class="tab">${IC.tabGeneral}General</span><span class="tab on">${IC.tabLook}Look</span><span class="tab">${IC.tabBreaks}Breaks</span><span class="tab">${IC.tabSync}iCloud</span></div></div>
+      <div class="form">
+        <div class="gl">Appearance</div>
+        <div class="gbox">
+          <div class="wrow"><span>Theme</span><span class="pop">Apple Glass</span></div>
+          <div class="wrow"><span>Appearance</span><span class="nseg"><span class="on">System</span><span>Light</span><span>Dark</span></span></div>
+          <div class="wrow"><span>Timer style</span><span class="pop">Ring</span></div>
+          <div class="wrow"><span>Show seconds in the menu bar</span><span class="tog"></span></div>
+        </div>
+        <div class="gl">Intervals</div>
+        <div class="gbox">
+          <div class="wrow"><span>Focus</span><span class="nstep">25 min<span class="sb"><span>▲</span><span>▼</span></span></span></div>
+          <div class="wrow"><span>Short break</span><span class="nstep">5 min<span class="sb"><span>▲</span><span>▼</span></span></span></div>
+        </div>
+      </div></div>`;
+  }
+  return `<div class="t card win" style="${vars(t, 'focus')};--glowY:-60%">
+    <span class="pill">Settings</span>
+    <div class="grp">Look</div>
+    <div class="well">
+      <div class="wrow col"><span>Theme</span>${themeSwatches(t)}</div>
+      <div class="wrow"><span>Appearance</span><span class="chips">${pinned}</span></div>
+      <div class="wrow"><span>Timer style</span><span class="chips"><span class="chip on">Theme default</span><span class="chip">Dots</span><span class="chip">Ring</span><span class="chip">Bar</span></span></div>
+      <div class="wrow"><span>Sounds</span><span class="chips"><span class="chip on">Theme default</span><span class="chip">System</span></span></div>
+    </div>
+    <div class="grp">Intervals</div>
+    <div class="well">
+      <div class="wrow"><span>Focus</span>${steps(5, 12, '25 min')}</div>
+      <div class="wrow"><span>Start breaks automatically</span><span class="tog"></span></div>
+    </div>
+  </div>`;
+}
+
+function history(t) {
+  if (t.native) {
+    return `<div class="t nwin" style="${vars(t, 'focus')}">
+      <div class="tb"><div class="top"><span class="lights"><i></i><i></i><i></i></span><span class="ttl">History</span></div>
+        <div class="tabs"><span class="nseg"><span class="on">Week</span><span>Month</span></span></div></div>
+      <div class="nhist">
+        <div class="sum"><div><div style="color:var(--muted)">Last 7 days</div><b>12 h 10 min</b></div><div style="color:var(--muted);text-align:right">31 focus intervals<br>12% more than last week</div></div>
+        <canvas data-chart="bars" data-axes="1"></canvas>
+        <div class="days">${DAYS.map((d, i) => `<span class="${i === 6 ? 'today' : ''}">${d}</span>`).join('')}</div>
+      </div></div>`;
+  }
+  return `<div class="t card hist" style="${vars(t, 'focus')};--glowY:-50%">
+    <span class="pill"><i></i>12% more than last week</span>
+    <span style="color:var(--muted);font-size:14px">Last 7 days</span>
+    <div class="clock dur">12<span class="d">h</span> 10<span class="d">m</span></div>
+    <canvas data-chart="${t.chart}"></canvas>
+    <div class="days">${DAYS.map((d, i) => `<span class="${i === 6 ? 'today' : ''}">${d}</span>`).join('')}</div>
+    <div class="tiles">
+      <div class="tile a"><span class="k">Focus intervals</span><b>31</b><span class="n">skipped ones don’t count</span></div>
+      <div class="tile b"><span class="k">Best day</span><b class="dur">${dur(185)}</b><span class="n">Wednesday</span></div>
+    </div>
+  </div>`;
+}
+
+function desktop(t) {
+  return `<div ${stageBg(t)}>${deco}
+    <div class="mbar"><span class="si">${IC.glyph}<span data-mbclock>${Math.floor(left() / 60)}:${pad(left() % 60)}</span></span><span>Sat 21 Nov</span><span>9:41</span></div>
+    ${panel(t)}${menu(t)}${headsUp(t)}
+  </div>`;
+}
+
+function renderGallery() {
+  const g = document.getElementById('gallery');
+  g.innerHTML = THEMES.map(t => `<button class="gcard" id="g-${t.id}" data-id="${t.id}" aria-pressed="${t.id === state.theme}">
+    <div ${stageBg(t, 'mini')}>${deco}${panel(t, 296)}</div>
+    <div class="gmeta"><b>${t.name}${t.rec ? '<span class="badge">First set</span>' : ''}</b><span>${t.tag}${t.pins ? ' · always dark' : ''}</span></div>
+  </button>`).join('');
+}
+
+function renderDetail() {
+  const t = themeById(state.theme);
+  document.getElementById('detail').innerHTML = `
+    <div class="detail-head">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <h3>Chosen theme</h3><h2>${t.name}</h2><p>${t.about}</p>
+        ${t.source ? `<p class="note">${t.source}</p>` : ''}
+        ${t.pins ? `<p class="note">Midnight is always dark, so Light Mode and Dark Mode look the same here.</p>` : ''}
+      </div>
+      <dl class="facts">${t.facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+    </div>
+    <h3>Menu bar: panel, right-click menu, heads-up card</h3>
+    ${desktop(t)}
+    <h3>Full-screen break</h3>
+    ${breakScreen(t)}
+    <h3>Settings and History</h3>
+    <div ${stageBg(t)} style="padding-top:26px">${deco}${settings(t)}${history(t)}</div>`;
+}
+
+// ---------- canvas drawing ----------
+function css(el, name) { return getComputedStyle(el).getPropertyValue('--' + name).trim(); }
+function setup(cv) {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (!r.width || !r.height) return null;
+  cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+  const c = cv.getContext('2d'); c.scale(d, d);
+  return { c, w: r.width, h: r.height };
+}
+const fracOf = k => (k === 'break' ? state.breakLeft / BREAK_TOTAL : state.st === 'break' ? state.breakLeft / BREAK_TOTAL : state.focusLeft / FOCUS_TOTAL);
+const dot = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); };
+
+const DRAW = {
+  dots(c, w, h, f, col, small) {
+    const g = small ? 7 : 9, r = small ? 1.3 : 1.6, cols = Math.floor(w / g), rows = Math.max(1, Math.floor(h / g));
+    const x0 = (w - (cols - 1) * g) / 2, edge = Math.round(cols * f);
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const lit = i < edge, rim = lit && i >= edge - 2;
+      c.globalAlpha = rim ? .95 : lit ? .3 + .6 * (j / rows) : 1;
+      c.fillStyle = rim ? col.acc : lit ? col.fg : col.track;
+      c.shadowBlur = rim ? 6 : 0; c.shadowColor = col.acc;
+      dot(c, x0 + i * g, g / 2 + j * g, r);
+    }
+    c.globalAlpha = 1; c.shadowBlur = 0;
+  },
+  ring(c, w, h, f, col) {
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 8, lw = Math.max(6, R * .075);
+    c.lineWidth = lw; c.lineCap = 'round';
+    c.strokeStyle = col.track; c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = col.acc; c.beginPath(); c.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); c.stroke();
+  },
+  dial(c, w, h, f, col) {
+    const cx = w / 2, cy = h / 2 + 6, R = Math.min(w, h) / 2 - 10, a0 = Math.PI * .75, sweep = Math.PI * 1.5, n = 25;
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + sweep * (i / n), major = i % 5 === 0, lit = i / n <= f;
+      const r1 = R - (major ? 14 : 8);
+      c.strokeStyle = lit ? col.acc : col.track; c.lineWidth = major ? 2.4 : 1.4; c.lineCap = 'round';
+      c.shadowBlur = lit ? 8 : 0; c.shadowColor = col.acc;
+      c.beginPath(); c.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke();
+    }
+    c.shadowBlur = 10; c.lineWidth = 3; c.strokeStyle = col.acc;
+    c.beginPath(); c.arc(cx, cy, R - 22, a0, a0 + sweep * f); c.stroke(); c.shadowBlur = 0;
+  },
+  water(c, w, h, f, col) {
+    const cx = w / 2, bw = Math.min(w * .62, 210), top = 14, depth = h - 30, e = 1 - f;
+    // basin water line
+    c.strokeStyle = col.track; c.lineWidth = 1; c.beginPath(); c.moveTo(8, top + depth * .35); c.lineTo(w - 8, top + depth * .35); c.stroke();
+    c.save(); c.beginPath(); c.ellipse(cx, top, bw / 2, depth, 0, 0, Math.PI); c.closePath(); c.clip();
+    const level = top + depth * (1 - e);
+    const grd = c.createLinearGradient(0, level, 0, top + depth); grd.addColorStop(0, col.brk); grd.addColorStop(1, col.acc);
+    c.globalAlpha = .55; c.fillStyle = grd; c.fillRect(0, level, w, h); c.globalAlpha = .9;
+    c.strokeStyle = col.brk; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, level); c.lineTo(w, level); c.stroke();
+    c.restore(); c.globalAlpha = 1;
+    c.strokeStyle = col.metal; c.lineWidth = 2; c.beginPath(); c.ellipse(cx, top, bw / 2, depth, 0, 0, Math.PI); c.stroke();
+    c.beginPath(); c.moveTo(cx - bw / 2 - 4, top); c.lineTo(cx + bw / 2 + 4, top); c.stroke();
+    for (let i = 0; i <= 24; i++) { // 24 marks on the bowl's rim
+      const x = cx - bw / 2 + bw * (i / 24), major = i % 6 === 0;
+      c.lineWidth = major ? 1.6 : 1; c.globalAlpha = i / 24 <= e ? 1 : .35;
+      c.beginPath(); c.moveTo(x, top - (major ? 7 : 4)); c.lineTo(x, top); c.stroke();
+    }
+    c.globalAlpha = 1; c.fillStyle = col.brk; dot(c, cx, top + depth + 7 + (Date.now() / 120 % 6), 1.8);
+  },
+  sunrise(c, w, h, f, col) {
+    const cx = w / 2, hz = h - 14, R = Math.min(30, h * .3), e = 1 - f;
+    const sy = hz + R - e * (R * 2.1);
+    c.save(); c.beginPath(); c.rect(0, 0, w, hz); c.clip();
+    const g = c.createRadialGradient(cx, sy, 2, cx, sy, R); g.addColorStop(0, col.fg); g.addColorStop(.35, col.acc); g.addColorStop(1, col.acc);
+    c.fillStyle = g; c.shadowBlur = 18; c.shadowColor = col.acc; dot(c, cx, sy, R); c.shadowBlur = 0; c.restore();
+    const n = 25, RR = Math.min(w / 2 - 12, h - 20);
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI + Math.PI * (i / (n - 1)), lit = i < Math.round(n * f);
+      c.fillStyle = lit ? col.acc : col.track; c.globalAlpha = lit ? .9 : 1;
+      dot(c, cx + Math.cos(a) * RR, hz + Math.sin(a) * RR * .78, 2);
+    }
+    c.globalAlpha = 1; c.strokeStyle = col.muted; c.lineWidth = 1; c.beginPath(); c.moveTo(6, hz); c.lineTo(w - 6, hz); c.stroke();
+  },
+  bar(c, w, h, f, col) {
+    const y = h / 2 + 4, n = 25;
+    for (let i = 0; i <= n; i++) {
+      const x = 4 + (w - 8) * (i / n), major = i % 5 === 0;
+      c.strokeStyle = col.track; c.lineWidth = 1; c.beginPath(); c.moveTo(x, y + 4); c.lineTo(x, y + (major ? 12 : 8)); c.stroke();
+    }
+    c.fillStyle = col.track; c.fillRect(4, y - 1, w - 8, 2);
+    c.fillStyle = col.acc; c.fillRect(4, y - 2.5, (w - 8) * f, 5);
+  },
+  dimdots(c, w, h, f, col) {
+    const n = 25, g = Math.min(11, (w - 16) / n), x0 = (w - g * (n - 1)) / 2, edge = Math.round(n * f);
+    for (let i = 0; i < n; i++) {
+      const lit = i < edge, rim = i === edge - 1;
+      c.fillStyle = rim ? col.acc : lit ? col.fg : col.track; c.globalAlpha = rim ? 1 : lit ? .45 : 1;
+      dot(c, x0 + i * g, h / 2, rim ? 2.8 : 2.2);
+    }
+    c.globalAlpha = 1;
+  },
+  leaves(c, w, h, f, col) {
+    const g = 12, cols = Math.floor(w / g), rows = Math.floor(h / g), x0 = (w - (cols - 1) * g) / 2, edge = Math.round(cols * f);
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const lit = i < edge, k = (i * 7 + j * 13) % 5;
+      c.save(); c.translate(x0 + i * g, g / 2 + j * g + (lit ? 0 : 3 + k)); c.rotate((k - 2) * .45 + (lit ? 0 : 1.2));
+      c.fillStyle = lit ? (i >= edge - 2 ? col.acc : col.fg) : col.track; c.globalAlpha = lit ? (i >= edge - 2 ? .95 : .25 + .5 * (j / rows)) : 1;
+      c.beginPath(); c.ellipse(0, 0, 4.2, 1.9, 0, 0, Math.PI * 2); c.fill(); c.restore();
+    }
+    c.globalAlpha = 1;
+  },
+  blocks(c, w, h, f, col) {
+    const n = 25, gap = 3, bw = (w - gap * (n - 1)) / n, edge = Math.round(n * f);
+    for (let i = 0; i < n; i++) {
+      const x = i * (bw + gap);
+      if (i < edge) { c.fillStyle = i === edge - 1 ? col.acc : col.fg; c.fillRect(x, 2, bw, h - 4); }
+      else { c.strokeStyle = col.fg; c.lineWidth = 1.5; c.strokeRect(x + .75, 2.75, bw - 1.5, h - 5.5); }
+    }
+  },
+};
+
+function drawChart(cv, kind, col, axes) {
+  const s = setup(cv); if (!s) return;
+  const { c, w, h } = s, max = 200, n = WEEK.length, gw = w / n;
+  if (axes) {
+    c.strokeStyle = col.track; c.lineWidth = 1; c.fillStyle = col.muted; c.font = '10px ' + col.font;
+    [0, 60, 120, 180].forEach(v => { const y = h - 6 - (h - 16) * (v / max); c.beginPath(); c.moveTo(0, y); c.lineTo(w - 24, y); c.stroke(); c.fillText(v / 60 + 'h', w - 18, y + 3); });
+  }
+  WEEK.forEach((m, i) => {
+    const today = i === n - 1;
+    if (kind === 'bars') {
+      const bw = Math.min(axes ? 22 : 18, gw * .45), x = i * (axes ? (w - 24) / n : gw) + ((axes ? (w - 24) / n : gw) - bw) / 2, bh = (h - 16) * (m / max);
+      c.fillStyle = today ? col.acc : col.fg; c.globalAlpha = today ? 1 : .45;
+      c.beginPath(); c.roundRect ? c.roundRect(x, h - 6 - bh, bw, bh, 4) : c.rect(x, h - 6 - bh, bw, bh); c.fill();
+    } else {
+      const g = 9, rows = Math.floor((h - 6) / g), lit = Math.min(rows, Math.ceil(m / 10)), x0 = i * gw + gw / 2 - g;
+      for (let k = 0; k < 3; k++) for (let r = 0; r < rows; r++) {
+        const on = rows - 1 - r < lit;
+        c.fillStyle = on ? (today ? col.acc : col.fg) : col.track; c.globalAlpha = on ? (today ? .95 : .4 + .5 * (r / rows)) : 1;
+        dot(c, x0 + k * g, 6 + r * g, 1.7);
+      }
+    }
+  });
+  c.globalAlpha = 1;
+}
+
+function colorsOf(el) {
+  return { acc: css(el, 'acc'), fg: css(el, 'fg'), track: css(el, 'track'), brk: css(el, 'brk'), metal: css(el, 'metal'), muted: css(el, 'muted'), font: css(el, 'font') };
+}
+function drawAll() {
+  document.querySelectorAll('canvas[data-style]').forEach(cv => {
+    const s = setup(cv); if (!s) return;
+    DRAW[cv.dataset.style](s.c, s.w, s.h, fracOf(cv.dataset.f), colorsOf(cv), cv.dataset.small);
+  });
+  document.querySelectorAll('canvas[data-chart]').forEach(cv => drawChart(cv, cv.dataset.chart, colorsOf(cv), cv.dataset.axes));
+}
+function tickClocks() {
+  document.querySelectorAll('[data-clock]').forEach(el => { el.innerHTML = clockHTML(el.dataset.clock === 'break' ? state.breakLeft : left()); });
+  document.querySelectorAll('[data-mbclock]').forEach(el => { el.textContent = `${Math.floor(left() / 60)}:${pad(left() % 60)}`; });
+}
+
+function syncControls() {
+  document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === state.mode));
+  document.querySelectorAll('#stateSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.state === state.st));
+}
+function renderAll() { syncControls(); renderGallery(); renderDetail(); requestAnimationFrame(drawAll); }
+
+document.getElementById('modeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state.mode = b.dataset.mode; renderAll(); } });
+document.getElementById('stateSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { state.st = b.dataset.state; renderAll(); } });
+document.getElementById('gallery').addEventListener('click', e => {
+  const b = e.target.closest('.gcard'); if (!b) return;
+  state.theme = b.dataset.id; renderAll();
+  document.getElementById('detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+});
+addEventListener('resize', () => requestAnimationFrame(drawAll));
+if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(drawAll));
+
+renderAll();
+setInterval(() => {
+  state.focusLeft = state.focusLeft > 0 ? state.focusLeft - 1 : FOCUS_TOTAL;
+  state.breakLeft = state.breakLeft > 0 ? state.breakLeft - 1 : BREAK_TOTAL;
+  tickClocks(); drawAll();
+}, 1000);
+})();
+</script>
