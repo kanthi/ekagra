@@ -45,6 +45,7 @@ Run the app only inside the test VM, not on your own Mac:
 - `deploy.sh [seconds-per-minute]` builds, copies the app into the VM and opens it there. It refuses to run if the target is not a VM (`kern.hv_vmm_present`).
 - `suite.sh` takes light and dark screenshots of every surface into `build/vm-tools/shots/<time>/`.
 - Off-screen theme renders, no app launch (safe on the host): `EKAGRA_SNAPSHOT_DIR=/some/folder EKAGRA_SNAPSHOT_THEMES="porcelain ink" swift test --filter EkagraSnapshots` writes `<theme>-light.png` / `<theme>-dark.png` of the panel, Settings rows and heads-up, plus `porcelain-ref-*.png` (the reference shots' pieces rebuilt). Without the variable the tests skip.
+- `perf.sh [theme] [seconds]` measures the app's CPU, memory and energy in the VM for each state (idle, focus with each window open, break screen up and hidden), using `top`. Run `deploy.sh 60` just before.
 - `themes.sh [theme …]` screenshots every theme (or the ones named) in light and dark: break screen, panel, menu, Settings, History and heads-up, into `build/vm-tools/shots/themes-<time>/`.
 
 Keyboard shortcut check: `build/vm-tools/keys-test.sh` (local, ignored). Over VNC, vncdotool's `meta` arrives in macOS as Option and `alt` as Command, so ⌃⌥Space is sent as `ctrl-meta-space`.

@@ -130,7 +130,27 @@ final class WindowManager {
         applyAppearance()
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
+        releaseOnClose(w)
     }
+
+    /// A closed window is dropped, not kept hidden: its views stop following the model and its memory
+    /// is freed. Reopening builds it again, which takes a few milliseconds.
+    private func releaseOnClose(_ w: NSWindow) {
+        let id = ObjectIdentifier(w)
+        guard closeObservers[id] == nil else { return }
+        closeObservers[id] = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if let o = self.closeObservers.removeValue(forKey: id) { NotificationCenter.default.removeObserver(o) }
+                // let the close finish before the last reference goes
+                DispatchQueue.main.async {
+                    if let s = self.settingsWindow, ObjectIdentifier(s) == id, !s.isVisible { self.settingsWindow = nil }
+                    if let h = self.historyWindow, ObjectIdentifier(h) == id, !h.isVisible { self.historyWindow = nil }
+                }
+            }
+        }
+    }
+    private var closeObservers: [ObjectIdentifier: NSObjectProtocol] = [:]
 }
 
 extension ThemeID {

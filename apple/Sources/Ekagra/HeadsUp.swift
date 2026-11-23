@@ -36,8 +36,13 @@ final class HeadsUpController {
 
     func hide() {
         guard let p = panel else { return }
-        NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; p.animator().alphaValue = 0 }, completionHandler: {
-            MainActor.assumeIsolated { p.orderOut(nil) }
+        NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; p.animator().alphaValue = 0 }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard p.alphaValue == 0 else { return }   // shown again while fading out
+                p.orderOut(nil)
+                // drop the card: a hidden one would keep following the clock
+                if self?.panel === p { self?.panel = nil }
+            }
         })
     }
 
@@ -64,6 +69,14 @@ extension Notification.Name {
 struct HeadsUpView: View {
     @ObservedObject var model: AppModel
     var dismiss: () -> Void
+    /// The card counts down the seconds, and it exists only while it is up.
+    @ObservedObject private var clock: AppModel.Clock
+
+    init(model: AppModel, dismiss: @escaping () -> Void) {
+        self.model = model
+        self.dismiss = dismiss
+        _clock = ObservedObject(wrappedValue: model.clock)
+    }
     @State private var closing: CGFloat = 1
     @Environment(\.theme) private var t
 

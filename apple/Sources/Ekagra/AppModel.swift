@@ -18,7 +18,14 @@ final class AppModel: ObservableObject {
     let engine: TimerEngine
     let store: HistoryStore
 
-    @Published private(set) var now = Date()
+    /// Publishes every tick. Only the views that show the time observe it (through `Ticking` or directly),
+    /// so Settings, History and the rest of the panel don't redraw once a second.
+    @MainActor final class Clock: ObservableObject {
+        @Published fileprivate(set) var now = Date()
+    }
+    let clock = Clock()
+    /// Not published itself: a tick only reaches the views that observe `clock`.
+    private(set) var now = Date() { didSet { clock.now = now } }
     @Published var settings: EkagraSettings { didSet { settingsChanged(oldValue) } }
     @Published var label: String = "" { didSet { engine.label = label } }
     @Published private(set) var today = DayStat(day: Date(), focusCount: 0, minutes: 0)
@@ -54,18 +61,31 @@ final class AppModel: ObservableObject {
         retime()
     }
 
-    /// Ticks 4 times a second (with 20% tolerance) only while an interval or the auto-start countdown is
-    /// counting down; paused or idle, every 30 s, enough to roll Today over at midnight. Follows Apple's energy
-    /// guidance: no high-frequency timer while idle, and a tolerance of at least 10%.
+    /// While an interval runs, ticks once a second, just after the moment the shown time changes (the clock
+    /// rounds up, so that is when the remaining time crosses a whole second). The display is never late and
+    /// there are no wasted wake-ups in between. The auto-start countdown ticks every second. Paused or idle,
+    /// every 30 s, enough to roll Today over at midnight. Follows Apple's energy guidance: no high-frequency
+    /// timer while idle, and a tolerance on every timer.
     private func retime() {
-        let busy = engine.isRunning || autoFocusCountdown != nil
-        let interval: TimeInterval = busy ? 0.25 : 30
-        if let t = timer, t.isValid, t.timeInterval == interval { return }
+        let delay: TimeInterval
+        if autoFocusCountdown != nil {
+            delay = 1
+        } else if engine.isRunning {
+            let r = engine.remaining(at: Date())
+            var d = r - r.rounded(.down) + 0.005
+            if d < 0.05 { d += 1 }
+            delay = d
+        } else {
+            delay = 30
+        }
+        let fire = Date(timeIntervalSinceNow: delay)
+        // already set for about the same moment (refresh() calls this often)
+        if let t = timer, t.isValid, abs(t.fireDate.timeIntervalSince(fire)) < 0.02 { return }
         timer?.invalidate()
-        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+        let t = Timer(fire: fire, interval: 0, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        t.tolerance = interval * 0.2
+        t.tolerance = delay >= 30 ? 3 : 0.05
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }

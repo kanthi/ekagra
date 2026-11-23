@@ -43,7 +43,8 @@ final class BreakOverlayController {
         windows = []
         for w in old {
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; w.animator().alphaValue = 0 }, completionHandler: {
-                MainActor.assumeIsolated { w.orderOut(nil) }
+                // close, not just hide: a closed window is freed, so its view stops following the clock
+                MainActor.assumeIsolated { w.close() }
             })
         }
     }
@@ -85,7 +86,15 @@ final class OverlayWindow: NSWindow {
 struct BreakView: View {
     @ObservedObject var model: AppModel
     var showControls: Bool
+    /// The whole card shows the time, and it exists only while the break screen is up.
+    @ObservedObject private var clock: AppModel.Clock
     @Environment(\.theme) private var t
+
+    init(model: AppModel, showControls: Bool) {
+        self.model = model
+        self.showControls = showControls
+        _clock = ObservedObject(wrappedValue: model.clock)
+    }
 
     private var state: AppModel.OverlayState { model.overlayState }
     private var glow: Color { state == .over ? t.focus : t.brk }

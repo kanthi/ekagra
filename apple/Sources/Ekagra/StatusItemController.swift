@@ -24,32 +24,41 @@ final class StatusItemController: NSObject {
             b.sendAction(on: [.leftMouseUp, .rightMouseUp])
             b.imagePosition = .imageLeading
         }
-        model.$now.sink { [weak self] _ in self?.refresh() }.store(in: &bag)
+        // $now fires before the value is stored, so use the time it carries
+        model.clock.$now.sink { [weak self] now in self?.refresh(at: now) }.store(in: &bag)
         refresh()
     }
 
-    func refresh() {
+    /// Updates the item only where something changed: the title once a second, the glyph when its
+    /// (cached, quantised) image changes.
+    func refresh(at now: Date? = nil) {
         guard let b = item.button else { return }
+        let now = now ?? model.now
+        let engine = model.engine
+        let fraction = engine.fractionLeft(at: now)
         let glyph: Glyph.State
-        if model.engine.isPaused { glyph = .paused }
-        else if model.engine.phase == .ready, model.engine.justFinished != nil { glyph = .done }
-        else if model.engine.phase == .ready, model.engine.kind == .focus { glyph = .idle }
-        else if model.kind.isBreak { glyph = .rest }
-        else { glyph = .focus(model.fractionLeft) }
+        if engine.isPaused { glyph = .paused }
+        else if engine.phase == .ready, engine.justFinished != nil { glyph = .done }
+        else if engine.phase == .ready, engine.kind == .focus { glyph = .idle }
+        else if engine.kind.isBreak { glyph = .rest }
+        else { glyph = .focus(fraction) }
 
         let display = model.settings.menuBarDisplay
-        let waitingText = model.engine.phase == .ready && model.engine.justFinished != nil
-            ? (model.kind.isBreak ? "Break" : "Focus") : HistoryMath.clock(model.remaining)
+        let waitingText = engine.phase == .ready && engine.justFinished != nil
+            ? (engine.kind.isBreak ? "Break" : "Focus") : HistoryMath.clock(engine.remaining(at: now))
         let title = display == .glyphOnly ? "" : waitingText
-        b.image = display == .timeOnly ? nil : Glyph.image(display == .glyphOnly && !(glyph == .paused) ? .arc(model.fractionLeft) : glyph)
+        let image = display == .timeOnly ? nil : Glyph.image(display == .glyphOnly && !(glyph == .paused) ? .arc(fraction) : glyph)
+        if b.image !== image { b.image = image }
         if title != lastTitle {
             lastTitle = title
             b.attributedTitle = NSAttributedString(string: title.isEmpty ? "" : " " + title, attributes: [
                 .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
             ])
         }
-        b.setAccessibilityLabel("Ekagra, \(model.kind.title), \(waitingText)")
+        let label = "Ekagra, \(engine.kind.title), \(waitingText)"
+        if label != lastLabel { lastLabel = label; b.setAccessibilityLabel(label) }
     }
+    private var lastLabel = ""
 
     @objc private func clicked() {
         let ev = NSApp.currentEvent
@@ -73,8 +82,11 @@ final class StatusItemController: NSObject {
         if let panel { present(panel) }
     }
 
+    /// Drops the panel rather than keeping it hidden, so a closed panel doesn't follow the clock.
+    /// It is rebuilt on the next click.
     func closePanel() {
         panel?.orderOut(nil)
+        panel = nil
         dropMonitor()
     }
 

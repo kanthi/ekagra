@@ -109,6 +109,14 @@ private struct Numerals: ViewModifier {
     }
 }
 
+/// Redraws its content on every clock tick. Only the parts of a view that show the time go inside one,
+/// so the rest of the window isn't rebuilt every second.
+struct Ticking<Content: View>: View {
+    @ObservedObject var clock: AppModel.Clock
+    @ViewBuilder var content: () -> Content
+    var body: some View { content() }
+}
+
 /// Minutes and seconds in the theme's numeral face, seconds dimmed.
 struct ClockText: View {
     var seconds: TimeInterval

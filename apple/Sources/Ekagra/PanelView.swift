@@ -27,9 +27,11 @@ struct PanelView: View {
                     .padding(.horizontal, 12)
             }
 
-            TimerBlock(fraction: model.fractionLeft, accent: accent, seconds: model.remaining, clockSize: 64)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(HistoryMath.clock(model.remaining)) left")
+            Ticking(clock: model.clock) {
+                TimerBlock(fraction: model.fractionLeft, accent: accent, seconds: model.remaining, clockSize: 64)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(HistoryMath.clock(model.remaining)) left")
+            }
 
             HStack(spacing: 6) {
                 FrostTile(cool: isBreak) {
@@ -101,11 +103,15 @@ struct MenuView: View {
         VStack(alignment: .leading, spacing: 2) {
             VStack(alignment: .leading, spacing: 6) {
                 Pill(text: "\(model.kind.title) · \(model.roundText)", dot: accent)
-                ClockText(seconds: model.remaining, size: 34, accent: accent, suffix: " left")
+                Ticking(clock: model.clock) {
+                    ClockText(seconds: model.remaining, size: 34, accent: accent, suffix: " left")
+                }
                 if !model.label.isEmpty, !model.kind.isBreak {
                     Text("“\(model.label)”").font(.system(size: 13)).foregroundStyle(t.muted).lineLimit(1)
                 }
-                TimerGraphic(style: t.timer.strip, fraction: model.fractionLeft, accent: accent, small: true).frame(height: 22)
+                Ticking(clock: model.clock) {
+                    TimerGraphic(style: t.timer.strip, fraction: model.fractionLeft, accent: accent, small: true).frame(height: 22)
+                }
             }
             .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)
             separator

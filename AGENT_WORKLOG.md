@@ -1,5 +1,31 @@
 # Ekagra (formerly Focus) — agent work log
 
+## 2026-11-23 — Performance pass
+
+The user asked to improve performance. Measured first in the VM with the new `apple/scripts/tart/perf.sh`, which runs `top` over 10 s per state at real speed.
+
+**Cause.** The model ticked 4 times a second and published `now` through `objectWillChange`, so every view watching `AppModel` was rebuilt on every tick. That included Settings, History and the whole panel, even after they were closed: closed windows, the panel and the heads-up card were only hidden, so they stayed alive and kept updating. The menu-bar item read `now` in the `$now` sink, which fires before the value is stored, so it was always one tick behind.
+
+**Changes:**
+- `AppModel.Clock` is the only thing that publishes per tick. `now` is a plain property that feeds it. `Ticking { }` (Components.swift) wraps only the parts that show time: the panel's timer block and the menu's clock and strip. `BreakView` and `HeadsUpView` observe the clock directly, since they exist only while shown. The status item and Notifier subscribe to `clock.$now`.
+- The tick is a one-shot timer aligned to the moment the shown second changes (the clock rounds up, so it fires 5 ms after the remaining time crosses a whole second), with 50 ms tolerance. That is 1 wake-up a second instead of 4. The auto-start countdown ticks every 1 s. Idle stays at 30 s.
+- The status item uses the time the clock sink carries, and only sets the image and the accessibility label when they change.
+- Closing frees views instead of hiding them: the panel (`closePanel`), Settings and History (`releaseOnClose` in WindowManager), break windows (`close()` after the fade) and the heads-up card (after its fade-out).
+
+**Results in the VM, CPU %** (before → after, Aurora / Porcelain):
+- focus, all closed: 0.6 / 0.5 → 0.1 / 0.2
+- panel open: 1.5 / 1.6 → 0.6 / 0.4
+- Settings open: 3.6 / 3.3 → 0.2 / 0.3
+- History open: 3.9 / 5.2 → 0.1 / 0.2
+- break screen running: 5.8 / 4.9 → 0.6 / 0.8
+- break hidden: 4.0 / 4.5 → 0.2 / 0.1
+
+Peak memory 53 / 73 MB → 38 / 50 MB. Idle is 0 either way. (perf.sh's idle-wakeup column looks cumulative; don't compare it.)
+
+**Checked in the VM:** the menu-bar clock and the panel clock step every second; the panel, Settings and History reopen after close; the heads-up shows again. `swift test`: 33 pass. The VM is stopped. Not committed.
+
+**Also this session:** the user asked for Cloudflare's security-audit skill (github.com/cloudflare/security-audit-skill). It is installed for the user account at `~/.claude/skills/security-audit`, copied with `gh` at a pinned commit (recorded in SOURCE.txt), not with `npx skills`. It was read first: its validators only read files. The audit itself has not run yet.
+
 ## 2026-11-23 — README with screenshots, History fix, first commit
 
 The user asked to commit everything with an up-to-date README that has app shots and explanations.
@@ -11,7 +37,7 @@ The user asked to commit everything with an up-to-date README that has app shots
 - `design/porcelain/compare-closeups.png` is git-ignored: it holds crops of the third-party reference shots.
 - tart's log now ends the VNC address with "...". `env.sh` strips it (see the previous entry).
 - The VM is stopped.
-- First commit made on `main`, at the user's request. Not pushed.
+- First commit made on `main` at the user's request, and pushed to the private repo `github.com/kanthi/ekagra` (it was empty before). The worklog note is left uncommitted.
 
 ## 2026-11-22 (night) — Porcelain VM check started
 
