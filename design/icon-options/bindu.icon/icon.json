@@ -1,0 +1,110 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.23137,0.29020,0.47843,1.00000",
+          "srgb:0.10196,0.12941,0.25882,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1.0
+          }
+        }
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.11765,0.14118,0.21961,1.00000",
+          "srgb:0.03922,0.05098,0.09412,1.00000"
+        ],
+        "orientation": {
+          "start": {
+            "x": 0.5,
+            "y": 0.0
+          },
+          "stop": {
+            "x": 0.5,
+            "y": 1.0
+          }
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Bindu",
+      "layers": [
+        {
+          "image-name": "4-bindu.svg",
+          "name": "Bindu",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "value": "automatic"
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0.6
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
+      },
+      "specular": true
+    },
+    {
+      "name": "Rings",
+      "layers": [
+        {
+          "image-name": "3-ring-inner.svg",
+          "name": "Inner",
+          "glass": true,
+          "opacity": 0.85
+        },
+        {
+          "image-name": "2-ring-mid.svg",
+          "name": "Middle",
+          "glass": true,
+          "opacity": 0.55
+        },
+        {
+          "image-name": "1-ring-outer.svg",
+          "name": "Outer",
+          "glass": true,
+          "opacity": 0.3
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
+      },
+      "specular": true
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "macOS"
+    ]
+  }
+}

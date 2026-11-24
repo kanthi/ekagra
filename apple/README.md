@@ -11,7 +11,8 @@ Product spec: [../docs/product.md](../docs/product.md). Release and permissions:
 | `Sources/EkagraCore/` | Timer engine, settings, history maths. No UI; covered by tests. |
 | `Sources/Ekagra/` | The app: menu-bar item, glass panel, drop-down menu, heads-up card, full-screen break, Settings, History, SwiftData store, notifications. |
 | `Tests/EkagraCoreTests/` | Engine and sync-format tests (`swift test`). `SharedFixtureTests` reads `../shared/fixtures/`. |
-| `Resources/AppIcon.icns` | App icon, made by `../design/tools/make_appicon.sh`. |
+| `Resources/AppIcon.icon` | App icon as an Icon Composer file: Liquid Glass layers with default, dark, clear and tinted appearances. `bundle.sh` compiles it with `actool`. See [App icon](#app-icon). |
+| `Resources/AppIcon.icns` | Flat fallback icon for toolchains older than Xcode 26, made by `../design/tools/make_appicon.sh`. |
 | `Resources/*.entitlements`, `Resources/PrivacyInfo.xcprivacy` | Sandbox entitlements (local and distribution) and the privacy manifest. |
 | `scripts/bundle.sh` | Builds `build/Ekagra.app`: universal, sandboxed, Hardened Runtime, ad-hoc signed (or Developer ID with `SIGN_IDENTITY`). Builds only; never launches. |
 | `scripts/notarize.sh` | Notarizes and staples a Developer ID build. |
@@ -58,6 +59,24 @@ These are for the VM scripts, and work only when the app is launched with `EKAGR
 - `EKAGRA_SUPPORT_DIR=name`: history folder name inside the app's Application Support (the sandbox keeps it in the container).
 - `EKAGRA_AUTOSTART=1`: starts a focus interval at launch.
 - URL commands: `ekagra://panel`, `menu`, `settings`, `history`, `close-windows`, `start`, `pause`, `start-break`, `start-focus`, `skip`, `delay`, `end-break`, `hide-break`, `headsup` and `quit`. Theme switches: `ekagra://theme/<id>` (`aurora`, `appleGlass`, `ink`, `midnight`, `forest`, `porcelain`, `highContrast`), `ekagra://appearance/<system|light|dark>` and `ekagra://timer/<style|default>`.
+
+## App icon
+
+`Resources/AppIcon.icon` is an Icon Composer document written by a script, not by hand. It is the glass dial in four groups (back to front: Haze, Dial, Arc, Knob) over a gradient fill. Each layer is a flat SVG, or a PNG for the soft haze, on a 1024 px square canvas with no mask. The system adds the rounded-rect mask, the specular highlights, translucency and shadows. Dark overrides and tinted (mono) overrides live in `icon.json`; the system derives the clear and tinted renditions from the mono settings.
+
+To regenerate the icon and its previews (from the repo root, needs Pillow and Xcode 26+):
+
+```bash
+python3 design/tools/make_icon_composer.py --render
+```
+
+- This rewrites `Resources/AppIcon.icon`.
+- `--render` uses Apple's `ictool`, inside Icon Composer.app, to draw every appearance into `design/icons/appicon-appearances.png`. It also draws the alternative directions in `design/icon-options/*.icon` into `design/icon-options/options-sheet.png`.
+- To fine-tune by hand, open the `.icon` in Icon Composer (Xcode → Open Developer Tool), but the script will overwrite manual edits; port them back into the script.
+- `bundle.sh` runs `actool` on the `.icon`. That writes `Assets.car` (the Liquid Glass icon for macOS 26+, plus flat 16–1024 px images for macOS 14–15) and `AppIcon.icns`, and sets `CFBundleIconName`. If `actool` can't read `.icon` files (Xcode before 26), it copies the flat `Resources/AppIcon.icns` instead.
+- To check a build without launching it: `assetutil --info build/Ekagra.app/Contents/Resources/Assets.car` should list `IconImageStack` for `NSAppearanceNameAqua`, `NSAppearanceNameDarkAqua` and `ISAppearanceTintable`.
+
+To ship one of the options instead, copy its `design/icon-options/<name>.icon` over `Resources/AppIcon.icon` (or move it into `appicon()` in the script).
 
 ## Sync
 

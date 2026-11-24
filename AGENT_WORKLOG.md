@@ -1,5 +1,60 @@
 # Ekagra (formerly Focus) — agent work log
 
+## 2026-11-24 — Liquid Glass app icon (Icon Composer) and new icon options
+
+The task asked for the macOS app icon variants that Apple's current HIG requires. The user also asked for more new app icon options.
+
+### Apple's guidance (HIG "App icons", updated 2026-10-28, and "Creating your app icon using Icon Composer")
+- macOS icons are layered Icon Composer (`.icon`) files.
+  - The canvas is a 1024×1024 px square with no mask. The system applies the rounded-rect mask, so there's no squircle, drop shadow or 824 px margin any more.
+  - There's a background fill plus foreground layers, in at most 4 groups.
+  - Draw flat shapes with clear edges. The system adds specular highlights, refraction, translucency and shadows, so don't bake in blur or glow.
+- The appearances are default, dark, clear light, clear dark, tinted light and tinted dark. In `icon.json`, overrides are `*-specializations` keyed `"appearance": "dark"` or `"tinted"` (mono). Clear and tinted come from mono.
+- From a `.icon`, Xcode or `actool` generates the flat images that older macOS shows.
+
+### Done
+- **`design/tools/make_icon_composer.py`** (new) writes `apple/Resources/AppIcon.icon`: the existing glass-dial design rebuilt as layers.
+  - It has 4 groups, back to front:
+    - Haze: the PNG coral/lilac/sky glow, with a dark version; hidden in tinted.
+    - Dial: the glass disc, plus ticks and groove with glass off.
+    - Arc: coral, with translucency off so it stays saturated.
+    - Knob: a glass knob and the coral pointer.
+  - The background fill is a gradient with a dark override. Tinted overrides make the arc and pointer white.
+  - Strokes are drawn as filled outlines (`band()`, `ring()`). A stroked open arc picked up a specular line along its chord in the flat pre-26 render.
+  - `--render` uses Apple's `ictool` (inside Icon Composer.app) to draw all six appearances to `design/icons/appicon-appearances.png`.
+- **`apple/scripts/bundle.sh`** compiles the `.icon` with `xcrun actool`:
+  - The result goes into `Contents/Resources`: `Assets.car` plus `AppIcon.icns`. Info.plist gains `CFBundleIconName`.
+  - actool needs absolute paths: relative ones resolved against another folder.
+  - If actool fails (Xcode before 26), the script falls back to the flat `Resources/AppIcon.icns` and drops `CFBundleIconName`.
+  - `Resources/AppIcon.icns` and `AppIcon-1024.png` are unchanged. They are the same design, made by `make_appicon.sh`.
+- **New icon options.** There are six alternative directions as real `.icon` packages in `design/icon-options/`, with a review sheet at `design/icon-options/options-sheet.png` (Default / Dark / Tinted dark / Clear light, current icon first):
+  - **Bindu**: three glass rings closing on one coral dot.
+  - **Diya**: a steady lamp flame.
+  - **Lotus ring**: eight petals as the timer, five lit.
+  - **Lakshya**: an arrow in a glass target.
+  - **Porcelain bead**: the Porcelain theme's pill groove and glass bead.
+  - **Break dawn**: a sun on the horizon, with rays for the minutes left.
+- Docs: `apple/README.md` has a new "App icon" section (structure, how to regenerate, how to check, how to swap in an option) and updated Layout rows. The root README's `design/` row mentions `icon-options/`.
+
+### Checked (static only; the app was not launched, and the VM was not used because another session holds it)
+- `bundle.sh` builds, and `codesign --verify --strict --deep` passes.
+- `assetutil --info` on `Assets.car` shows:
+  - an `IconImageStack` for `NSAppearanceNameAqua`, `NSAppearanceNameDarkAqua` and `ISAppearanceTintable`;
+  - the vector layers and haze images;
+  - flat icon images 32–1024 px at @2x and 1024 at @1x (minimum macOS 14).
+- The bundled `AppIcon.icns` holds 16, 32, 128 and 256 px. That is what actool writes; macOS 11+ reads the icon from `Assets.car`.
+- `NSWorkspace.icon(forFile:)` on the built `.app` reads the bundle without launching it. It draws the new icon with the system mask and margin, and the arc no longer has the chord line.
+- Not checked: the Dock, Finder and Launchpad in the VM, and the icon on a real macOS 14/15 system.
+
+### Decision (from the user)
+- **Keep the glass dial.** It ships as `apple/Resources/AppIcon.icon`.
+- **Keep every version in the repo for the future:** the six `.icon` options, the older glass/frost/instrument SVGs, and the first classic/skeuo sets in `icon/`. They are indexed in `design/icon-options/README.md`. None of them ship.
+
+### Next steps
+- Look at the icon in the VM's Dock and Finder in light, dark and tinted once the VM is free.
+- Optionally refresh the flat `Resources/AppIcon.icns` from the new rendering.
+- Nothing committed.
+
 ## 2026-11-23 — Performance pass
 
 The user asked to improve performance. Measured first in the VM with the new `apple/scripts/tart/perf.sh`, which runs `top` over 10 s per state at real speed.

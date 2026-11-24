@@ -79,7 +79,7 @@ All editions follow one spec and read and write the same sync file, so a Mac and
 | `android/` | Gradle project: `core` (pure Kotlin, sync format) and `app` (Compose shell). |
 | `shared/` | The sync and backup file format (`sync-format.md`) and fixtures that both editions' tests read. |
 | `docs/` | `product.md` (the spec), `release.md` (systems, entitlements, signing, notarization, App Store) and `screenshots/`. |
-| `design/` | Theme mockups, Porcelain renders, icon and menu-bar glyph sources, and tools. |
+| `design/` | Theme mockups, Porcelain renders, icon and menu-bar glyph sources, alternative app icon directions (`icon-options/`), and tools. |
 | `icon/` | App icon exports and variants. |
 | `demo/` | The promo video (`ekagra-demo.mp4`) and how to re-render it. |
 | `AGENT_WORKLOG.md` | Running log of what was done and why, for agents and people picking this up. |
