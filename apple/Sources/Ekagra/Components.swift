@@ -21,6 +21,7 @@ struct ThemeCard: ViewModifier {
     var shadow: Bool
     @Environment(\.theme) private var t
     @Environment(\.accessibilityReduceTransparency) private var reduce
+    @Environment(\.porcelainBackdrop) private var windowBlur
 
     @ViewBuilder func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: min(radius, t.radius), style: .continuous)
@@ -35,7 +36,7 @@ struct ThemeCard: ViewModifier {
     }
 
     private var useSystemGlass: Bool {
-        if case .system = t.surface { return !reduce }
+        if case .system = t.surface { return !reduce && windowBlur }
         return false
     }
 
@@ -57,7 +58,7 @@ struct ThemeCard: ViewModifier {
             if reduce {
                 tint
             } else {
-                BehindWindowBlur(dark: t.dark)
+                if windowBlur { BehindWindowBlur(dark: t.dark) }
                 tint.opacity(opacity)
                 LinearGradient(colors: [.white.opacity(sheen), .white.opacity(sheen * 0.3), .white.opacity(sheen * 0.65)],
                                startPoint: .top, endPoint: .bottom)
@@ -66,8 +67,14 @@ struct ThemeCard: ViewModifier {
             LinearGradient(colors: colors.count > 1 ? colors : [colors.first ?? .black, colors.first ?? .black],
                            startPoint: .top, endPoint: .bottom)
         case .system:
-            // Only reached with Reduce Transparency on.
-            t.dark ? Color(hex: 0x2A2A2E) : Color(hex: 0xF2F2F4)
+            if reduce {
+                t.dark ? Color(hex: 0x2A2A2E) : Color(hex: 0xF2F2F4)
+            } else {
+                // Off-screen snapshot fallback when no live window compositor is behind the view.
+                (t.dark ? Color(hex: 0x1E2128).opacity(0.62) : Color.white.opacity(0.62))
+                LinearGradient(colors: [.white.opacity(t.dark ? 0.12 : 0.42), .white.opacity(0.04), .white.opacity(t.dark ? 0.06 : 0.22)],
+                               startPoint: .top, endPoint: .bottom)
+            }
         }
     }
 

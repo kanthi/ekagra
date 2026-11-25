@@ -411,7 +411,7 @@ struct SoundPicker: View {
 
 /// Fixed 52 pt titlebar header matching macOS's unified toolbar height so the centered title aligns
 /// cleanly with the Close / Minimize / Zoom buttons and leaves clear breathing room above content.
-private struct WindowTitleHeader: View {
+struct WindowTitleHeader: View {
     var title: String
     @Environment(\.theme) private var t
 

@@ -14,7 +14,7 @@ final class ThemeBoardTests: XCTestCase {
         guard let dir = ProcessInfo.processInfo.environment["EKAGRA_SNAPSHOT_DIR"] else {
             throw XCTSkip("Set EKAGRA_SNAPSHOT_DIR to render theme boards.")
         }
-        let names = (ProcessInfo.processInfo.environment["EKAGRA_SNAPSHOT_THEMES"] ?? "porcelain").split(separator: " ")
+        let names = (ProcessInfo.processInfo.environment["EKAGRA_SNAPSHOT_THEMES"] ?? "aurora").split(separator: " ")
         for name in names {
             guard let id = ThemeID(rawValue: String(name)) else { XCTFail("Unknown theme \(name)"); continue }
             for dark in [false, true] {

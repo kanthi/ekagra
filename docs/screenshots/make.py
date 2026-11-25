@@ -25,8 +25,8 @@ BOX = {"panel": (1150, 25, 1510, 560), "menu": (1170, 25, 1495, 530), "settings"
 W = {"panel": 540, "menu": 488, "settings": 620, "history": 620, "headsup": 600, "break": 600}
 for mode in ("light", "dark"):
     for s, box in BOX.items():
-        save(crop(shot(f"{mode}-porcelain-{s}"), box), f"porcelain-{mode}-{s}", W[s])
-    save(shot(f"{mode}-porcelain-break"), f"porcelain-{mode}-break-screen", 1280)
+        save(crop(shot(f"{mode}-aurora-{s}"), box), f"aurora-{mode}-{s}", W[s])
+    save(shot(f"{mode}-aurora-break"), f"aurora-{mode}-break-screen", 1280)
 
 # every theme's panel, one strip per mode
 themes = ["aurora", "appleGlass", "ink", "midnight", "forest", "porcelain", "highContrast"]

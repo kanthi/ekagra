@@ -1,5 +1,26 @@
 # Ekagra (formerly Focus) — agent work log
 
+## 2026-11-25 — Updated README with latest Aurora Glass screens & confirmed Aurora default
+
+### What was done
+- **Confirmed Aurora Glass as the default theme everywhere:**
+  - Verified `EkagraSettings.theme = .aurora` (`Settings.swift`), `LookStore` / `Theme` (`Theme.swift`), and `Settings.kt` (`ThemeId.AURORA`) already default to Aurora Glass (covered by `testThemeDefaultsAndTimerFallback`).
+  - Updated remaining Porcelain defaults in snapshot/screenshot tooling (`ThemeBoardTests.swift`, `docs/screenshots/make.py`, `apple/README.md`) to default to `aurora`.
+- **Generated latest README screenshots (`ReadmeScreenshotsTests.swift`, `Components.swift`, `Windows.swift`, `docs/screenshots/`):**
+  - Made `ThemeCard` honor `@Environment(\.porcelainBackdrop)` so off-screen snapshot renders cleanly skip `BehindWindowBlur` / live `glassEffect` with zero runtime change in the live app.
+  - Added `ReadmeScreenshotsTests` (`EKAGRA_README_SHOTS_DIR`) rendering 18 Retina JPEG screenshots built from the real `0.1.8` SwiftUI components over a blurred scenic backdrop:
+    - **Aurora Glass** (Light & Dark): Panel, Right-click Menu, Heads-up, Full-screen Break (card + full screen), Settings (52 pt unified titlebar, 7 timer styles, glassy overlay scrollbar), History — Week, and History — Month (30-day heatmap).
+    - **All 7 themes gallery** (`themes-light.jpg`, `themes-dark.jpg`): updated simplified panels with matching orb-glass Pause/Start controls across Aurora Glass, Apple Glass, Ink, Midnight, Forest, Porcelain, and High Contrast.
+  - Removed 14 stale `porcelain-*.jpg` screenshots from `docs/screenshots/`.
+- **Updated docs (`README.md`, `docs/product.md`, `apple/README.md`):**
+  - Refreshed `README.md` hero images, Screens table (now featuring Aurora Glass + both History Week and Month heatmap views), Themes gallery, `0.1.8` feature summary (3-state icon, one-click toggle, unified Apple Glass, detailed History), and build/install/screenshot commands.
+  - Updated `docs/product.md` to match Apple Glass's unified window/menu layout.
+
+### Verified
+- `EKAGRA_README_SHOTS_DIR=../docs/screenshots swift test --filter ReadmeScreenshotsTests`: rendered all 18 screenshots cleanly in 0.57 s; visually verified Panel, Menu, Heads-up, Break, Settings, History (Week & Month), and 7-theme Light/Dark strips.
+- `swift test` (**39/39** `EkagraCoreTests`) and `FolderIOSecurityTests` (**5/5**): all pass.
+- Committed and pushed to `origin/main`.
+
 ## 2026-11-25 — `0.1.8 (8)`: menu-bar click toggle, detailed History window, button sizing, and scroll/cutoff fixes
 
 ### What was done

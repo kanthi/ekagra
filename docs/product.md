@@ -32,19 +32,16 @@ Shared by every theme:
 - With Reduce Transparency on, glass themes turn solid.
 - The app icon is the same for every theme.
 
-**Apple Glass** uses only what macOS provides:
+**Apple Glass** applies macOS's own materials to the exact same unified panel, menu, Settings and History layout so switching themes never closes or swaps windows:
 
-- Liquid Glass on macOS 26 and later: the glass material and the system's glass buttons. On macOS 14–15 it uses the popover material.
+- Liquid Glass on macOS 26 and later (popover material on macOS 14–15).
 - The system accent colour for controls, with system orange for focus and mint for breaks.
 - SF Pro and SF Symbols.
-- The real system right-click menu, with icons.
-- A standard Settings window with toolbar tabs (General, Look, Shortcuts, Sync) and grouped forms.
-- A Swift Charts bar chart in History.
 
-**Every other theme** draws its own surfaces:
+**Every theme** shares the same surface structure:
 
 - The right-click drop-down is a themed panel that supports arrow keys, Return, Esc and the ⌘ shortcuts.
-- Settings and History are each one themed card.
+- Settings and History are each one themed card with a 52 pt unified titlebar and transparent glassy overlay scrollbars.
 
 **Fonts:** the themes use fonts built into macOS, so nothing is bundled:
 
