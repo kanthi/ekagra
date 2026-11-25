@@ -39,6 +39,13 @@ data class HistoryRecord(
             val startSecond = start.epochSecond + if (start.nano >= 500_000_000) 1 else 0
             return "$startSecond/${Math.round(seconds)}"
         }
+    companion object {
+        const val MAX_SECONDS = 86_400.0
+        const val MAX_LABEL_LENGTH = 500
+        const val MAX_RECORDS_PER_MERGE = 100_000
+        const val MIN_EPOCH_SECOND = 0L
+        const val MAX_EPOCH_SECOND = 4_102_444_800L // 2100-01-01T00:00:00Z
+    }
 }
 
 @Serializable
@@ -80,13 +87,13 @@ data class EkagraArchive(
         }
 
         fun decode(text: String): EkagraArchive {
-            val header = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
+            val root = runCatching { json.parseToJsonElement(text).jsonObject }.getOrNull()
                 ?: throw ReadError.NotEkagra
-            val app = runCatching { header["app"]?.jsonPrimitive?.content }.getOrNull()
-            val format = runCatching { header["format"]?.jsonPrimitive?.intOrNull }.getOrNull()
-            if (app != APP || format == null) throw ReadError.NotEkagra
+            val app = runCatching { root["app"]?.jsonPrimitive?.content }.getOrNull()
+            val format = runCatching { root["format"]?.jsonPrimitive?.intOrNull }.getOrNull()
+            if (app != APP || format == null || format < 1) throw ReadError.NotEkagra
             if (format > CURRENT_FORMAT) throw ReadError.NewerFormat(format)
-            return json.decodeFromString(serializer(), text)
+            return json.decodeFromJsonElement(serializer(), root)
         }
     }
 }
@@ -95,16 +102,33 @@ data class EkagraArchive(
 object ArchiveMerge {
     fun newRecords(incoming: List<HistoryRecord>, existingKeys: Set<String>): List<HistoryRecord> {
         val seen = existingKeys.toMutableSet()
-        return incoming.filter { it.seconds > 0 && it.end >= it.start && seen.add(it.key) }
+        val out = ArrayList<HistoryRecord>()
+        for (raw in incoming) {
+            if (out.size >= HistoryRecord.MAX_RECORDS_PER_MERGE) break
+            if (!raw.seconds.isFinite() || raw.seconds <= 0 || raw.seconds > HistoryRecord.MAX_SECONDS) continue
+            if (raw.start.epochSecond < HistoryRecord.MIN_EPOCH_SECOND || raw.end.epochSecond > HistoryRecord.MAX_EPOCH_SECOND) continue
+            if (raw.end < raw.start) continue
+            val r = if (raw.label.length > HistoryRecord.MAX_LABEL_LENGTH) raw.copy(label = raw.label.take(HistoryRecord.MAX_LABEL_LENGTH)) else raw
+            if (seen.add(r.key)) out.add(r)
+        }
+        return out
     }
 
     /** The newest settings among other devices' files, if newer than this device's. */
-    fun newerSettings(than: Instant?, archives: List<EkagraArchive>): Pair<EkagraSettings, Instant>? {
+    fun newerSettings(
+        than: Instant?,
+        archives: List<EkagraArchive>,
+        now: Instant = Instant.now(),
+        maxFutureSkewSeconds: Long = 300,
+    ): Pair<EkagraSettings, Instant>? {
+        val latestAllowed = now.plusSeconds(maxFutureSkewSeconds)
         val best = archives.mapNotNull { a ->
             val s = a.settings ?: return@mapNotNull null
             val at = a.settingsChangedAt ?: return@mapNotNull null
+            if (at.isAfter(latestAllowed)) return@mapNotNull null
             s to at
         }.maxByOrNull { it.second } ?: return null
-        return if (than != null && best.second <= than) null else best
+        val effectiveAt = if (best.second.isAfter(now)) now else best.second
+        return if (than != null && effectiveAt <= than) null else (best.first to effectiveAt)
     }
 }

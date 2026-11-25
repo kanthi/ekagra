@@ -21,7 +21,7 @@ final class StatusItemController: NSObject {
         if let b = item.button {
             b.target = self
             b.action = #selector(clicked)
-            b.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            b.sendAction(on: [.leftMouseDown, .rightMouseDown])
             b.imagePosition = .imageLeading
         }
         // $now fires before the value is stored, so use the time it carries
@@ -39,7 +39,7 @@ final class StatusItemController: NSObject {
         let glyph: Glyph.State
         if engine.isPaused { glyph = .paused }
         else if engine.phase == .ready, engine.justFinished != nil { glyph = .done }
-        else if engine.phase == .ready, engine.kind == .focus { glyph = .idle }
+        else if !engine.isRunning { glyph = .idle }
         else if engine.kind.isBreak { glyph = .rest }
         else { glyph = .focus(fraction) }
 
@@ -47,37 +47,75 @@ final class StatusItemController: NSObject {
         let waitingText = engine.phase == .ready && engine.justFinished != nil
             ? (engine.kind.isBreak ? "Break" : "Focus") : HistoryMath.clock(engine.remaining(at: now))
         let title = display == .glyphOnly ? "" : waitingText
-        let image = display == .timeOnly ? nil : Glyph.image(display == .glyphOnly && !(glyph == .paused) ? .arc(fraction) : glyph)
+        let effectiveGlyph: Glyph.State = (display == .glyphOnly && engine.isRunning)
+            ? .arc(fraction, isBreak: engine.kind.isBreak)
+            : glyph
+        let image = display == .timeOnly ? nil : Glyph.image(effectiveGlyph)
         if b.image !== image { b.image = image }
         if title != lastTitle {
             lastTitle = title
             b.attributedTitle = NSAttributedString(string: title.isEmpty ? "" : " " + title, attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
+                .font: Self.titleFont,
             ])
         }
         let label = "Ekagra, \(engine.kind.title), \(waitingText)"
         if label != lastLabel { lastLabel = label; b.setAccessibilityLabel(label) }
     }
     private var lastLabel = ""
+    private static let titleFont = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
 
     @objc private func clicked() {
         let ev = NSApp.currentEvent
-        if ev?.type == .rightMouseUp || ev?.modifierFlags.contains(.control) == true { showMenu() } else { togglePanel() }
+        let isRight = ev?.type == .rightMouseDown || ev?.type == .rightMouseUp || ev?.modifierFlags.contains(.control) == true
+        let justClosed = ProcessInfo.processInfo.systemUptime - lastClosedUptime < 0.25
+        if isRight {
+            if menuPanel?.isVisible == true {
+                closeMenu()
+            } else if justClosed && lastClosedKind == .menu {
+                return
+            } else {
+                showMenu()
+            }
+        } else {
+            if panel?.isVisible == true {
+                closePanel()
+            } else if menuPanel?.isVisible == true {
+                closeMenu()
+            } else if justClosed && lastClosedKind == .panel {
+                return
+            } else {
+                showPanel()
+            }
+        }
     }
 
     // MARK: Panel and drop-down
 
+    private enum ClosedKind { case none, panel, menu }
     private var menuPanel: FloatingPanel?
+    private var lastClosedUptime: TimeInterval = 0
+    private var lastClosedKind: ClosedKind = .none
+
+    private var statusButtonScreenRect: NSRect? {
+        guard let b = item.button, let bw = b.window else { return nil }
+        return bw.convertToScreen(b.convert(b.bounds, to: nil))
+    }
+
+    private var cursorOverStatusButton: Bool {
+        statusButtonScreenRect?.contains(NSEvent.mouseLocation) == true
+    }
 
     func togglePanel() { panel?.isVisible == true ? closePanel() : showPanel() }
 
     func showPanel() {
         closeMenu()
         if panel == nil {
-            panel = FloatingPanel(content: PanelView(model: model,
+            let p = FloatingPanel(content: PanelView(model: model,
                                                      openHistory: { [weak self] in self?.closePanel(); self?.windows.showHistory() },
                                                      openSettings: { [weak self] in self?.closePanel(); self?.windows.showSettings() }))
-            panel?.onClose = { [weak self] in self?.closePanel() }
+            p.onClose = { [weak self] in self?.closePanel() }
+            p.shouldIgnoreResignKey = { [weak self] in self?.cursorOverStatusButton == true }
+            panel = p
         }
         if let panel { present(panel) }
     }
@@ -85,24 +123,30 @@ final class StatusItemController: NSObject {
     /// Drops the panel rather than keeping it hidden, so a closed panel doesn't follow the clock.
     /// It is rebuilt on the next click.
     func closePanel() {
+        guard panel != nil else { return }
         panel?.orderOut(nil)
         panel = nil
+        lastClosedUptime = ProcessInfo.processInfo.systemUptime
+        lastClosedKind = .panel
         dropMonitor()
     }
 
     func showMenu() {
         closePanel()
         closeMenu()
-        if LookStore.shared.theme.nativeWindows { showSystemMenu(); return }
         let p = FloatingPanel(content: MenuView(model: model, lines: menuLines(), close: { [weak self] in self?.closeMenu() }))
         p.onClose = { [weak self] in self?.closeMenu() }
+        p.shouldIgnoreResignKey = { [weak self] in self?.cursorOverStatusButton == true }
         menuPanel = p
         present(p)
     }
 
     func closeMenu() {
+        guard menuPanel != nil else { return }
         menuPanel?.orderOut(nil)
         menuPanel = nil
+        lastClosedUptime = ProcessInfo.processInfo.systemUptime
+        lastClosedKind = .menu
         dropMonitor()
     }
 
@@ -111,7 +155,7 @@ final class StatusItemController: NSObject {
         guard let b = item.button, let bw = b.window else { return }
         p.contentView?.layoutSubtreeIfNeeded()
         var size = p.contentView?.fittingSize ?? .zero
-        if size.width < 50 || size.height < 50 { size = NSSize(width: 388, height: 620) }
+        if size.width < 50 || size.height < 50 { size = NSSize(width: 412, height: 420) }
         let anchor = bw.convertToScreen(b.convert(b.bounds, to: nil))
         var x = anchor.midX - size.width / 2
         if let screen = bw.screen { x = min(max(x, screen.visibleFrame.minX - 30), screen.visibleFrame.maxX - size.width + 30) }
@@ -121,7 +165,11 @@ final class StatusItemController: NSObject {
         b.highlight(true)
         dropMonitor()
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closePanel(); self?.closeMenu() }
+            MainActor.assumeIsolated {
+                guard let self, !self.cursorOverStatusButton else { return }
+                self.closePanel()
+                self.closeMenu()
+            }
         }
     }
 
@@ -129,37 +177,6 @@ final class StatusItemController: NSObject {
         if panel?.isVisible != true, menuPanel?.isVisible != true { item.button?.highlight(false) }
         if let m = clickMonitor { NSEvent.removeMonitor(m); clickMonitor = nil }
     }
-
-    /// Apple Glass: the real system menu, with SF Symbols.
-    private func showSystemMenu() {
-        guard let b = item.button else { return }
-        let m = NSMenu()
-        let head = NSMenuItem(title: "\(model.kind.title) · \(model.roundText) · \(HistoryMath.clock(model.remaining)) left", action: nil, keyEquivalent: "")
-        head.isEnabled = false
-        m.addItem(head)
-        if !model.label.isEmpty, !model.kind.isBreak {
-            let l = NSMenuItem(title: "“\(model.label)”", action: nil, keyEquivalent: "")
-            l.isEnabled = false
-            m.addItem(l)
-        }
-        m.addItem(.separator())
-        for line in menuLines() {
-            let it = NSMenuItem(title: line.title, action: line.action == nil ? nil : #selector(runMenuLine(_:)),
-                                keyEquivalent: line.key.map { String($0) } ?? "")
-            it.target = self
-            it.isEnabled = line.enabled && line.action != nil
-            if let action = line.action { it.representedObject = ActionBox(action) }
-            if let symbol = line.symbol { it.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
-            if !line.hint.isEmpty { it.title += " (\(line.hint))" }
-            m.addItem(it)
-            if line.separatorAfter { m.addItem(.separator()) }
-        }
-        b.highlight(true)
-        m.popUp(positioning: nil, at: NSPoint(x: 0, y: b.isFlipped ? b.bounds.height + 5 : -5), in: b)
-        b.highlight(false)
-    }
-
-    @objc private func runMenuLine(_ sender: NSMenuItem) { (sender.representedObject as? ActionBox)?.run() }
 
     private func menuLines() -> [MenuLine] {
         // HIG Menus: title-style capitalization, no articles, icons for every item in a group or none.
@@ -189,13 +206,7 @@ final class StatusItemController: NSObject {
     }
 }
 
-/// Holds a menu item's action.
-final class ActionBox: NSObject {
-    let run: () -> Void
-    init(_ run: @escaping () -> Void) { self.run = run }
-}
-
-/// A borderless, transparent panel that can take keyboard focus (for the label field).
+/// A borderless, transparent panel that can take keyboard focus.
 final class FloatingPanel: NSPanel {
     init<V: View>(content: V) {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -211,6 +222,15 @@ final class FloatingPanel: NSPanel {
         contentView = host
     }
     var onClose: (() -> Void)?
+    var shouldIgnoreResignKey: (() -> Bool)?
     override var canBecomeKey: Bool { true }
     override func cancelOperation(_ sender: Any?) { onClose?() ?? orderOut(nil) }
+    override func resignKey() {
+        super.resignKey()
+        if shouldIgnoreResignKey?() == true { return }
+        // Dismiss transient menu-bar panels when switching away (e.g. ⌘Tab), matching macOS popovers.
+        DispatchQueue.main.async { [weak self] in
+            if let self, !self.isKeyWindow, self.shouldIgnoreResignKey?() != true { self.onClose?() }
+        }
+    }
 }

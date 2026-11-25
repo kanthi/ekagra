@@ -6,13 +6,19 @@
 set -e
 . "$(dirname "$0")/env.sh"
 THEME="${1:-aurora}"; S="${2:-10}"
+case "$THEME" in *[!0-9A-Za-z_-]*|"") echo "Invalid theme: $THEME" >&2; exit 1 ;; esac
+case "$S" in *[!0-9]*|"") echo "Invalid sample seconds: $S" >&2; exit 1 ;; esac
 require_vm
 OUT="$VT/perf-$THEME-$(date +%Y%m%d-%H%M%S).txt"
-F() { vmssh "open 'ekagra://$1'"; sleep "${2:-1.5}"; }
+F() {
+  case "$1" in *[!0-9A-Za-z_/-]*|"") echo "Invalid hook: $1" >&2; exit 1 ;; esac
+  vmssh "open 'ekagra://$1'"
+  sleep "${2:-1.5}"
+}
 # top's second sample covers only the last S seconds; the first is since launch, so skip it.
 measure() {
   sleep 2
-  line="$(vmssh "top -l 2 -s $S -pid \$(pgrep -x Ekagra | head -1) -stats cpu,idlew,mem,power | tail -1")"
+  line="$(vmssh "top -l 2 -s '$S' -pid \$(pgrep -x Ekagra | head -1) -stats cpu,idlew,mem,power | tail -1")"
   printf '%-26s %s\n' "$1" "$line" | tee -a "$OUT"
 }
 vmssh 'nohup caffeinate -d -i -t 1800 >/dev/null 2>&1 &'

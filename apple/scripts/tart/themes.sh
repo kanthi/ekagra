@@ -6,9 +6,16 @@
 set -e
 . "$(dirname "$0")/env.sh"
 THEMES="${*:-aurora appleGlass ink midnight forest porcelain highContrast}"
+for t in $THEMES; do
+  case "$t" in *[!0-9A-Za-z_-]*|"") echo "Invalid theme: $t" >&2; exit 1 ;; esac
+done
 OUT="$VT/shots/themes-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT"
 S() { vnc capture "$OUT/$1.png" >/dev/null; echo "  shot: $1"; }
-F() { vmssh "open 'ekagra://$1'"; sleep "${2:-1.5}"; }
+F() {
+  case "$1" in *[!0-9A-Za-z_/-]*|"") echo "Invalid hook: $1" >&2; exit 1 ;; esac
+  vmssh "open 'ekagra://$1'"
+  sleep "${2:-1.5}"
+}
 # 2 s per minute: a 25-minute focus lasts 50 s, so the heads-up never fires during one theme's shots.
 "$(dirname "$0")/deploy.sh" 2
 vmssh 'nohup caffeinate -d -t 1800 >/dev/null 2>&1 &'; vnc move 640 400 pause 1 >/dev/null

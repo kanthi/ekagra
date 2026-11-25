@@ -12,7 +12,7 @@ macOS first: macOS 14 or later, on Apple silicon and Intel. It is sandboxed and 
 
 ## Look
 
-Seven themes, chosen in Settings → Look (added 2026-11-21; mockups in [../design/themes.html](../design/themes.html); Porcelain renders in [../design/porcelain/](../design/porcelain/)). Aurora Glass is the default. Each theme has a light and a dark version and follows Light and Dark Mode, unless you pick Light or Dark yourself. Midnight is always dark. You can also choose a different timer style from the theme's own; the Water, Sunrise and Dial styles stay available there although the themes that introduced them (Ghatika, Usha, Instrument) were removed on 2026-11-22.
+Seven themes, chosen in Settings → Look (added 2026-11-21; mockups in [../design/themes.html](../design/themes.html); Porcelain renders in [../design/porcelain/](../design/porcelain/)). Aurora Glass is the default. Each theme has a light and a dark version and follows Light and Dark Mode, unless you pick Light or Dark yourself. Midnight is always dark. You can also choose a different timer style from the theme's own (Dots, Ring, Bar, Quiet dots, Leaves, Dial, Blocks); Dial remains available although the Instrument theme was removed on 2026-11-22 (Water and Sunrise were removed on 2026-11-25).
 
 | Theme | Feel | Timer |
 |---|---|---|

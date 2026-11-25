@@ -18,6 +18,7 @@ final class HotKeys: ObservableObject {
     private var eventHandler: EventHandlerRef?
     private var current: [String: KeyCombo] = [:]
     private var suspended = false
+    private var activeRecorder: (id: UUID, cancel: () -> Void)?
 
     private init() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -45,6 +46,23 @@ final class HotKeys: ObservableObject {
     func suspend(_ on: Bool) {
         suspended = on
         if on { unregister() } else { register() }
+    }
+
+    /// Coordinates a single active recorder at a time so two controls never overlap event monitors
+    /// or prematurely resume global shortcuts.
+    func beginRecording(id: UUID, cancel: @escaping () -> Void) {
+        if let prev = activeRecorder, prev.id != id {
+            activeRecorder = nil
+            prev.cancel()
+        }
+        activeRecorder = (id, cancel)
+        suspend(true)
+    }
+
+    func endRecording(id: UUID) {
+        guard activeRecorder?.id == id else { return }
+        activeRecorder = nil
+        suspend(false)
     }
 
     private func register() {
@@ -131,6 +149,7 @@ struct ShortcutRecorder: View {
     var label: String
     @State private var recording = false
     @State private var monitor: Any?
+    @State private var recorderID = UUID()
     @Environment(\.theme) private var t
 
     var body: some View {
@@ -149,27 +168,24 @@ struct ShortcutRecorder: View {
 
     private var title: String { recording ? "Type shortcut…" : (combo?.display ?? "Record shortcut") }
 
-    @ViewBuilder private var recorderButton: some View {
-        let b = Button { recording ? stop() : start() } label: {
+    private var recorderButton: some View {
+        Button { recording ? stop() : start() } label: {
             Text(title).font(.system(size: 13, weight: combo == nil || recording ? .regular : .medium)).monospacedDigit()
                 .frame(minWidth: 118)
         }
         .accessibilityLabel("\(label) shortcut")
         .accessibilityValue(recording ? "Recording. Press the new shortcut." : (combo?.display ?? "None"))
-        if t.native {
-            b.buttonStyle(.bordered)
-        } else {
-            b.buttonStyle(.plain)
-                .padding(.horizontal, 10).padding(.vertical, 5)
-                .foregroundStyle(combo == nil && !recording ? t.muted : t.fg)
-                .background(recording ? t.row : t.glass, in: Capsule())
-                .overlay(Capsule().strokeBorder(recording ? t.controlColor : t.rim2, lineWidth: recording ? 1.5 : 1))
-        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .foregroundStyle(combo == nil && !recording ? t.muted : t.fg)
+        .background(recording ? t.row : t.glass, in: Capsule())
+        .overlay(Capsule().strokeBorder(recording ? t.controlColor : t.rim2, lineWidth: recording ? 1.5 : 1))
     }
 
     private func start() {
+        if let m = monitor { NSEvent.removeMonitor(m); monitor = nil }
         recording = true
-        HotKeys.shared.suspend(true)
+        HotKeys.shared.beginRecording(id: recorderID) { stop() }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
             let plain = e.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
             if e.keyCode == 53 { stop(); return nil }                                   // Esc cancels
@@ -184,7 +200,7 @@ struct ShortcutRecorder: View {
         monitor = nil
         if recording {
             recording = false
-            HotKeys.shared.suspend(false)
+            HotKeys.shared.endRecording(id: recorderID)
         }
     }
 }

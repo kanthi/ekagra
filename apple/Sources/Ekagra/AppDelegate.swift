@@ -12,9 +12,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var notifier: Notifier!
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        #if EKAGRA_TEST_HOOKS
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass),
                                                      andEventID: AEEventID(kAEGetURL))
+        #endif
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -30,10 +32,72 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onOverlayChange = { [weak self] in self?.overlay.sync() }
         model.onShortcutsChange = { [weak self] in self?.applyShortcuts() }
         applyShortcuts()
+        installMainMenu()
         model.sync.start()
 
+        #if EKAGRA_TEST_HOOKS
         if TestHooks.env("EKAGRA_AUTOSTART") == "1" { model.toggle() }
+        #endif
     }
+
+    /// Standard macOS menu bar (Ekagra, Edit, Window) so ⌘W, ⌘,, ⌘Y, ⌘H, ⌘M, ⌘Q and standard
+    /// Edit shortcuts work natively whenever Settings or History is open.
+    private func installMainMenu() {
+        let main = NSMenu()
+
+        // App menu
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "Ekagra")
+        appMenu.addItem(withTitle: "About Ekagra", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
+        settings.target = self
+        appMenu.addItem(settings)
+        let history = NSMenuItem(title: "History…", action: #selector(openHistoryFromMenu), keyEquivalent: "y")
+        history.target = self
+        appMenu.addItem(history)
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide Ekagra", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let hideOthers = NSMenuItem(title: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        appMenu.addItem(hideOthers)
+        appMenu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Ekagra", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        // Edit menu
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redo)
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+        main.addItem(editItem)
+
+        // Window menu
+        let winItem = NSMenuItem()
+        let winMenu = NSMenu(title: "Window")
+        winMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        winMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        winMenu.addItem(.separator())
+        winMenu.addItem(withTitle: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+        winItem.submenu = winMenu
+        main.addItem(winItem)
+
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = winMenu
+    }
+
+    @objc private func openSettingsFromMenu() { windows.showSettings() }
+    @objc private func openHistoryFromMenu() { windows.showHistory() }
 
     /// Opening Ekagra again (Finder, Spotlight, Launchpad) shows Settings. Apple notes that macOS may
     /// hide menu-bar items, behind the notch or in a crowded menu bar, so the app must stay reachable without one.
@@ -69,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.refresh()
     }
 
+    #if EKAGRA_TEST_HOOKS
     @objc private func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
               let url = URL(string: s), url.scheme == "ekagra", TestHooks.enabled else { return }
@@ -106,4 +171,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         overlay.sync()
     }
+    #endif
 }

@@ -3,6 +3,6 @@
   "private": true,
   "description": "Renders the Ekagra promo video from scene.html",
   "dependencies": {
-    "puppeteer-core": "^23.11.1"
+    "puppeteer-core": "23.11.1"
   }
 }

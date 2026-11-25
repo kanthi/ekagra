@@ -21,7 +21,7 @@ Status: `wip`. The macOS app works end to end and is tested in a macOS VM. It ha
 - **History.** Finished focus intervals and minutes for today and the last seven days. Skipped intervals don't count. Paused ones count the time that ran.
 - **Global shortcuts.** ⌃⌥Space start/pause, ⌃⌥E panel, ⌃⌥S skip. They can be changed, and need no Accessibility permission.
 - **Sync without an account.** Off by default. Folder sync works through any folder you choose (Google Drive, Dropbox, iCloud Drive…), and Export/Import makes a backup file. iCloud is planned for the App Store build.
-- **Seven themes,** each in light and dark, plus nine timer styles you can mix with any theme.
+- **Seven themes,** each in light and dark, plus seven timer styles you can mix with any theme.
 
 The full behaviour is in [docs/product.md](docs/product.md).
 
@@ -59,7 +59,7 @@ Left to right:
 | Porcelain | Milky frosted glass, raised pills, pastel glass beads, a steel-rimmed main button | Ring in a groove with a glass bead |
 | High Contrast | Solid colours, thick edges, bold type | 25 blocks, one per minute |
 
-The timer styles are Dots, Ring, Water, Sunrise, Bar, Quiet dots, Leaves, Dial and Blocks. Each theme has its own default.
+The timer styles are Dots, Ring, Bar, Quiet dots, Leaves, Dial and Blocks. Each theme has its own default.
 
 ## Editions
 

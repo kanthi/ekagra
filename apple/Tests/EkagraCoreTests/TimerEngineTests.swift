@@ -180,6 +180,45 @@ final class HistoryMathTests: XCTestCase {
         XCTAssertEqual(HistoryMath.duration(minutes: 45), "45 min")
     }
 
+    func testHourlyMonthlyStreaksAndAllTimeSummary() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_800_000_000) // 2027-01-15 08:00:00 UTC
+        let hourNow = cal.component(.hour, from: now)
+        let entries = [
+            FocusEntry(end: now, seconds: 1500, label: "Morning", countsAsInterval: true),
+            FocusEntry(end: now.addingTimeInterval(-3600), seconds: 300, countsAsInterval: false),
+            FocusEntry(end: now.addingTimeInterval(-86_400), seconds: 1500, countsAsInterval: true),
+            FocusEntry(end: now.addingTimeInterval(-86_400 * 2), seconds: 3000, countsAsInterval: true),
+            // Gap of 2 days, then a 4-day older streak
+            FocusEntry(end: now.addingTimeInterval(-86_400 * 5), seconds: 1500, countsAsInterval: true),
+            FocusEntry(end: now.addingTimeInterval(-86_400 * 6), seconds: 1500, countsAsInterval: true),
+            FocusEntry(end: now.addingTimeInterval(-86_400 * 7), seconds: 1500, countsAsInterval: true),
+            FocusEntry(end: now.addingTimeInterval(-86_400 * 8), seconds: 1500, countsAsInterval: true),
+        ]
+
+        let hourly = HistoryMath.hourly(entries: entries, now: now, calendar: cal)
+        XCTAssertEqual(hourly.count, 24)
+        XCTAssertEqual(hourly[hourNow].minutes, 25)
+        XCTAssertEqual(hourly[hourNow].focusCount, 1)
+
+        let sessions = HistoryMath.todaySessions(entries: entries, now: now, calendar: cal)
+        XCTAssertEqual(sessions.count, 2)
+        XCTAssertEqual(sessions.first?.label, "Morning")
+
+        let streaks = HistoryMath.streaks(entries: entries, now: now, calendar: cal)
+        XCTAssertEqual(streaks.current, 3)
+        XCTAssertEqual(streaks.best, 4)
+
+        let months = HistoryMath.lastMonths(6, entries: entries, now: now, calendar: cal)
+        XCTAssertEqual(months.count, 6)
+        XCTAssertEqual(months.last?.focusCount, 7)
+
+        let summary = HistoryMath.allTimeSummary(entries: entries, calendar: cal)
+        XCTAssertEqual(summary.totalCount, 7)
+        XCTAssertEqual(summary.activeDays, 7)
+        XCTAssertEqual(summary.bestDay?.minutes, 50)
+    }
+
     // MARK: Themes
 
     func testThemeDefaultsAndTimerFallback() {
@@ -215,6 +254,15 @@ final class HistoryMathTests: XCTestCase {
             let s = try JSONDecoder().decode(EkagraSettings.self, from: data)
             XCTAssertEqual(s.theme, .aurora, old)
             XCTAssertEqual(s.timerStyle, .dial)
+        }
+    }
+
+    func testRemovedTimerStylesFallBackToDefault() throws {
+        for old in ["water", "sunrise"] {
+            let data = #"{"theme":"forest","timerStyle":"\#(old)"}"#.data(using: .utf8)!
+            let s = try JSONDecoder().decode(EkagraSettings.self, from: data)
+            XCTAssertEqual(s.theme, .forest, old)
+            XCTAssertNil(s.timerStyle, old)
         }
     }
 

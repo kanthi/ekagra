@@ -31,6 +31,15 @@ final class AppModel: ObservableObject {
     @Published private(set) var today = DayStat(day: Date(), focusCount: 0, minutes: 0)
     @Published private(set) var week: [DayStat] = []
     @Published private(set) var previousWeekMinutes = 0
+    @Published private(set) var todayHours: [HourStat] = []
+    @Published private(set) var todaySessions: [FocusEntry] = []
+    @Published private(set) var monthDays: [DayStat] = []
+    @Published private(set) var previousMonthMinutes = 0
+    @Published private(set) var sixMonths: [MonthStat] = []
+    @Published private(set) var streaks = StreakInfo(current: 0, best: 0)
+    @Published private(set) var allTime = AllTimeSummary()
+    /// True while the History window is open, so detailed stats refresh automatically on new focus/sync.
+    var isHistoryOpen = false
     /// Esc / Hide puts the full screen away; it comes back when the break state changes.
     @Published private(set) var overlayDismissed = false
     /// 5…1 while focus is about to start by itself after a break; nil otherwise.
@@ -43,11 +52,13 @@ final class AppModel: ObservableObject {
     var onShortcutsChange: (() -> Void)?
 
     private var timer: Timer?
+    private var dayObserver: AnyCancellable?
     /// True while settings arrive from another Mac, so they don't count as an edit here.
     private var applyingSynced = false
     private(set) lazy var sync = SyncController(model: self)
     private var lastOverlay: OverlayState = .hidden
     private static let settingsKey = "ekagra.settings.v1"
+    private static let settingsEncoder = JSONEncoder()
 
     init(store: HistoryStore) {
         self.store = store
@@ -58,14 +69,19 @@ final class AppModel: ObservableObject {
         LookStore.shared.update(from: s)
         store.configure(sync: s.syncMethod == .iCloud)
         reloadHistory()
+        dayObserver = NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.reloadHistory()
+                self?.refresh()
+            }
         retime()
     }
 
     /// While an interval runs, ticks once a second, just after the moment the shown time changes (the clock
     /// rounds up, so that is when the remaining time crosses a whole second). The display is never late and
     /// there are no wasted wake-ups in between. The auto-start countdown ticks every second. Paused or idle,
-    /// every 30 s, enough to roll Today over at midnight. Follows Apple's energy guidance: no high-frequency
-    /// timer while idle, and a tolerance on every timer.
+    /// no timer runs at all; `NSCalendarDayChanged` rolls Today over at midnight.
     private func retime() {
         let delay: TimeInterval
         if autoFocusCountdown != nil {
@@ -76,7 +92,9 @@ final class AppModel: ObservableObject {
             if d < 0.05 { d += 1 }
             delay = d
         } else {
-            delay = 30
+            timer?.invalidate()
+            timer = nil
+            return
         }
         let fire = Date(timeIntervalSinceNow: delay)
         // already set for about the same moment (refresh() calls this often)
@@ -85,7 +103,7 @@ final class AppModel: ObservableObject {
         let t = Timer(fire: fire, interval: 0, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        t.tolerance = delay >= 30 ? 3 : 0.05
+        t.tolerance = 0.05
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -197,10 +215,11 @@ final class AppModel: ObservableObject {
     private func settingsChanged(_ old: EkagraSettings) {
         let s = settings.clamped()
         if s != settings { settings = s; return }
+        guard s != old else { return }
         engine.apply(s)
         LookStore.shared.update(from: s)
         if s.shortcuts != old.shortcuts { onShortcutsChange?() }
-        if let data = try? JSONEncoder().encode(s) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
+        if let data = try? Self.settingsEncoder.encode(s) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
         if s.syncMethod != old.syncMethod {
             store.configure(sync: s.syncMethod == .iCloud)
             reloadHistory()
@@ -221,11 +240,31 @@ final class AppModel: ObservableObject {
     }
 
     func reloadHistory() {
-        let entries = store.entries(since: Calendar.current.date(byAdding: .day, value: -15, to: Date()) ?? Date())
-        let twoWeeks = HistoryMath.lastDays(14, entries: entries, now: Date())
+        let now = Date()
+        let entries = store.entries(since: Calendar.current.date(byAdding: .day, value: -15, to: now) ?? now)
+        let twoWeeks = HistoryMath.lastDays(14, entries: entries, now: now)
         week = Array(twoWeeks.suffix(7))
         previousWeekMinutes = twoWeeks.prefix(7).reduce(0) { $0 + $1.minutes }
-        today = week.last ?? DayStat(day: Date(), focusCount: 0, minutes: 0)
+        today = week.last ?? DayStat(day: now, focusCount: 0, minutes: 0)
+        if isHistoryOpen { reloadDetailedHistory() }
+    }
+
+    /// Loads full Today / Week / Month / All-time analytics for the History window on demand.
+    func reloadDetailedHistory() {
+        let now = Date()
+        let all = store.allEntries()
+        let sixtyDays = HistoryMath.lastDays(60, entries: all, now: now)
+        monthDays = Array(sixtyDays.suffix(30))
+        previousMonthMinutes = sixtyDays.prefix(30).reduce(0) { $0 + $1.minutes }
+        let twoWeeks = Array(sixtyDays.suffix(14))
+        week = Array(twoWeeks.suffix(7))
+        previousWeekMinutes = twoWeeks.prefix(7).reduce(0) { $0 + $1.minutes }
+        today = week.last ?? DayStat(day: now, focusCount: 0, minutes: 0)
+        todayHours = HistoryMath.hourly(entries: all, now: now)
+        todaySessions = HistoryMath.todaySessions(entries: all, now: now)
+        sixMonths = HistoryMath.lastMonths(6, entries: all, now: now)
+        streaks = HistoryMath.streaks(entries: all, now: now)
+        allTime = HistoryMath.allTimeSummary(entries: all)
     }
 
     private func playSound() {

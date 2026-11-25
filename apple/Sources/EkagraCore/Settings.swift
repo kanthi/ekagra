@@ -63,14 +63,12 @@ public enum AppearanceChoice: String, Codable, CaseIterable, Sendable {
 
 /// How the remaining time is drawn.
 public enum TimerStyle: String, Codable, CaseIterable, Sendable {
-    case dots, ring, water, sunrise, bar, quietDots, leaves, dial, blocks
+    case dots, ring, bar, quietDots, leaves, dial, blocks
 
     public var title: String {
         switch self {
         case .dots: return "Dots"
         case .ring: return "Ring"
-        case .water: return "Water"
-        case .sunrise: return "Sunrise"
         case .bar: return "Bar"
         case .quietDots: return "Quiet dots"
         case .leaves: return "Leaves"

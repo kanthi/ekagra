@@ -22,13 +22,16 @@ struct ThemeCard: ViewModifier {
     @Environment(\.theme) private var t
     @Environment(\.accessibilityReduceTransparency) private var reduce
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: min(radius, t.radius), style: .continuous)
-        if t.porcelain { return AnyView(content.porcelainCard(shape, t, shadow: shadow)) }
-        return AnyView(styled(content, shape)
-            .overlay(shape.strokeBorder(LinearGradient(colors: [t.highlight == .clear ? t.rim : t.highlight, t.rim, t.rim],
-                                                       startPoint: .top, endPoint: .bottom), lineWidth: t.rimWidth))
-            .shadow(color: .black.opacity(shadow ? t.shadow : 0), radius: 18, y: 10))
+        if t.porcelain {
+            content.porcelainCard(shape, t, shadow: shadow)
+        } else {
+            styled(content, shape)
+                .overlay(shape.strokeBorder(LinearGradient(colors: [t.highlight == .clear ? t.rim : t.highlight, t.rim, t.rim],
+                                                           startPoint: .top, endPoint: .bottom), lineWidth: t.rimWidth))
+                .shadow(color: .black.opacity(shadow ? t.shadow : 0), radius: 18, y: 10)
+        }
     }
 
     private var useSystemGlass: Bool {
@@ -163,14 +166,17 @@ enum Num {
 struct FrostTile<Content: View>: View {
     var flip = false
     var cool = false
+    var compact = false
     @ViewBuilder var content: Content
     @Environment(\.theme) private var t
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: t.tileRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, 14).padding(.top, 13).padding(.bottom, 12)
-            .frame(maxWidth: .infinity, minHeight: t.native ? 92 : 108, maxHeight: 118, alignment: .topLeading)
+            .padding(.horizontal, compact ? 13 : 14)
+            .padding(.top, compact ? 10 : 13)
+            .padding(.bottom, compact ? 10 : 12)
+            .frame(maxWidth: .infinity, minHeight: compact ? 84 : 108, maxHeight: compact ? 94 : 118, alignment: .topLeading)
             .background {
                 if t.porcelain {
                     Color.clear.porcelainRaised(shape, t)
@@ -201,13 +207,14 @@ struct TileText: View {
     var key: String
     var value: Text
     var note: String?
+    var compact = false
     @Environment(\.theme) private var t
     var body: some View {
-        Text(key).font(.system(size: 13)).foregroundStyle(t.muted)
-        Spacer(minLength: 10)
-        value.font(t.num(t.native ? 26 : 30)).tracking(-1).monospacedDigit().foregroundStyle(t.fg)
+        Text(key).font(.system(size: compact ? 12 : 13)).foregroundStyle(t.muted)
+        Spacer(minLength: compact ? 6 : 10)
+        value.font(t.num(compact ? 25 : 30)).tracking(compact ? -0.6 : -1).monospacedDigit().foregroundStyle(t.fg)
             .lineLimit(1).minimumScaleFactor(0.6)
-        if let note { Text(note).font(.system(size: 12)).foregroundStyle(t.muted).padding(.top, 3).lineLimit(1) }
+        if let note { Text(note).font(.system(size: compact ? 11.5 : 12)).foregroundStyle(t.muted).padding(.top, compact ? 2 : 3).lineLimit(1) }
     }
 }
 
@@ -229,9 +236,7 @@ struct Pill: View {
             }
             Text(text).font(.system(size: 13, weight: .medium)).monospacedDigit().lineLimit(1)
         }
-        if t.native {
-            row.foregroundStyle(t.muted)
-        } else if t.porcelain {
+        if t.porcelain {
             row.foregroundStyle(t.fg)
                 .padding(.horizontal, 14).padding(.vertical, 6)
                 .porcelainRaised(Capsule(), t, size: 30)
@@ -253,63 +258,68 @@ struct Triangle: Shape {
 // MARK: - Buttons
 
 struct ThemeButtonStyle: ButtonStyle {
-    enum Kind { case primary(Color), glass }
+    enum Kind { case primary(Color), glass, orbGlass(Color) }
     var kind: Kind
     var height: CGFloat = 44
     var fill = true
+    var iconOnly = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.theme) private var t
 
-    func makeBody(configuration: Configuration) -> some View {
-        let h = t.native ? min(height, 32) : height
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        let h = height
         let shape = RoundedRectangle(cornerRadius: min(t.buttonRadius, h / 2), style: .continuous)
-        let primary: Bool, glow: Color
-        switch kind {
-        case .primary(let c): primary = true; glow = c
-        case .glass: primary = false; glow = .clear
-        }
-        if t.porcelain { return AnyView(porcelain(configuration, h: h, primary: primary)) }
-        return AnyView(configuration.label
-            .font(.system(size: h < 40 ? 13 : 15, weight: t.id == .highContrast ? .bold : .medium))
-            .lineLimit(1)
-            .padding(.horizontal, fill ? 14 : 0)
-            .frame(maxWidth: fill ? .infinity : nil)
-            .frame(width: fill ? nil : h + 8, height: h)
-            .foregroundStyle(primary ? t.buttonFg : t.fg)
-            .background {
-                if primary {
-                    shape.fill(LinearGradient(colors: [t.buttonTop, t.buttonBottom], startPoint: .top, endPoint: .bottom))
-                } else {
-                    shape.fill(t.glass)
-                    if configuration.isPressed { shape.fill(t.row) }
+        let primary: Bool = if case .primary = kind { true } else { false }
+        let glow: Color = if case .primary(let c) = kind { c } else { .clear }
+        let orbTint: Color? = if case .orbGlass(let c) = kind { c } else { nil }
+        if t.porcelain {
+            porcelain(configuration, h: h, primary: primary, orbTint: orbTint)
+        } else {
+            configuration.label
+                .font(.system(size: h < 40 ? 12.5 : 15, weight: t.id == .highContrast ? .bold : .medium))
+                .lineLimit(1)
+                .padding(.horizontal, iconOnly ? 0 : (h < 40 ? 12 : 14))
+                .frame(maxWidth: fill ? .infinity : nil)
+                .frame(width: iconOnly ? h + 8 : nil, height: h)
+                .foregroundStyle(primary ? t.buttonFg : t.fg)
+                .background {
+                    if primary {
+                        shape.fill(LinearGradient(colors: [t.buttonTop, t.buttonBottom], startPoint: .top, endPoint: .bottom))
+                    } else {
+                        shape.fill(t.glass)
+                        if configuration.isPressed { shape.fill(t.row) }
+                    }
                 }
-            }
-            .overlay(shape.strokeBorder(primary ? Color.white.opacity(t.buttonGlow ? 0.6 : 0) : t.rim2,
-                                        lineWidth: t.id == .highContrast && !primary ? 2 : 1))
-            .shadow(color: glow.opacity(primary && t.buttonGlow ? 0.5 : 0), radius: 13)
-            .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
-            .contentShape(shape))
+                .overlay(shape.strokeBorder(primary ? Color.white.opacity(t.buttonGlow ? 0.6 : 0) : t.rim2,
+                                            lineWidth: t.id == .highContrast && !primary ? 2 : 1))
+                .shadow(color: glow.opacity(primary && t.buttonGlow ? 0.5 : 0), radius: 13)
+                .opacity(enabled ? (configuration.isPressed ? 0.82 : 1) : 0.45)
+                .contentShape(shape)
+        }
     }
 
-    /// Porcelain: the silver capsule for the primary action, a pastel orb for icon buttons,
-    /// and a raised milky pill for the rest.
-    @ViewBuilder private func porcelain(_ configuration: Configuration, h: CGFloat, primary: Bool) -> some View {
-        let label = configuration.label.font(.system(size: h < 40 ? 13 : 15, weight: .medium)).lineLimit(1)
+    /// Porcelain: the silver capsule for the primary action, a pastel orb for icon-only buttons,
+    /// a matching bezelled pastel capsule for `.orbGlass`, and a raised milky pill for text buttons.
+    @ViewBuilder private func porcelain(_ configuration: Configuration, h: CGFloat, primary: Bool, orbTint: Color?) -> some View {
+        let label = configuration.label.font(.system(size: h < 40 ? 12.5 : 15, weight: .medium)).lineLimit(1)
         Group {
             if primary {
                 label.foregroundStyle(t.buttonFg)
-                    .padding(.horizontal, fill ? 22 : 0)
-                    .frame(maxWidth: fill ? .infinity : nil).frame(width: fill ? nil : h + 8, height: h)
+                    .padding(.horizontal, iconOnly ? 0 : 22)
+                    .frame(maxWidth: fill ? .infinity : nil).frame(width: iconOnly ? h + 8 : nil, height: h)
                     .background(PorcelainButtonFace(height: h, pressed: configuration.isPressed))
                     .contentShape(Capsule())
-            } else if !fill {
+            } else if let tint = orbTint {
+                PorcelainPillOrb(tint: tint, height: h, pressed: configuration.isPressed) { label }
+                    .contentShape(Capsule())
+            } else if iconOnly {
                 Orb(tint: t.brk, size: h * 0.72, bezel: true) { label.font(.system(size: 14, weight: .light)) }
                     .scaleEffect(configuration.isPressed ? 0.96 : 1)
                     .contentShape(Circle())
             } else {
                 label.foregroundStyle(t.fg)
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: .infinity).frame(height: h)
+                    .padding(.horizontal, h < 40 ? 12 : 14)
+                    .frame(maxWidth: fill ? .infinity : nil).frame(height: h)
                     .porcelainRaised(Capsule(), t, lift: configuration.isPressed ? 0.3 : 0.8, size: h)
                     .contentShape(Capsule())
             }
@@ -319,36 +329,15 @@ struct ThemeButtonStyle: ButtonStyle {
 }
 
 extension View {
-    /// The theme's button. Apple Glass on macOS 26 uses the system's own Liquid Glass buttons.
-    func themedButton(_ kind: ThemeButtonStyle.Kind, height: CGFloat = 44, fill: Bool = true) -> some View {
-        modifier(ThemedButton(kind: kind, height: height, fill: fill))
-    }
-}
-
-private struct ThemedButton: ViewModifier {
-    var kind: ThemeButtonStyle.Kind
-    var height: CGFloat
-    var fill: Bool
-    @Environment(\.theme) private var t
-
-    func body(content: Content) -> some View {
-        if t.native, #available(macOS 26.0, *) {
-            switch kind {
-            case .primary(let c):
-                content.buttonStyle(.glassProminent).tint(c == t.brk ? t.brk : Color.accentColor)
-                    .controlSize(.large).buttonBorderShape(.capsule)
-            case .glass:
-                content.buttonStyle(.glass).controlSize(.large).buttonBorderShape(.capsule)
-            }
-        } else {
-            content.buttonStyle(ThemeButtonStyle(kind: kind, height: height, fill: fill))
-        }
+    /// The theme's button, sized and styled consistently across every theme.
+    func themedButton(_ kind: ThemeButtonStyle.Kind, height: CGFloat = 44, fill: Bool = true, iconOnly: Bool = false) -> some View {
+        buttonStyle(ThemeButtonStyle(kind: kind, height: height, fill: fill, iconOnly: iconOnly))
     }
 }
 
 extension ButtonStyle where Self == ThemeButtonStyle {
-    static func themed(_ kind: ThemeButtonStyle.Kind, height: CGFloat = 44, fill: Bool = true) -> ThemeButtonStyle {
-        ThemeButtonStyle(kind: kind, height: height, fill: fill)
+    static func themed(_ kind: ThemeButtonStyle.Kind, height: CGFloat = 44, fill: Bool = true, iconOnly: Bool = false) -> ThemeButtonStyle {
+        ThemeButtonStyle(kind: kind, height: height, fill: fill, iconOnly: iconOnly)
     }
 }
 
@@ -549,7 +538,7 @@ struct WellRow<Content: View>: View {
     @Environment(\.theme) private var t
     var body: some View {
         VStack(spacing: 0) {
-            if divider { Rectangle().fill(t.rim2).frame(height: 1) }
+            if divider { Rectangle().fill(t.rim2).frame(height: 1).padding(.leading, 16) }
             content.padding(.horizontal, 16).padding(.vertical, 11)
         }
     }

@@ -101,11 +101,12 @@ Pages checked: Settings, Menus, Buttons, Windows, Panels, Popovers, Alerts, Noti
 
 | Guidance | Ekagra |
 |---|---|
-| Settings opens with ⌘, from the menu | Yes. |
-| Dim the Settings window's minimize and zoom buttons | Fixed. Both Settings windows (Apple Glass and the themed one) are close-only. |
-| Settings toolbar names the active pane; the window title follows it | Yes (Apple Glass `NSTabViewController` toolbar). The themed Settings is one pane, titled "Ekagra Settings". |
-| Restore the most recently viewed pane | Fixed. Apple Glass Settings reopens on the last pane. |
-| Respect system settings; don't duplicate them | Deliberate exception: Appearance (Follow System / Light / Dark) is per app, because some themes are designed for one mode. It defaults to Follow System. |
+| Settings opens with ⌘, from the menu | Yes — from both the standard macOS app menu (`Ekagra → Settings…`) and the right-click menu. |
+| Standard macOS menu bar & shortcuts when windows are open | Fixed (2026-11-25): full `Ekagra`, `Edit`, and `Window` menus with `⌘,`, `⌘Y`, `⌘W`, `⌘M`, `⌘H`, `⌘Q`, and Edit responder shortcuts. Dock icon appears while Settings/History is open and hides again when closed. |
+| Concentric traffic lights (Close / Minimize / Zoom) & non-scrolling titlebar | Fixed (2026-11-25): Settings and History use `.unified` `NSToolbar` (52 pt titlebar) so traffic lights sit concentrically inside the rounded window corners, aligned with the centered window title above scrolled content. |
+| Dim the Settings window's minimize and zoom buttons | Fixed: Settings dims Minimize & Zoom (resizable vertically within `540×480`…`640×1000`); History dims Zoom. Both remember their window position via `setFrameAutosaveName`. |
+| Consistent UI across themes | Fixed (2026-11-25): Apple Glass uses the same unified Settings, History, Panel, and Menu layout as every other theme, restyling live in place with Liquid Glass materials and system colours. |
+| Respect system settings; don't duplicate them | Deliberate exception: Appearance (System / Light / Dark) is per app, because some themes are designed for one mode. It defaults to System. |
 | Menus: title-style capitalization, no articles | Fixed: "Skip to Break", "Restart Interval", "Add 5 Minutes". |
 | Menus: icons for all items in a group or none | Fixed. Read-only lines (Today, sync) form their own group without icons. |
 | Don't repurpose standard shortcuts | Fixed. Start/Pause used ⌘P (Print); the menu now shows the global shortcut. ⌘Y opens History, which matches its standard meaning (Show History). |
@@ -115,10 +116,10 @@ Pages checked: Settings, Menus, Buttons, Windows, Panels, Popovers, Alerts, Noti
 | Alerts: not for information only, never "OK" for a choice | Fixed. Export and Import results show under the Backup row instead of in an alert. Errors and the Import choice remain alerts, with specific button titles. |
 | Notifications: short, sentence case, no app name, actions | Yes: "Focus done" with Start Break and Skip Break. |
 | Typography: ≥ 10 pt, no light weights, few typefaces | Yes: SF Pro and SF Mono only, 10 pt minimum, Regular to Bold. |
-| Segmented controls: no more than 5–7 segments | Yes: Off/Folder, and Appearance with 3. The 10 timer styles use a chip grid in the themed Settings and a pop-up menu in Apple Glass. |
-| Switches only in list rows; mini switches suit grouped forms | Yes: switches only in grouped-form rows. |
+| Segmented controls: no more than 5–7 segments | Yes: Off/Folder, and Appearance with 3 (System / Light / Dark). The 7 timer styles use a chip grid. |
+| Switches only in list rows; grouped-form inset dividers | Yes: switches only in grouped-form rows with 16 pt inset row dividers and a transparent glassy overlay scrollbar. |
 | Charts: summarise the main message; bars start at zero | Yes: "Last 7 days" with the total above the bars, and a zero baseline. |
-| Avoid custom window UI | Deliberate exception for the themed looks: they keep the system window buttons and title, but draw their own surface. Apple Glass uses standard windows throughout. |
+| Transient menu-bar panels dismiss on focus loss | Fixed (2026-11-25): `FloatingPanel` closes on `Esc`, outside click, and `resignKey()` (e.g. `⌘Tab`). |
 | Popover arrow points at its source | The panel drops from the menu-bar item without an arrow, like Control Center and other system menu-bar panels. |
 
 ## Not verified yet

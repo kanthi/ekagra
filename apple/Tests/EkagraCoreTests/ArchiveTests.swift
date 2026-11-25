@@ -58,4 +58,66 @@ final class ArchiveTests: XCTestCase {
         let folder = try JSONDecoder().decode(EkagraSettings.self, from: Data(#"{"syncMethod":"folder"}"#.utf8))
         XCTAssertEqual(folder.syncMethod, .folder)
     }
+
+    func testRejectsZeroAndNegativeFormats() {
+        XCTAssertThrowsError(try EkagraArchive.decode(Data(#"{"app":"Ekagra","format":0}"#.utf8))) {
+            XCTAssertEqual($0 as? EkagraArchive.ReadError, .notEkagra)
+        }
+        XCTAssertThrowsError(try EkagraArchive.decode(Data(#"{"app":"Ekagra","format":-5}"#.utf8))) {
+            XCTAssertEqual($0 as? EkagraArchive.ReadError, .notEkagra)
+        }
+    }
+
+    func testExtremeSecondsAndDatesNeverTrapAndAreRejected() {
+        let huge = HistoryRecord(start: Date(timeIntervalSince1970: 1e30), end: Date(timeIntervalSince1970: 1e30), seconds: 1e30, label: "x", countsAsInterval: true)
+        let nanRec = HistoryRecord(start: t0, end: t0.addingTimeInterval(60), seconds: .nan, label: "", countsAsInterval: true)
+        let infRec = HistoryRecord(start: t0, end: t0.addingTimeInterval(60), seconds: .infinity, label: "", countsAsInterval: true)
+        let overDay = HistoryRecord(start: t0, end: t0.addingTimeInterval(90_000), seconds: 90_000, label: "", countsAsInterval: true)
+        let preEpoch = HistoryRecord(start: Date(timeIntervalSince1970: -100), end: Date(timeIntervalSince1970: 500), seconds: 600, label: "", countsAsInterval: true)
+        let longLabel = HistoryRecord(start: t0, end: t0.addingTimeInterval(1500), seconds: 1500, label: String(repeating: "a", count: 1200), countsAsInterval: true)
+
+        // Calling .key directly on extreme values must not trap.
+        _ = huge.key
+        _ = nanRec.key
+        _ = infRec.key
+
+        let merged = ArchiveMerge.newRecords([huge, nanRec, infRec, overDay, preEpoch, longLabel], existingKeys: [])
+        XCTAssertEqual(merged.count, 1)
+        XCTAssertEqual(merged[0].label.count, HistoryRecord.maxLabelLength)
+    }
+
+    func testFutureSettingsTimestampIgnoredAndSmallSkewClamped() {
+        var hijacked = EkagraSettings(); hijacked.focusMinutes = 99
+        var skewed = EkagraSettings(); skewed.focusMinutes = 40
+        let now = t0.addingTimeInterval(1000)
+        let farFuture = EkagraArchive(savedAt: now, device: .init(id: "X", name: "Bad"),
+                                      settings: hijacked, settingsChangedAt: now.addingTimeInterval(86_400 * 365), history: [])
+        let slightSkew = EkagraArchive(savedAt: now, device: .init(id: "B", name: "Air"),
+                                       settings: skewed, settingsChangedAt: now.addingTimeInterval(60), history: [])
+
+        // Far-future timestamp alone is ignored completely.
+        XCTAssertNil(ArchiveMerge.newerSettings(than: t0, in: [farFuture], now: now))
+
+        // Slight clock skew within 5 minutes is accepted, with its timestamp clamped to `now`.
+        let winner = ArchiveMerge.newerSettings(than: t0, in: [farFuture, slightSkew], now: now)
+        XCTAssertEqual(winner?.0.focusMinutes, 40)
+        XCTAssertEqual(winner?.1, now)
+    }
+
+    func testHistoryMathHandlesNonFiniteAndHugeSecondsSafely() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let entries = [
+            FocusEntry(end: t0, seconds: .nan, countsAsInterval: true),
+            FocusEntry(end: t0, seconds: .infinity, countsAsInterval: true),
+            FocusEntry(end: t0, seconds: -500, countsAsInterval: true),
+            FocusEntry(end: t0, seconds: 1e30, countsAsInterval: true),
+        ]
+        let day = HistoryMath.today(entries: entries, now: t0, calendar: cal)
+        XCTAssertEqual(day.focusCount, 1)
+        XCTAssertEqual(day.minutes, Int(HistoryRecord.maxSeconds / 60))
+        XCTAssertEqual(HistoryMath.clock(.nan), "00:00")
+        XCTAssertEqual(HistoryMath.clock(.infinity), "00:00")
+        XCTAssertEqual(HistoryMath.clock(-5), "00:00")
+        XCTAssertFalse(HistoryMath.clock(1e30).isEmpty)
+    }
 }

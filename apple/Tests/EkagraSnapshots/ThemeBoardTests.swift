@@ -52,17 +52,12 @@ private struct ThemeBoard: View {
     }
 
     private func panel(_ t: Theme) -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Pill(text: "Focus · 2 of 4", dot: t.focus)
-            Text("Essay draft").font(.system(size: 15)).foregroundStyle(t.fg.opacity(0.85))
             TimerBlock(fraction: 0.62, accent: t.focus, seconds: 932, clockSize: 64)
-            HStack(spacing: 6) {
-                FrostTile { TileText(key: "Today", value: Num.duration(minutes: 75, dim: t.dim), note: "3 focus") }
-                FrostTile(flip: true) { TileText(key: "Next", value: Num.value("5", unit: " min", dim: t.dim), note: "short break") }
-            }
             HStack(spacing: 8) {
-                Button {} label: { Text("Pause") }.themedButton(.primary(t.focus))
-                Button {} label: { Image(systemName: t.porcelain ? "forward" : "forward.fill") }.themedButton(.glass, fill: false)
+                Button {} label: { Text("Pause") }.themedButton(.orbGlass(t.focus))
+                Button {} label: { Image(systemName: t.porcelain ? "forward" : "forward.fill") }.themedButton(.glass, fill: false, iconOnly: true)
             }
             HStack {
                 Text("Space pauses"); Spacer()

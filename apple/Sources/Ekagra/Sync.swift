@@ -30,11 +30,15 @@ final class SyncController: ObservableObject {
     private weak var model: AppModel?
     private var timer: Timer?
     private var pending: DispatchWorkItem?
+    private var syncTask: Task<Void, Never>?
+    private var syncGeneration: UInt64 = 0
+    private var peerCache: [URL: FolderIO.CachedPeer] = [:]
     private var running = false
 
     private static let bookmarkKey = "ekagra.sync.folderBookmark"
     private static let deviceKey = "ekagra.sync.deviceID"
     private static let changedKey = "ekagra.settingsChangedAt"
+    private static let relativeFormatter = RelativeDateTimeFormatter()
     nonisolated static let folderName = "Ekagra Sync"
     nonisolated static let fileSuffix = ".ekagra.json"
 
@@ -79,6 +83,7 @@ final class SyncController: ObservableObject {
     }
 
     func methodChanged() {
+        cancelSync()
         state = .idle
         if method == .folder, folderURL == nil {
             // Picking Folder without one yet asks for it straight away.
@@ -97,13 +102,25 @@ final class SyncController: ObservableObject {
 
     private var method: SyncMethod { model?.settings.syncMethod ?? .off }
 
+    private func cancelSync() {
+        syncGeneration &+= 1
+        pending?.cancel()
+        pending = nil
+        syncTask?.cancel()
+        syncTask = nil
+        running = false
+    }
+
     private func restart() {
         timer?.invalidate(); timer = nil
+        cancelSync()
         guard method == .folder, folderURL != nil else { return }
         syncNow()
-        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
+        let t = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.syncNow() }
         }
+        t.tolerance = 30
+        timer = t
     }
 
     /// Settles a burst of changes (a slider being dragged) into one sync.
@@ -130,6 +147,8 @@ final class SyncController: ObservableObject {
         do {
             let data = try url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
             UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
+            cancelSync()
+            peerCache = [:]
             folderURL = url
             if method != .folder { model?.settings.syncMethod = .folder } else { restart() }
         } catch {
@@ -149,27 +168,51 @@ final class SyncController: ObservableObject {
 
     func syncNow() {
         guard method == .folder, !running, let model else { return }
+        guard model.store.isAvailable else { state = .failed("History database is unavailable."); return }
         guard let folder = folderURL else { state = .failed("Choose a folder to sync with."); return }
         running = true
         state = .syncing
         let me = device
-        Task {
-            defer { running = false }
+        let gen = syncGeneration
+        let cacheSnapshot = peerCache
+        syncTask = Task {
+            defer {
+                if self.syncGeneration == gen {
+                    self.running = false
+                    self.syncTask = nil
+                }
+            }
             do {
-                // 1. Read the other Macs' files.
-                let others = try await Task.detached { try FolderIO.readOthers(in: folder, except: me.id) }.value
-                // 2. Merge them in.
-                let added = model.store.insert(others.flatMap(\.history))
+                // 1. Read the other Macs' files off the main thread, reusing unchanged cached peers.
+                let (others, updatedCache) = try await Task.detached {
+                    try FolderIO.readOthers(in: folder, except: me, cache: cacheSnapshot)
+                }.value
+                guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
+                self.peerCache = updatedCache
+
+                // 2. Merge them in with a single SwiftData fetch.
+                let (added, allRecords) = model.store.insertAndFetchAll(others.flatMap(\.history))
                 if added > 0 { model.reloadHistory() }
                 if let (s, at) = ArchiveMerge.newerSettings(than: settingsChangedAt, in: others) {
                     settingsChangedAt = at
                     model.applySynced(s)
                 }
-                // 3. Write this Mac's file with everything it now knows.
-                let data = try archive().encoded()
-                try await Task.detached { try FolderIO.write(data, in: folder, device: me) }.value
+
+                // 3. Encode and write this Mac's file off the main thread.
+                let snap = EkagraArchive(savedAt: Date(), device: me, settings: model.settings,
+                                         settingsChangedAt: settingsChangedAt, history: allRecords)
+                try await Task.detached {
+                    try Task.checkCancellation()
+                    let data = try snap.encoded()
+                    try Task.checkCancellation()
+                    try FolderIO.write(data, in: folder, device: me)
+                }.value
+                guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
                 state = .synced(Date(), otherMacs: Set(others.map(\.device.id)).count)
+            } catch is CancellationError {
+                return
             } catch {
+                guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
                 state = .failed(error.localizedDescription)
             }
         }
@@ -186,7 +229,7 @@ final class SyncController: ObservableObject {
             case .idle: return folderURL == nil ? "Choose a folder to start." : "Waiting to sync."
             case .syncing: return "Syncing…"
             case .synced(let at, let n):
-                let when = at.timeIntervalSinceNow > -60 ? "just now" : RelativeDateTimeFormatter().localizedString(for: at, relativeTo: Date())
+                let when = at.timeIntervalSinceNow > -60 ? "just now" : Self.relativeFormatter.localizedString(for: at, relativeTo: Date())
                 return "Synced \(when)" + (n == 0 ? ". No other Macs yet." : " with \(n) other Mac\(n == 1 ? "" : "s").")
             case .failed(let m): return m
             }
@@ -216,12 +259,21 @@ final class SyncController: ObservableObject {
 
     var folderDisplay: String {
         guard let u = folderURL else { return "None" }
-        return u.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+        let path = u.path
+        for home in ["/Users/\(NSUserName())", NSHomeDirectory()] {
+            if path == home { return "~" }
+            if path.hasPrefix(home + "/") { return "~" + path.dropFirst(home.count) }
+        }
+        return path
     }
 
     // MARK: Export and import
 
     func exportBackup() {
+        guard let model, model.store.isAvailable else {
+            inform("Couldn't export", "History database is unavailable.", style: .warning)
+            return
+        }
         let p = NSSavePanel()
         p.allowedContentTypes = [.json]
         let day = Date().formatted(.iso8601.year().month().day())
@@ -229,48 +281,62 @@ final class SyncController: ObservableObject {
         p.message = "Settings and the whole focus history, as one file."
         NSApp.activate(ignoringOtherApps: true)
         guard p.runModal() == .OK, let url = p.url else { return }
-        do {
-            try archive().encoded().write(to: url, options: .atomic)
-            let n = archive(includeSettings: false).history.count
-            backupNote = "Exported \(n) focus record\(n == 1 ? "" : "s") and the settings to “\(url.lastPathComponent)”."
-        } catch {
-            inform("Couldn't export", error.localizedDescription, style: .warning)
+        let snap = archive()
+        let count = snap.history.count
+        Task {
+            do {
+                try await Task.detached {
+                    let data = try snap.encoded()
+                    try data.write(to: url, options: .atomic)
+                }.value
+                backupNote = "Exported \(count) focus record\(count == 1 ? "" : "s") and the settings to “\(url.lastPathComponent)”."
+            } catch {
+                inform("Couldn't export", error.localizedDescription, style: .warning)
+            }
         }
     }
 
     func importBackup() {
-        guard let model else { return }
+        guard let model, model.store.isAvailable else {
+            inform("Couldn't import", "History database is unavailable.", style: .warning)
+            return
+        }
         let p = NSOpenPanel()
         p.allowedContentTypes = [.json]
         p.allowsMultipleSelection = false
         p.message = "Choose an Ekagra backup file."
         NSApp.activate(ignoringOtherApps: true)
         guard p.runModal() == .OK, let url = p.url else { return }
-        let a: EkagraArchive
-        do {
-            a = try EkagraArchive.decode(try Data(contentsOf: url))
-        } catch {
-            inform("Couldn't import", error.localizedDescription, style: .warning)
-            return
+        Task {
+            let a: EkagraArchive
+            do {
+                a = try await Task.detached {
+                    let data = try FolderIO.readFileSafely(at: url, allowSymlink: true)
+                    return try EkagraArchive.decode(data)
+                }.value
+            } catch {
+                inform("Couldn't import", error.localizedDescription, style: .warning)
+                return
+            }
+            let fresh = ArchiveMerge.newRecords(a.history, existingKeys: Set(model.store.allRecords().map(\.key)))
+            let alert = NSAlert()
+            alert.messageText = "Import from “\(a.device.name)”?"
+            alert.informativeText = "Saved \(a.savedAt.formatted(date: .abbreviated, time: .shortened)). \(fresh.count) of \(a.history.count) focus records are new here; the rest are already on this Mac."
+            alert.addButton(withTitle: a.settings == nil ? "Import History" : "Import History and Settings")
+            if a.settings != nil { alert.addButton(withTitle: "History Only") }
+            alert.addButton(withTitle: "Cancel")
+            let r = alert.runModal()
+            let withSettings = a.settings != nil && r == .alertFirstButtonReturn
+            let historyOnly = r == .alertFirstButtonReturn || (a.settings != nil && r == .alertSecondButtonReturn)
+            guard historyOnly || withSettings else { return }
+            let added = model.store.insertPrevalidated(fresh)
+            model.reloadHistory()
+            if withSettings, let s = a.settings {
+                model.settings = model.settings.adopting(s) // counts as an edit, so it syncs on
+            }
+            historyAdded()
+            backupNote = "Imported \(added) new focus record\(added == 1 ? "" : "s")" + (withSettings ? " and the settings" : "") + " from “\(a.device.name)”."
         }
-        let fresh = ArchiveMerge.newRecords(a.history, existingKeys: Set(model.store.allRecords().map(\.key)))
-        let alert = NSAlert()
-        alert.messageText = "Import from “\(a.device.name)”?"
-        alert.informativeText = "Saved \(a.savedAt.formatted(date: .abbreviated, time: .shortened)). \(fresh.count) of \(a.history.count) focus records are new here; the rest are already on this Mac."
-        alert.addButton(withTitle: a.settings == nil ? "Import History" : "Import History and Settings")
-        if a.settings != nil { alert.addButton(withTitle: "History Only") }
-        alert.addButton(withTitle: "Cancel")
-        let r = alert.runModal()
-        let withSettings = a.settings != nil && r == .alertFirstButtonReturn
-        let historyOnly = r == .alertFirstButtonReturn || (a.settings != nil && r == .alertSecondButtonReturn)
-        guard historyOnly || withSettings else { return }
-        let added = model.store.insert(a.history)
-        model.reloadHistory()
-        if withSettings, let s = a.settings {
-            model.settings = model.settings.adopting(s) // counts as an edit, so it syncs on
-        }
-        historyAdded()
-        backupNote = "Imported \(added) new focus record\(added == 1 ? "" : "s")" + (withSettings ? " and the settings" : "") + " from “\(a.device.name)”."
     }
 
     private func inform(_ title: String, _ text: String, style: NSAlert.Style = .informational) {
@@ -284,44 +350,107 @@ final class SyncController: ObservableObject {
 
 /// File work for folder sync, off the main thread. Cloud folders can be slow to answer.
 enum FolderIO {
+    /// Hard cap on any sync or backup file read into memory (25 MB holds >100,000 focus records).
+    static let maxFileBytes = 25 * 1024 * 1024
+
+    struct CachedPeer: Sendable {
+        var modified: Date?
+        var size: Int
+        var archive: EkagraArchive
+    }
+
     enum Failure: LocalizedError {
         case noAccess
-        var errorDescription: String? { "Ekagra can't open the sync folder any more. Choose it again in Settings." }
+        case invalidFolder
+        case fileTooLarge
+        case unsupportedFile
+
+        var errorDescription: String? {
+            switch self {
+            case .noAccess: return "Ekagra can't open the sync folder any more. Choose it again in Settings."
+            case .invalidFolder: return "The sync folder isn't a regular folder. Choose another folder in Settings."
+            case .fileTooLarge: return "This file is too large to be an Ekagra backup (limit \(FolderIO.maxFileBytes / (1024 * 1024)) MB)."
+            case .unsupportedFile: return "This isn't a regular Ekagra backup file."
+            }
+        }
+    }
+
+    static func fileName(for device: EkagraArchive.Device) -> String {
+        let safeName = device.name.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: "-")
+        let safeID = String(device.id.unicodeScalars.filter(CharacterSet.alphanumerics.contains)).prefix(8)
+        let idPart = safeID.isEmpty ? "device" : String(safeID)
+        return "\(safeName.isEmpty ? "Mac" : String(safeName.prefix(64)))-\(idPart)\(SyncController.fileSuffix)"
+    }
+
+    static func readFileSafely(at url: URL, maxBytes: Int = maxFileBytes, allowSymlink: Bool = false) throws -> Data {
+        let rawVals = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey])
+        if !allowSymlink, rawVals.isSymbolicLink == true { throw Failure.unsupportedFile }
+        let target = allowSymlink ? url.resolvingSymlinksInPath() : url
+        let vals = allowSymlink ? try target.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]) : rawVals
+        guard vals.isRegularFile == true else { throw Failure.unsupportedFile }
+        if let size = vals.fileSize, size > maxBytes { throw Failure.fileTooLarge }
+        let handle = try FileHandle(forReadingFrom: target)
+        defer { try? handle.close() }
+        let data = try handle.read(upToCount: maxBytes + 1) ?? Data()
+        if data.count > maxBytes { throw Failure.fileTooLarge }
+        return data
     }
 
     private static func withAccess<T>(_ folder: URL, _ body: (URL) throws -> T) throws -> T {
         let ok = folder.startAccessingSecurityScopedResource()
         defer { if ok { folder.stopAccessingSecurityScopedResource() } }
         let dir = folder.lastPathComponent == SyncController.folderName ? folder : folder.appendingPathComponent(SyncController.folderName, isDirectory: true)
+        if let vals = try? dir.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]) {
+            if vals.isSymbolicLink == true || vals.isDirectory == false { throw Failure.invalidFolder }
+        }
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         } catch {
             throw ok ? error : Failure.noAccess
         }
+        if let vals = try? dir.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey]),
+           vals.isSymbolicLink == true || vals.isDirectory != true {
+            throw Failure.invalidFolder
+        }
         return try body(dir)
     }
 
-    static func readOthers(in folder: URL, except myID: String) throws -> [EkagraArchive] {
+    static func readOthers(in folder: URL, except me: EkagraArchive.Device, cache: [URL: CachedPeer] = [:]) throws -> ([EkagraArchive], [URL: CachedPeer]) {
         try withAccess(folder) { dir in
-            let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
-                .filter { $0.lastPathComponent.hasSuffix(SyncController.fileSuffix) }
+            let ownName = fileName(for: me)
+            let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
+            let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)
+                .filter { $0.lastPathComponent.hasSuffix(SyncController.fileSuffix) && $0.lastPathComponent != ownName }
             var out: [EkagraArchive] = []
+            var nextCache: [URL: CachedPeer] = [:]
             for f in files {
+                try Task.checkCancellation()
+                guard let vals = try? f.resourceValues(forKeys: Set(keys)),
+                      vals.isSymbolicLink != true, vals.isRegularFile == true,
+                      let size = vals.fileSize, size <= maxFileBytes else { continue }
+                let mtime = vals.contentModificationDate
+                if let cached = cache[f], cached.size == size, cached.modified == mtime {
+                    nextCache[f] = cached
+                    if cached.archive.device.id != me.id { out.append(cached.archive) }
+                    continue
+                }
                 var data: Data?
                 var err: NSError?
-                NSFileCoordinator().coordinate(readingItemAt: f, options: [], error: &err) { data = try? Data(contentsOf: $0) }
-                // A file that is still downloading or from a newer Ekagra is skipped this time.
-                guard let data, let a = try? EkagraArchive.decode(data), a.device.id != myID else { continue }
-                out.append(a)
+                NSFileCoordinator().coordinate(readingItemAt: f, options: [], error: &err) { coordinatedURL in
+                    data = try? readFileSafely(at: coordinatedURL, maxBytes: maxFileBytes, allowSymlink: false)
+                }
+                // A file that is still downloading, oversized, or from a newer Ekagra is skipped this time.
+                guard let data, let a = try? EkagraArchive.decode(data) else { continue }
+                nextCache[f] = CachedPeer(modified: mtime, size: size, archive: a)
+                if a.device.id != me.id { out.append(a) }
             }
-            return out
+            return (out, nextCache)
         }
     }
 
     static func write(_ data: Data, in folder: URL, device: EkagraArchive.Device) throws {
         try withAccess(folder) { dir in
-            let safe = device.name.components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }.joined(separator: "-")
-            let f = dir.appendingPathComponent("\(safe.isEmpty ? "Mac" : safe)-\(device.id.prefix(8))\(SyncController.fileSuffix)")
+            let f = dir.appendingPathComponent(fileName(for: device))
             var err: NSError?
             var writeError: Error?
             NSFileCoordinator().coordinate(writingItemAt: f, options: .forReplacing, error: &err) { url in

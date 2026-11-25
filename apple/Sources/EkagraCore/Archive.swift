@@ -21,6 +21,12 @@ public enum SyncMethod: String, Codable, CaseIterable, Sendable {
 
 /// One finished focus stretch, as it travels in a backup or sync file.
 public struct HistoryRecord: Codable, Equatable, Hashable, Sendable {
+    public static let maxSeconds: TimeInterval = 86_400
+    public static let maxLabelLength = 500
+    public static let maxRecordsPerMerge = 100_000
+    static let minEpoch: TimeInterval = 0
+    static let maxEpoch: TimeInterval = 4_102_444_800 // 2100-01-01T00:00:00Z
+
     public var start: Date
     public var end: Date
     public var seconds: TimeInterval
@@ -31,9 +37,15 @@ public struct HistoryRecord: Codable, Equatable, Hashable, Sendable {
         self.start = start; self.end = end; self.seconds = seconds; self.label = label; self.countsAsInterval = countsAsInterval
     }
 
+    private static func safeRoundedInt(_ v: Double) -> Int {
+        guard v.isFinite else { return 0 }
+        let bound = 4_000_000_000_000_000_000.0
+        return Int(min(max(v, -bound), bound).rounded())
+    }
+
     /// Two records are the same stretch when they start in the same second and last the same whole
     /// seconds. Used to skip duplicates when importing or syncing.
-    public var key: String { "\(Int(start.timeIntervalSince1970.rounded()))/\(Int(seconds.rounded()))" }
+    public var key: String { "\(Self.safeRoundedInt(start.timeIntervalSince1970))/\(Self.safeRoundedInt(seconds))" }
 }
 
 /// The file Ekagra writes for Export and for folder sync. Plain JSON, readable by people and by
@@ -82,37 +94,78 @@ public struct EkagraArchive: Codable, Equatable, Sendable {
         return try e.encode(self)
     }
 
+    public init(from decoder: Decoder) throws {
+        let c: KeyedDecodingContainer<CodingKeys>
+        do { c = try decoder.container(keyedBy: CodingKeys.self) }
+        catch { throw ReadError.notEkagra }
+        guard let decodedApp = try? c.decode(String.self, forKey: .app),
+              decodedApp == Self.appName,
+              let decodedFormat = try? c.decode(Int.self, forKey: .format),
+              decodedFormat >= 1 else {
+            throw ReadError.notEkagra
+        }
+        guard decodedFormat <= Self.currentFormat else { throw ReadError.newerFormat(decodedFormat) }
+        app = decodedApp
+        format = decodedFormat
+        savedAt = try c.decode(Date.self, forKey: .savedAt)
+        device = try c.decode(Device.self, forKey: .device)
+        settings = try c.decodeIfPresent(EkagraSettings.self, forKey: .settings)
+        settingsChangedAt = try c.decodeIfPresent(Date.self, forKey: .settingsChangedAt)
+        history = try c.decode([HistoryRecord].self, forKey: .history)
+    }
+
     public static func decode(_ data: Data) throws -> EkagraArchive {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .iso8601
-        struct Header: Decodable { var app: String?; var format: Int? }
-        guard let h = try? d.decode(Header.self, from: data), h.app == appName, let format = h.format else { throw ReadError.notEkagra }
-        guard format <= currentFormat else { throw ReadError.newerFormat(format) }
-        return try d.decode(EkagraArchive.self, from: data)
+        do {
+            return try d.decode(EkagraArchive.self, from: data)
+        } catch let e as ReadError {
+            throw e
+        } catch DecodingError.dataCorrupted(let ctx) where ctx.codingPath.isEmpty {
+            throw ReadError.notEkagra
+        } catch DecodingError.typeMismatch(_, let ctx) where ctx.codingPath.isEmpty {
+            throw ReadError.notEkagra
+        }
     }
 }
 
 /// Pure merge rules for Import and folder sync.
 public enum ArchiveMerge {
     /// Records from `incoming` not already present (by `HistoryRecord.key`), without duplicates among themselves.
+    /// Rejects non-finite, zero/negative, over-24h, or out-of-range records and caps label length.
     public static func newRecords(_ incoming: [HistoryRecord], existingKeys: Set<String>) -> [HistoryRecord] {
         var seen = existingKeys
         var out: [HistoryRecord] = []
-        for r in incoming where r.seconds > 0 && r.end >= r.start {
+        for var r in incoming {
+            guard out.count < HistoryRecord.maxRecordsPerMerge else { break }
+            let startEpoch = r.start.timeIntervalSince1970
+            let endEpoch = r.end.timeIntervalSince1970
+            guard r.seconds.isFinite, r.seconds > 0, r.seconds <= HistoryRecord.maxSeconds,
+                  startEpoch.isFinite, endEpoch.isFinite,
+                  startEpoch >= HistoryRecord.minEpoch, endEpoch <= HistoryRecord.maxEpoch,
+                  r.end >= r.start else { continue }
+            if r.label.count > HistoryRecord.maxLabelLength {
+                r.label = String(r.label.prefix(HistoryRecord.maxLabelLength))
+            }
             if seen.insert(r.key).inserted { out.append(r) }
         }
         return out
     }
 
     /// The newest settings among the other Macs' files, if they are newer than this Mac's.
-    public static func newerSettings(than localChangedAt: Date?, in archives: [EkagraArchive]) -> (EkagraSettings, Date)? {
+    /// Ignores peer timestamps further in the future than `maxFutureSkew` so a skewed or tampered file
+    /// cannot lock shared settings.
+    public static func newerSettings(than localChangedAt: Date?, in archives: [EkagraArchive],
+                                     now: Date = Date(), maxFutureSkew: TimeInterval = 300) -> (EkagraSettings, Date)? {
+        let latestAllowed = now.addingTimeInterval(maxFutureSkew)
         let candidates = archives.compactMap { a -> (EkagraSettings, Date)? in
-            guard let s = a.settings, let at = a.settingsChangedAt else { return nil }
+            guard let s = a.settings, let at = a.settingsChangedAt, at <= latestAllowed else { return nil }
             return (s, at)
         }
         guard let best = candidates.max(by: { $0.1 < $1.1 }) else { return nil }
-        if let local = localChangedAt, best.1 <= local { return nil }
-        return best
+        let effectiveAt = min(best.1, now)
+        if let local = localChangedAt, effectiveAt <= local { return nil }
+        return (best.0, effectiveAt)
     }
 }
 

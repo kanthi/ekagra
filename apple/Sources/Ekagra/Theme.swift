@@ -33,7 +33,7 @@ struct Theme {
     var control: Color?
     /// Unlit timer marks.
     var track = Color.white.opacity(0.15)
-    /// The rim and marks of the Water timer's bowl.
+    /// Neutral metallic tint (e.g. Porcelain's off switch).
     var metal = Color.white
 
     var tile = Color.white.opacity(0.1)
@@ -74,7 +74,6 @@ struct Theme {
     /// Top and bottom of a raised surface (Porcelain).
     var raisedTop = Color.clear, raisedBottom = Color.clear
 
-    var native: Bool { id == .appleGlass }
     var scheme: ColorScheme { lightText ? .dark : .light }
     var controlColor: Color { control ?? focus }
     var selectedFg: Color { rowFg ?? fg }

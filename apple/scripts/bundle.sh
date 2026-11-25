@@ -8,15 +8,35 @@
 #   PROFILE=path/to/Ekagra.provisionprofile bundle.sh
 #                                   Developer ID signed with the iCloud entitlements, ready for notarize.sh
 #
-# VERSION (default 0.1.0) and BUILD (default 1) set the bundle versions.
+# VERSION (default from ../VERSION, currently 0.1.8) and BUILD (default 8) set the bundle versions.
+# ENABLE_TEST_HOOKS=1 (for VM test builds only, refused with SIGN_IDENTITY) compiles in the ekagra://
+# test hooks and registers the URL scheme in Info.plist.
 set -e
 cd "$(dirname "$0")/.."
-VERSION="${VERSION:-0.1.0}"
-BUILD="${BUILD:-1}"
+DEFAULT_VERSION="$(tr -d '[:space:]' < ../VERSION 2>/dev/null || echo 0.1.8)"
+VERSION="${VERSION:-$DEFAULT_VERSION}"
+BUILD="${BUILD:-8}"
 MIN_OS=14.0
 
-swift build -c release --arch arm64 --arch x86_64
-BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Ekagra"
+case "$VERSION" in *[!0-9A-Za-z._-]*|"") echo "Invalid VERSION: $VERSION" >&2; exit 1 ;; esac
+case "$BUILD" in *[!0-9A-Za-z._-]*|"") echo "Invalid BUILD: $BUILD" >&2; exit 1 ;; esac
+
+if [ "${ENABLE_TEST_HOOKS:-0}" = "1" ]; then
+  if [ -n "$SIGN_IDENTITY" ]; then
+    echo "Refusing: ENABLE_TEST_HOOKS=1 cannot be combined with SIGN_IDENTITY" >&2
+    exit 1
+  fi
+  swift build -c release --arch arm64 --arch x86_64 -Xswiftc -DEKAGRA_TEST_HOOKS
+  BIN="$(swift build -c release --arch arm64 --arch x86_64 -Xswiftc -DEKAGRA_TEST_HOOKS --show-bin-path)/Ekagra"
+  URL_TYPES='<key>CFBundleURLTypes</key><array><dict>
+  <key>CFBundleURLName</key><string>com.king.ekagra</string>
+  <key>CFBundleURLSchemes</key><array><string>ekagra</string></array>
+</dict></array>'
+else
+  swift build -c release --arch arm64 --arch x86_64
+  BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Ekagra"
+  URL_TYPES=""
+fi
 APP=build/Ekagra.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -63,10 +83,7 @@ $ICON_NAME
 <key>NSHighResolutionCapable</key><true/>
 <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
-<key>CFBundleURLTypes</key><array><dict>
-  <key>CFBundleURLName</key><string>com.king.ekagra</string>
-  <key>CFBundleURLSchemes</key><array><string>ekagra</string></array>
-</dict></array>
+$URL_TYPES
 <key>NSHumanReadableCopyright</key><string>© 2026 Ekagra. Your focus history stays on your Macs.</string>
 </dict></plist>
 P

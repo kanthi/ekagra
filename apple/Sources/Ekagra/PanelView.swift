@@ -12,19 +12,12 @@ struct PanelView: View {
     private var accent: Color { t.accent(isBreak) }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Pill(text: "\(model.kind.title) · \(model.roundText)" + (model.engine.isPaused ? " · paused" : ""), dot: accent)
 
             if isBreak {
                 Text("Look away. Stand up. Get some water.")
                     .font(.system(size: 15)).foregroundStyle(t.muted)
-            } else {
-                TextField("What is this stretch for?", text: $model.label)
-                    .textFieldStyle(.plain)
-                    .multilineTextAlignment(.center)
-                    .font(.system(size: 15))
-                    .foregroundStyle(t.fg.opacity(0.85))
-                    .padding(.horizontal, 12)
             }
 
             Ticking(clock: model.clock) {
@@ -33,22 +26,12 @@ struct PanelView: View {
                     .accessibilityLabel("\(HistoryMath.clock(model.remaining)) left")
             }
 
-            HStack(spacing: 6) {
-                FrostTile(cool: isBreak) {
-                    TileText(key: "Today", value: Num.duration(minutes: model.today.minutes, dim: t.dim),
-                             note: "\(model.today.focusCount) focus")
-                }
-                FrostTile(flip: true, cool: isBreak) {
-                    TileText(key: "Next", value: Num.value("\(model.nextMinutes)", unit: " min", dim: t.dim), note: model.nextTitle)
-                }
-            }
-
             HStack(spacing: 8) {
-                Button { model.toggle() } label: { Text(model.primaryTitle).frame(maxWidth: t.native ? .infinity : nil) }
-                    .themedButton(.primary(accent))
+                Button { model.toggle() } label: { Text(model.primaryTitle) }
+                    .themedButton(.orbGlass(accent))
                     .keyboardShortcut(.space, modifiers: [])
                 Button { model.skip() } label: { Image(systemName: t.porcelain ? "forward" : "forward.fill") }
-                    .themedButton(.glass, fill: false)
+                    .themedButton(.glass, fill: false, iconOnly: true)
                     .help(isBreak ? "Skip the break" : "Skip to the break")
                     .accessibilityLabel(isBreak ? "Skip the break" : "Skip to the break")
             }
@@ -110,7 +93,9 @@ struct MenuView: View {
                     Text("“\(model.label)”").font(.system(size: 13)).foregroundStyle(t.muted).lineLimit(1)
                 }
                 Ticking(clock: model.clock) {
-                    TimerGraphic(style: t.timer.strip, fraction: model.fractionLeft, accent: accent, small: true).frame(height: 22)
+                    TimerGraphic(style: t.timer.strip, fraction: model.fractionLeft, accent: accent, small: true)
+                        .equatable()
+                        .frame(height: 22)
                 }
             }
             .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)

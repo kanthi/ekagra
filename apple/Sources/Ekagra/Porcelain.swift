@@ -50,10 +50,19 @@ enum Porcelain {
     static func palette(_ t: Theme) -> PorcelainPalette { t.dark ? .dark : .light }
     static func shadow(_ t: Theme) -> Color { palette(t).shadow }
 
-    /// `c` blended toward `toward` by `f` (0 = c, 1 = toward), in sRGB. Works on macOS 14.
+    /// `c` blended toward `toward` by `f` (0 = c, 1 = toward), in sRGB using value-type `Color.Resolved`
+    /// (avoids AppKit `NSColor` bridging on every render). Works on macOS 14+.
     static func mix(_ c: Color, _ toward: Color, _ f: Double) -> Color {
-        guard let a = NSColor(c).usingColorSpace(.sRGB), let b = NSColor(toward).usingColorSpace(.sRGB) else { return c }
-        return Color(nsColor: a.blended(withFraction: f, of: b) ?? a)
+        let env = EnvironmentValues()
+        let a = c.resolve(in: env)
+        let b = toward.resolve(in: env)
+        let t = Float(min(1, max(0, f)))
+        let inv = 1 - t
+        return Color(.sRGB,
+                     red: Double(a.red * inv + b.red * t),
+                     green: Double(a.green * inv + b.green * t),
+                     blue: Double(a.blue * inv + b.blue * t),
+                     opacity: Double(a.opacity * inv + b.opacity * t))
     }
 }
 
@@ -64,10 +73,10 @@ extension View {
         let p = Porcelain.palette(t)
         return self
             .background(shape.fill(LinearGradient(colors: [p.pillTop, p.pillBottom], startPoint: .top, endPoint: .bottom)))
-            // white band just inside the edge, brightest along the bottom
+            // white band just inside the edge, brightest along the bottom (avoid sub-pixel offscreen blur)
             .overlay(shape.inset(by: 0.9).strokeBorder(
-                LinearGradient(colors: [p.innerBottom.opacity(0.55), p.innerBottom.opacity(0.35), p.innerBottom],
-                               startPoint: .top, endPoint: .bottom), lineWidth: max(1.4, size * 0.035)).blur(radius: 0.6))
+                LinearGradient(colors: [p.innerBottom.opacity(0.45), p.innerBottom.opacity(0.28), p.innerBottom.opacity(0.85)],
+                               startPoint: .top, endPoint: .bottom), lineWidth: max(1.4, size * 0.035)))
             // fine edge: light on top, grey on the sides and bottom
             .overlay(shape.strokeBorder(
                 LinearGradient(stops: [.init(color: p.edgeTop, location: 0), .init(color: p.edgeSide, location: 0.45),
@@ -194,11 +203,10 @@ struct Orb<Content: View>: View {
                 .frame(width: size * 0.62, height: size * 0.42).offset(x: -size * 0.08, y: -size * 0.2)
             // rim: tinted down the sides, fading out across the top and bottom
             Circle().strokeBorder(
-                LinearGradient(stops: [.init(color: rim, location: 0), .init(color: rim.opacity(0.15), location: 0.42),
-                                       .init(color: rim.opacity(0.15), location: 0.58), .init(color: rim.opacity(0.8), location: 1)],
+                LinearGradient(stops: [.init(color: rim.opacity(0.88), location: 0), .init(color: rim.opacity(0.15), location: 0.42),
+                                       .init(color: rim.opacity(0.15), location: 0.58), .init(color: rim.opacity(0.72), location: 1)],
                                startPoint: .leading, endPoint: .trailing),
                 lineWidth: max(1, size * 0.03))
-                .blur(radius: 0.4)
             // white catch-light along the bottom inside the rim
             Circle().inset(by: size * 0.02).strokeBorder(
                 LinearGradient(colors: [.clear, .clear, .white.opacity(d ? 0.12 : 0.9)], startPoint: .top, endPoint: .bottom),
@@ -211,6 +219,63 @@ struct Orb<Content: View>: View {
             .background(Circle().fill(d ? Color(hex: 0x4A535E).opacity(0.6) : Color.white.opacity(0.85)))
             .shadow(color: p.shadow.opacity(d ? 0.5 : 0.13), radius: size * 0.1, y: size * 0.07)
         if bezel { ringed.porcelainSocket(t, size: size) } else { ringed }
+    }
+}
+
+/// Full-width capsule sibling of `Orb` (with bezel socket): same pastel glass body, upper-left gloss,
+/// tinted side rim, bottom catch-light and white socket bezel as the circular Forward button.
+struct PorcelainPillOrb<Content: View>: View {
+    var tint: Color
+    var height: CGFloat
+    var pressed: Bool
+    @ViewBuilder var content: Content
+    @Environment(\.theme) private var t
+
+    var body: some View {
+        let p = Porcelain.palette(t)
+        let d = t.dark
+        let centre = Porcelain.mix(tint, p.orbBase, d ? 0.84 : 0.93)
+        let edge = Porcelain.mix(tint, p.orbBase, d ? 0.60 : 0.72)
+        let rim = Porcelain.mix(tint, .white, d ? 0.15 : 0.30)
+        let socketPad: CGFloat = max(4, height * 0.11)
+        let innerH = max(24, height - socketPad * 2)
+
+        content
+            .foregroundStyle(t.fg)
+            .padding(.horizontal, 20)
+            .frame(maxWidth: .infinity)
+            .frame(height: innerH)
+            .background {
+                ZStack {
+                    Capsule().fill(LinearGradient(colors: pressed ? [edge, centre] : [centre, edge],
+                                                  startPoint: .top, endPoint: .bottom))
+                    // soft gloss along the upper edge
+                    Capsule().inset(by: 2)
+                        .fill(LinearGradient(colors: [.white.opacity(d ? 0.12 : 0.65), .clear],
+                                             startPoint: .top, endPoint: .center))
+                    // rim: tinted round the ends, softening across the straight edges
+                    Capsule().strokeBorder(
+                        LinearGradient(stops: [.init(color: rim.opacity(0.9), location: 0),
+                                               .init(color: rim.opacity(0.22), location: 0.35),
+                                               .init(color: rim.opacity(0.22), location: 0.65),
+                                               .init(color: rim.opacity(0.85), location: 1)],
+                                       startPoint: .leading, endPoint: .trailing),
+                        lineWidth: 1.4)
+                    // white catch-light along the bottom inside the rim
+                    Capsule().inset(by: 1.4).strokeBorder(
+                        LinearGradient(colors: [.clear, .clear, .white.opacity(d ? 0.12 : 0.88)],
+                                       startPoint: .top, endPoint: .bottom),
+                        lineWidth: 1)
+                }
+            }
+            .padding(max(0.8, innerH * 0.025))
+            .background(Capsule().fill(d ? Color(hex: 0x4A535E).opacity(0.55) : Color.white.opacity(0.85)))
+            .shadow(color: p.shadow.opacity(d ? 0.45 : (pressed ? 0.06 : 0.13)), radius: pressed ? 2 : 4, y: pressed ? 1 : 2.5)
+            .padding(socketPad)
+            .background(Capsule().fill(LinearGradient(colors: [p.cardTop, p.cardBottom], startPoint: .top, endPoint: .bottom))
+                .overlay(Capsule().strokeBorder(.white.opacity(d ? 0.06 : 1), lineWidth: 1))
+                .shadow(color: p.shadow.opacity(d ? 0.45 : 0.07), radius: 6, y: 3))
+            .scaleEffect(pressed ? 0.985 : 1)
     }
 }
 
@@ -237,14 +302,14 @@ struct PorcelainButtonFace: View {
                                      startPoint: .top, endPoint: .bottom))
                 // white catch-light just inside the top and bottom
                 .overlay(Capsule().inset(by: 1.8).strokeBorder(
-                    LinearGradient(colors: [.white.opacity(t.dark ? 0.15 : 0.85), .clear, .white.opacity(t.dark ? 0.08 : 0.55)],
-                                   startPoint: .top, endPoint: .bottom), lineWidth: 1).blur(radius: 0.3))
+                    LinearGradient(colors: [.white.opacity(t.dark ? 0.15 : 0.78), .clear, .white.opacity(t.dark ? 0.08 : 0.5)],
+                                   startPoint: .top, endPoint: .bottom), lineWidth: 1))
                 // steel rim: darkest round the ends, nearly white along the straight top and bottom
                 .overlay(Capsule().strokeBorder(LinearGradient(stops: [.init(color: p.steel, location: 0),
                                                                         .init(color: mid, location: 0.2),
                                                                         .init(color: mid, location: 0.8),
                                                                         .init(color: p.steel, location: 1)],
-                                                                 startPoint: .leading, endPoint: .trailing), lineWidth: 1.6).blur(radius: 0.25))
+                                                                 startPoint: .leading, endPoint: .trailing), lineWidth: 1.6))
                 .shadow(color: p.shadow.opacity(t.dark ? 0.5 : 0.2), radius: pressed ? 1 : 4, y: pressed ? 0.5 : 2.5)
                 .padding(gap)
         }

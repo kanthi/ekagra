@@ -19,7 +19,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         guard let c = center else { return }
         c.delegate = self
         // A notification only makes sense while its moment lasts: remove it once the break (or focus) has started.
-        model.clock.$now.map { [weak model] _ in model.map { Self.waiting($0) } ?? "" }.removeDuplicates()
+        // Observe model state transitions rather than the 1 Hz clock so nothing runs per second while ticking.
+        model.objectWillChange
+            .receive(on: RunLoop.main)
+            .map { [weak model] _ in model.map { Self.waiting($0) } ?? "" }
+            .removeDuplicates()
             .sink { [weak self] w in
                 guard let c = self?.center else { return }
                 if w != "break" { c.removeDeliveredNotifications(withIdentifiers: ["breakDue"]) }

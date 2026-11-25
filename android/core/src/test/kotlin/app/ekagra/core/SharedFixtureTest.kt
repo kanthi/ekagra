@@ -62,4 +62,47 @@ class SharedFixtureTest {
         val s = EkagraArchive.json.decodeFromString(EkagraSettings.serializer(), """{"theme":"ghatika"}""")
         assertEquals(ThemeId.AURORA, s.theme)
     }
+
+    @Test
+    fun rejectsZeroAndNegativeFormats() {
+        assertThrows(EkagraArchive.ReadError.NotEkagra::class.java) { EkagraArchive.decode("""{"app":"Ekagra","format":0}""") }
+        assertThrows(EkagraArchive.ReadError.NotEkagra::class.java) { EkagraArchive.decode("""{"app":"Ekagra","format":-1}""") }
+    }
+
+    @Test
+    fun rejectsExtremeSecondsAndClampsLongLabels() {
+        val t = Instant.parse("2026-11-20T09:00:00Z")
+        val incoming = listOf(
+            HistoryRecord(t, t.plusSeconds(100), Double.NaN, "", true),
+            HistoryRecord(t, t.plusSeconds(100), Double.POSITIVE_INFINITY, "", true),
+            HistoryRecord(t, t.plusSeconds(90_000), 90_000.0, "", true),
+            HistoryRecord(t, t.plusSeconds(1500), 1500.0, "a".repeat(1200), true),
+        )
+        val merged = ArchiveMerge.newRecords(incoming, emptySet())
+        assertEquals(1, merged.size)
+        assertEquals(HistoryRecord.MAX_LABEL_LENGTH, merged[0].label.length)
+    }
+
+    @Test
+    fun ignoresFarFutureSettingsTimestamp() {
+        val now = Instant.parse("2026-11-20T09:00:00Z")
+        val farFuture = EkagraArchive(
+            savedAt = now,
+            device = Device("bad", "Bad"),
+            settings = EkagraSettings(focusMinutes = 99),
+            settingsChangedAt = now.plusSeconds(86_400L * 365),
+            history = emptyList(),
+        )
+        val skewed = EkagraArchive(
+            savedAt = now,
+            device = Device("ok", "Ok"),
+            settings = EkagraSettings(focusMinutes = 40),
+            settingsChangedAt = now.plusSeconds(60),
+            history = emptyList(),
+        )
+        assertEquals(null, ArchiveMerge.newerSettings(now.minusSeconds(100), listOf(farFuture), now = now))
+        val winner = ArchiveMerge.newerSettings(now.minusSeconds(100), listOf(farFuture, skewed), now = now)
+        assertEquals(40, winner?.first?.focusMinutes)
+        assertEquals(now, winner?.second)
+    }
 }

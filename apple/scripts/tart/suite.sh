@@ -6,8 +6,16 @@ set -e
 . "$(dirname "$0")/env.sh"
 OUT="$VT/shots/$(date +%Y%m%d-%H%M%S)"; mkdir -p "$OUT"
 S() { vnc capture "$OUT/$1.png" >/dev/null; echo "  shot: $1"; }
-F() { vmssh "open 'ekagra://$1'"; sleep "${2:-1.5}"; }
-set_dark() { vmssh "osascript -e 'tell application \"System Events\" to tell appearance preferences to set dark mode to $1'" >/dev/null 2>&1 || echo "  (could not switch appearance)"; sleep 3; }
+F() {
+  case "$1" in *[!0-9A-Za-z_/-]*|"") echo "Invalid hook: $1" >&2; exit 1 ;; esac
+  vmssh "open 'ekagra://$1'"
+  sleep "${2:-1.5}"
+}
+set_dark() {
+  case "$1" in true|false) ;; *) echo "Invalid mode: $1" >&2; exit 1 ;; esac
+  vmssh "osascript -e 'tell application \"System Events\" to tell appearance preferences to set dark mode to $1'" >/dev/null 2>&1 || echo "  (could not switch appearance)"
+  sleep 3
+}
 # 1 s per minute: a 25-minute focus lasts 25 s, a 5-minute break 5 s. Breaks wait for Start (auto-start is off).
 "$(dirname "$0")/deploy.sh" 1
 # keep the guest display awake for the run

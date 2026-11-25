@@ -17,7 +17,7 @@ if ! vm_exists "$VM"; then
   "$TART" set "$VM" --cpu 2 --memory 4096 --display 1280x800
 fi
 
-[ -x "$VT/venv/bin/vncdo" ] || { python3 -m venv "$VT/venv" && "$VT/venv/bin/pip" install --quiet vncdotool; }
+[ -x "$VT/venv/bin/vncdo" ] || { python3 -m venv "$VT/venv" && "$VT/venv/bin/pip" install --quiet "vncdotool==1.4.2"; }
 
 GFX="--no-graphics"; [ "$1" = "--window" ] && GFX=""
 if ! vm_running; then
@@ -30,7 +30,8 @@ fi
 
 # One-time: a throwaway SSH key, installed with the VM's first-boot password.
 [ -f "$VT/id_vm" ] || ssh-keygen -q -t ed25519 -N "" -C ekagra-vm-test -f "$VT/id_vm"
-printf '#!/bin/sh\necho admin\n' > "$VT/askpass.sh"; chmod +x "$VT/askpass.sh"
+trap 'rm -f "$VT/askpass.sh"' EXIT
+(umask 077; printf '#!/bin/sh\necho admin\n' > "$VT/askpass.sh"; chmod 700 "$VT/askpass.sh")
 i=0
 until vmssh true 2>/dev/null; do
   SSH_ASKPASS="$VT/askpass.sh" SSH_ASKPASS_REQUIRE=force DISPLAY=:0 ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile="$VT/known_hosts" \
@@ -38,4 +39,5 @@ until vmssh true 2>/dev/null; do
     admin@"$(vm_ip)" 'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' < "$VT/id_vm.pub" 2>/dev/null || true
   i=$((i+1)); [ $i -gt 30 ] && { echo "SSH never came up"; exit 1; }; sleep 5
 done
+rm -f "$VT/askpass.sh"
 echo "VM ready: $(vm_ip). Guest macOS $(vmssh 'sw_vers -productVersion')."

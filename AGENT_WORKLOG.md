@@ -1,5 +1,123 @@
 # Ekagra (formerly Focus) — agent work log
 
+## 2026-11-25 — `0.1.8 (8)`: menu-bar click toggle, detailed History window, button sizing, and scroll/cutoff fixes
+
+### What was done
+- **One-click open / one-click close menu-bar toggle (`StatusItemController.swift`):**
+  - Switched the status-bar button to `sendAction(on: [.leftMouseDown, .rightMouseDown])` and added `statusButtonScreenRect`, `cursorOverStatusButton`, `lastClosedUptime` / `lastClosedKind`, and `FloatingPanel.shouldIgnoreResignKey`.
+  - Global click monitor and `FloatingPanel.resignKey()` now ignore clicks on the status-bar button, and a 0.25 s debounce guard prevents a close click from immediately reopening the panel.
+- **Detailed, theme-native History window (`History.swift`, `HistoryStore.swift`, `AppModel.swift`, `TimerGraphic.swift`, `Windows.swift`, `Components.swift`, `TimerEngineTests.swift`):**
+  - Extended `FocusEntry` with `start` and `label`; added `HourStat`, `MonthStat`, `StreakInfo`, `AllTimeSummary`, and `HistoryMath` calculations (`hourly`, `todaySessions`, `lastMonths`, `streaks`, `allTimeSummary`) + unit test `testHourlyMonthlyStreaksAndAllTimeSummary`.
+  - Added `HistoryStore.allEntries()` and on-demand `AppModel.reloadDetailedHistory()` (tracks `isHistoryOpen`).
+  - Rebuilt `HistoryView` with four persisted tabs (`Today`, `Week`, `Month`, `All`) styled natively per theme (dot vs. bar chart modes, Porcelain pastel capsules/cells, High Contrast borders, glow/glass accents):
+    - **Today:** 24-hour interactive `TodayHourlyChart`, focus intervals & streak tiles, and today's session list.
+    - **Week:** interactive `WeekChart` with hover tooltip, week-over-week trend pill, and 2×2 compact `FrostTile` stats (focus intervals, best day, active-day average, streak).
+    - **Month:** 30-day Mon–Sun `MonthHeatmap` with hover details, intensity legend, and 2×2 stats.
+    - **All:** 6-month interactive `SixMonthChart` and lifetime totals/best day/best streak.
+  - **Fixed bottom info cutoff in History:** wrapped `HistoryView` in a scrollable, resizable window (`580 × 740`, `520×520`…`720×1000`) with a fresh autosave key (`EkagraHistoryWindowV2`) so the old `540 × 520` frame isn't restored, added `compact` sizing on `FrostTile`/`TileText`, and switched the sync/note footer to a single wrapping `Text`.
+- **Fixed Settings button truncation & titlebar scroll bleed (`Components.swift`, `PanelView.swift`, `Windows.swift`, `ThemeBoardTests.swift`):**
+  - Added `iconOnly: Bool = false` to `ThemeButtonStyle` / `.themedButton` / `.themed` so only icon-only buttons (the Forward skip button) get fixed `h + 8` width / circular Porcelain `Orb`; inline text buttons (`Export…`, `Import…`, `Choose…`, `Sync Now`, `Open Login Items…`) now auto-size cleanly with horizontal padding instead of truncating (`Exp...` / `Imp...`).
+  - Added `UnifiedToolbarDelegate` (`[.flexibleSpace]`), `.clipped()`, and macOS 26+ `.scrollEdgeEffectHidden(true, for: .top)` on both Settings and History `ScrollView`s so scrolled rows clip cleanly at the 1 pt divider (`y = 53 pt`) and never bleed behind the Close button or title. Removed deprecated `showsBaselineSeparator`.
+- **Version bumped to `0.1.8` (build `8`):** updated `VERSION`, `apple/scripts/bundle.sh`, and `android/app/build.gradle.kts`.
+
+### Verified
+- `swift test`: **39/39** `EkagraCoreTests` + **5/5** `FolderIOSecurityTests` pass.
+- Off-screen `ThemeBoardTests` render (`porcelain`, `appleGlass`, `aurora` light & dark): passes in 0.69 s.
+- `./scripts/install.sh`: built universal `x86_64 arm64` `0.1.8 (8)`, stopped `0.1.7 (7)`, installed to `/Users/king/Applications/Ekagra.app`, and launched (`CFBundleShortVersionString = 0.1.8`, `CFBundleVersion = 8`).
+- Committed and pushed to `origin/main`.
+
+## 2026-11-25 — Simplified menu-bar panel, matching Start/Pause style, and 3-state colored menu-bar icon
+
+### What was done
+- **Simplified menu-bar panel (`PanelView.swift`, `Components.swift`, `Porcelain.swift`, `StatusItemController.swift`, `ThemeBoardTests.swift`):**
+  - Removed the `"What is this stretch for?"` text field and the **Today** / **Next** tile row from `PanelView`.
+  - Kept the Start/Pause button's original full-width 44 pt size while restyling it with a new `.orbGlass(accent)` button kind (`PorcelainPillOrb` in Porcelain — a full-width pastel glass capsule inside a white bezel socket matching the Forward orb — and matching `.glass` material across all other themes including Apple Glass).
+- **Three-state menu-bar icon colors (`Glyph.swift`, `StatusItemController.swift`, `FolderIOSecurityTests.swift`):**
+  - **Idle / paused / done:** unchanged monochrome macOS template (`isTemplate = true`).
+  - **Focus running:** adaptive monochrome outer ring (`NSAppearance.currentDrawing()`) with a subtle pastel tomato red center wedge (`#DE6E5E` light / `#F08575` dark) in both `glyphAndTime` and `glyphOnly` modes.
+  - **Break running:** adaptive monochrome open outer ring with a subtle pastel green center (`#5CB885` light / `#7DD6A3` dark) in both `glyphAndTime` and `glyphOnly` modes.
+
+- **Removed Water and Sunrise timer styles (`Settings.swift`, `TimerGraphic.swift`, `Theme.swift`, `TimerEngineTests.swift`, `README.md`, `docs/product.md`):**
+  - Removed `.water` and `.sunrise` from `TimerStyle` and deleted `water(_:_:)` and `sunrise(_:_:)` from `TimerDraw`. Seven timer styles remain: Dots, Ring, Bar, Quiet dots, Leaves, Dial, and Blocks. (Leaves kept as-is per user decision.)
+  - Added `testRemovedTimerStylesFallBackToDefault` confirming saved `"water"` / `"sunrise"` values decode leniently to `nil` (theme default).
+- **Unified Apple Glass UI & transparent glassy scrollbar (`Windows.swift`, `StatusItemController.swift`, `Components.swift`, `Theme.swift`, `PanelView.swift`, `HeadsUp.swift`, `HotKeys.swift`):**
+  - Removed the separate `nativeWindows` / `NSTabViewController` Settings / `NativeHistoryView` / system `NSMenu` and `.native` control-size branches so selecting **Apple Glass** keeps the exact same consistent Settings, History, Panel, and right-click Menu UI, restyling live in place with Liquid Glass (`glassEffect`) and system colors without closing or swapping windows.
+  - Added `GlassScroller` + `GlassScrollConfigurator` to `SettingsView`'s `ScrollView`: keeps the scroller track 100% transparent (`scrollerStyle = .overlay`, observing `NSScroller.preferredScrollerStyleDidChangeNotification` so macOS "Always show scroll bars" never paints an opaque gutter) and draws a slim translucent frosted-glass capsule thumb with hairline rim that adapts to `t.lightText` and brightens on hover.
+
+- **macOS HIG window, close button, titlebar, and menu-bar fixes (`Windows.swift`, `AppDelegate.swift`, `Components.swift`, `StatusItemController.swift`, `BreakOverlay.swift`, `HeadsUp.swift`, `docs/release.md`):**
+  - Attached a transparent `.unified` `NSToolbar` (`titlebarSeparatorStyle = .none`, `showsBaselineSeparator = false`) to Settings and History windows so Close / Minimize / Zoom traffic lights sit at Apple's official concentric inset (~20 pt, centered in a 52 pt titlebar) instead of crowding the rounded top-left corner.
+  - Added a fixed 52 pt `WindowTitleHeader` above the Settings `ScrollView` and History content so the centered window title aligns horizontally with the traffic lights and scrolled content never slides underneath the Close button.
+  - Sized Settings to `580 × 680` (clamped to screen height, vertically resizable `540×480`…`640×1000`, Minimize & Zoom dimmed) and History to `540 × 520` (Zoom dimmed), with `setFrameAutosaveName` so both remember their position.
+  - Installed a standard macOS `NSApp.mainMenu` (`Ekagra`, `Edit`, `Window` + `NSApp.windowsMenu`) so `⌘,`, `⌘Y`, `⌘W`, `⌘M`, `⌘H`, `⌘Q`, and Edit shortcuts (`⌘Z`/`⌘X`/`⌘C`/`⌘V`/`⌘A`) work natively whenever Settings or History is open.
+  - Made `FloatingPanel` dismiss cleanly on `resignKey()` (e.g. `⌘Tab` away), added 16 pt inset grouped-form dividers in `WellRow`, tightened Settings chip copy (`System`, `Default`), and respected `accessibilityDisplayShouldReduceMotion` in `BreakOverlay` and `HeadsUp`.
+
+- **Release versioning starting at `0.1.7` & host install script (`VERSION`, `bundle.sh`, `notarize.sh`, `install.sh`, `Windows.swift`, `android/app/build.gradle.kts`):**
+  - Added root `VERSION` file (`0.1.7`) read by `bundle.sh` (with `BUILD` defaulting to `7`), versioned notarized zip output as `build/Ekagra-<VERSION>.zip`, displayed `Ekagra <version> (<build>)` in the Settings footer, and updated Android `versionName = "0.1.7"` / `versionCode = 7`.
+  - Added `apple/scripts/install.sh` for the user's standing release workflow: builds the release (unless `SKIP_BUILD=1`), stops any running `Ekagra`, installs `build/Ekagra.app` to `~/Applications/Ekagra.app`, and launches it. (`bundle.sh` stays build-only for VM scripts.)
+  - **User standing instruction:** For every future release, bump version (starting from `0.1.7`), stop existing running Ekagra, install latest release to `~/Applications/Ekagra.app`, and start the app.
+
+### Verified
+- `swift test`: **38/38** `EkagraCoreTests` + **5/5** `FolderIOSecurityTests` pass.
+- Off-screen `ThemeBoardTests` render (`appleGlass`, `porcelain`, `aurora` light & dark): passes in 0.74 s.
+- `./scripts/bundle.sh`: universal `x86_64 arm64` `apple/build/Ekagra.app` (`0.1.7 (7)`) rebuilt and passed `codesign --verify --strict --deep`.
+- `./scripts/install.sh`: stopped any prior instance, installed `/Users/king/Applications/Ekagra.app` (`0.1.7 (7)`), and launched it.
+- Nothing committed.
+
+## 2026-11-24 — Combined performance and security code audit & fixes
+
+### What was done
+- Audited `HEAD` (`ca46fbe`) across `apple/Sources/EkagraCore/`, `apple/Sources/Ekagra/`, `apple/Resources/`, `apple/scripts/`, `android/`, `shared/`, and `demo/`, then implemented fixes for all 7 security findings and all 6 performance findings.
+
+### Security fixes
+- **Archive & History bounds (`Archive.swift`, `History.swift`, `Archive.kt`):**
+  - Made `HistoryRecord.key`, `HistoryMath.lastDays`, and `HistoryMath.clock` non-trapping on `NaN`, `±Infinity`, or huge `TimeInterval` values.
+  - Bounded `ArchiveMerge.newRecords` (both Swift and Kotlin) to finite `seconds` in `(0, 86_400]`, epoch `[1970, 2100]`, `label` ≤ 500 chars, and max 100,000 records per merge.
+  - Rejected `format < 1` in both Swift and Kotlin decoders (`ReadError.notEkagra`).
+  - Ignored peer `settingsChangedAt` further than 5 minutes in the future (`maxFutureSkew = 300`) and clamped accepted timestamps to `now` so a skewed or tampered peer file cannot lock shared settings.
+- **Sync file safety & TOCTOU cancellation (`Sync.swift`, `HistoryStore.swift`):**
+  - Added `FolderIO.maxFileBytes` (25 MB), symlink rejection (for both the sync directory and peer files), regular-file verification, and bounded `FileHandle.read(upToCount: maxBytes + 1)`.
+  - Sanitized both `device.name` and `device.id` in `FolderIO.fileName(for:)`.
+  - Stored and cancelled `syncTask` and `pending` work items with a `syncGeneration` counter, rechecking `method == .folder && folderURL == folder && !Task.isCancelled` after every `await`.
+  - Exposed `HistoryStore.isAvailable` (`container != nil`) and refused to sync/export/import if SwiftData failed to open (preventing empty-history overwrites).
+- **Compile-time test-hook gating (`System.swift`, `main.swift`, `AppDelegate.swift`, `HistoryStore.swift`, `bundle.sh`, `deploy.sh`):**
+  - Gated `TestHooks`, `handleURL`, `EKAGRA_SECONDS_PER_MINUTE`, `EKAGRA_AUTOSTART`, and `CFBundleURLTypes` (`ekagra://`) behind `-DEKAGRA_TEST_HOOKS` (`ENABLE_TEST_HOOKS=1` in `bundle.sh`, automatically set by `deploy.sh` and refused whenever `SIGN_IDENTITY` is set).
+  - Hardened `EKAGRA_SUPPORT_DIR` to reject `.`, `..`, empty, and slash-containing names.
+- **Release, VM, and Android hardening (`notarize.sh`, `bundle.sh`, `tart/*.sh`, `demo/package.json`, `AndroidManifest.xml`):**
+  - `notarize.sh` now requires and verifies `TeamIdentifier=$TEAM_ID` and runs `codesign --verify --strict --deep`.
+  - `bundle.sh` validates `VERSION` and `BUILD`; `tart/up.sh` pins `vncdotool==1.4.2` and creates/removes `askpass.sh` under `umask 077` (`chmod 700`); `deploy.sh`, `perf.sh`, `suite.sh`, and `themes.sh` validate/quote arguments before remote `vmssh`.
+  - Pinned `puppeteer-core` to `23.11.1` in `demo/package.json`; set `android:allowBackup="false"` in `AndroidManifest.xml`.
+
+### Performance fixes
+- **Canvas & Porcelain rendering (`TimerGraphic.swift`, `Porcelain.swift`, `PanelView.swift`, `Components.swift`):**
+  - Split `porcelainRing` into a static `PorcelainRingBackdrop` (`Equatable`, never redrawn on clock ticks) and a lightweight `porcelainRingArc` overlay.
+  - Conformed `TimerGraphic` to `Equatable` with per-style quantization steps (`.equatable()` in `TimerBlock` and `MenuView`) so discrete styles skip ~90–97% of redundant ticks.
+  - Batched `dots()` into opacity buckets (~12 `fill` calls instead of 350–550/tick) and hoisted `leaf` path allocation out of the nested loop in `leaves()`.
+  - Replaced `Porcelain.mix` `NSColor` color-space bridging with value-type `Color.resolve(in:)` sRGB math and removed sub-pixel stroke `.blur()` passes in Porcelain controls.
+  - Converted `ThemeCard.body` and `ThemeButtonStyle.makeBody` to `@ViewBuilder`, removing `AnyView` type erasure.
+- **Main-thread sync/archive I/O (`Archive.swift`, `Archive.kt`, `HistoryStore.swift`, `Sync.swift`):**
+  - Single-pass JSON decode in `EkagraArchive.decode` (both Swift and Kotlin).
+  - Single SwiftData fetch per sync/export/import (`insertAndFetchAll`, `insertPrevalidated`, single `archive()` capture), off-main-actor JSON encoding/decoding in `Task.detached`, skipping this Mac's own sync file, and peer archive caching by `(mtime, size)`.
+- **Timers, lifecycles, and small allocations (`AppModel.swift`, `BreakOverlay.swift`, `HeadsUp.swift`, `Notifier.swift`, `StatusItemController.swift`, `Glyph.swift`, `HotKeys.swift`, `Windows.swift`):**
+  - Removed the 30 s idle timer in `AppModel.retime()` (0 wake-ups when idle/paused) and added an `.NSCalendarDayChanged` observer so `Today` actually rolls over at midnight.
+  - Reused static `JSONEncoder` in `AppModel`, static `RelativeDateTimeFormatter` and `tolerance = 30` in `SyncController`, and static `titleFont` in `StatusItemController`.
+  - Scoped `BreakView` ticks to `Ticking` (instead of observing `clock` at root), read `"Ends at"` directly from `engine.phase`, and updated overlay blur appearance on `LookStore` changes.
+  - Removed the throwaway `NSHostingController` sizing pass in `HeadsUpController.show()` and cancelled `hideWork` in `hide()`.
+  - Switched `Notifier` from 1 Hz `clock.$now` to `model.objectWillChange`.
+  - Isolated `Glyph` to `@MainActor` with clamped fraction keys; coordinated single active `ShortcutRecorder` in `HotKeys`; cleared `paneObserver` on Settings close in `WindowManager`.
+  - Updated `WindowManager` (`Windows.swift`) to switch `NSApp.setActivationPolicy(.regular)` while Settings or History is open (showing the Dock icon) and back to `.accessory` once both close (hiding the Dock icon while staying in the menu bar).
+
+### Verified (no app launched on host)
+- `cd apple && swift test`: **37/37** `EkagraCoreTests` pass + **4/4** new `FolderIOSecurityTests` pass (`Tests/EkagraSnapshots/FolderIOSecurityTests.swift`).
+- `swift build -Xswiftc -DEKAGRA_TEST_HOOKS`: builds cleanly.
+- Off-screen snapshot render (`ThemeBoardTests` for `aurora`, `forest`, `porcelain` light & dark): passes in 0.85 s.
+- `cd apple && ./scripts/bundle.sh`: universal `arm64 + x86_64` release build succeeds, `plutil -lint` and `codesign --verify --strict --deep` pass, release `Info.plist` omits `ekagra://`, and `ENABLE_TEST_HOOKS=1 SIGN_IDENTITY=...` is refused as expected.
+- `sh -n` passes on all 7 modified shell scripts.
+- `cd android && ./gradlew :core:test`: **BUILD SUCCESSFUL** (all tests including 3 new security tests pass).
+
+### Next steps
+- Optionally run `apple/scripts/tart/deploy.sh 60` + `apple/scripts/tart/perf.sh` in the tart VM to measure the new idle/active CPU numbers and visually inspect Porcelain after the sub-pixel blur cleanup.
+- Nothing committed.
+
 ## 2026-11-24 — Liquid Glass app icon (Icon Composer) and new icon options
 
 The task asked for the macOS app icon variants that Apple's current HIG requires. The user also asked for more new app icon options.
@@ -54,6 +172,42 @@ The task asked for the macOS app icon variants that Apple's current HIG requires
 - Look at the icon in the VM's Dock and Finder in light, dark and tinted once the VM is free.
 - Optionally refresh the flat `Resources/AppIcon.icns` from the new rendering.
 - Nothing committed.
+
+## 2026-11-23 — Security audit (run-1)
+
+### What was done
+- Ran a full `security-audit` pass with Cloudflare's skill, installed at `~/.claude/skills/security-audit`. It reviewed `6bb390c` across the whole repo using the `standard` profile.
+- The process:
+  - 3 waves of hunters covering 22 coverage units
+  - a gap check after the last wave, then a separate final gap check, both clean
+  - an independent verifier for each candidate
+  - a fresh reviewer for each final record
+- The audit was **read-only and ran no code.** No target code was built or run: the host can't enforce a memory limit, and the app must not run on the host or in the VM for this audit. No repository files changed except this entry.
+- The run output is outside the repo, at `~/security-audit-skill/ekagra/run-1/`:
+  - `REPORT.md`
+  - `NEEDS-VALIDATION.md`
+  - `FINDINGS-DETAIL.md`
+  - `findings.json`
+  - `coverage-ledger.json`
+
+### Result
+- **No confirmed findings.**
+- Three leads need validation (no severity). All three come from trusting the files in the sync folder:
+  1. A huge history `seconds` value in a sync or import file overflows an Int conversion. The app crashes, and keeps crashing at every launch once the rows are stored (`Archive.swift:36/101`, `History.swift:39`).
+  2. A far-future `settingsChangedAt` in a peer file locks the shared settings and reverts local edits on every Mac (`Archive.swift:114`, `Sync.swift:165`).
+  3. A sync already in progress still merges from and writes to the old folder after sync is turned off or the folder is changed (`Sync.swift:150-170`).
+- About 25 hardening notes, listed in REPORT.md §6. Examples:
+  - compile the test hooks out of release builds
+  - cap the size of sync files
+  - pin the TeamIdentifier in `notarize.sh`
+  - quote arguments in the tart scripts
+  - pin the pip/npm installs
+
+### Next steps
+- Check each lead in the tart VM using the plans in `NEEDS-VALIDATION.md`, or apply the fixes:
+  - bound `seconds` and use non-trapping conversions
+  - clamp future timestamps
+  - cancel the sync Task and recheck the folder after the await
 
 ## 2026-11-23 — Performance pass
 

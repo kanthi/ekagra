@@ -16,8 +16,9 @@ final class HeadsUpController {
         let p = panel ?? makePanel()
         panel = p
         guard let screen = NSScreen.main else { return }
-        var size = NSHostingController(rootView: ThemeRoot { HeadsUpView(model: self.model, dismiss: {}) }).sizeThatFits(in: NSSize(width: 460, height: 400))
-        if size.width < 50 || size.height < 30 { size = NSSize(width: 420, height: 210) }
+        p.contentView?.layoutSubtreeIfNeeded()
+        var size = p.contentView?.fittingSize ?? .zero
+        if size.width < 50 || size.height < 30 { size = NSSize(width: 448, height: 210) }
         let vf = screen.visibleFrame
         p.setFrame(NSRect(x: vf.maxX - size.width + 26, y: vf.maxY - size.height + 30, width: size.width, height: size.height), display: true)
         p.contentView?.frame = NSRect(origin: .zero, size: size)
@@ -26,7 +27,8 @@ final class HeadsUpController {
         p.display()
         p.alphaValue = 0
         p.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { $0.duration = 0.25; p.animator().alphaValue = 1 }
+        let fadeIn: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.25
+        NSAnimationContext.runAnimationGroup { $0.duration = fadeIn; p.animator().alphaValue = 1 }
         NotificationCenter.default.post(name: .focusHeadsUpShown, object: nil)
         hideWork?.cancel()
         let w = DispatchWorkItem { [weak self] in self?.hide() }
@@ -35,8 +37,11 @@ final class HeadsUpController {
     }
 
     func hide() {
+        hideWork?.cancel()
+        hideWork = nil
         guard let p = panel else { return }
-        NSAnimationContext.runAnimationGroup({ $0.duration = 0.3; p.animator().alphaValue = 0 }, completionHandler: { [weak self] in
+        let fadeOut: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.3
+        NSAnimationContext.runAnimationGroup({ $0.duration = fadeOut; p.animator().alphaValue = 0 }, completionHandler: { [weak self] in
             MainActor.assumeIsolated {
                 guard p.alphaValue == 0 else { return }   // shown again while fading out
                 p.orderOut(nil)
@@ -56,7 +61,7 @@ final class HeadsUpController {
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         p.hidesOnDeactivate = false
         let host = NSHostingView(rootView: ThemeRoot { view })
-        host.sizingOptions = []
+        host.sizingOptions = [.intrinsicContentSize]
         p.contentView = host
         return p
     }
@@ -97,11 +102,11 @@ struct HeadsUpView: View {
             DotCount(total: 10, lit: min(10, secondsLeft), color: t.focus).padding(.horizontal, 4)
             HStack(spacing: 8) {
                 if model.engine.canDelay {
-                    Button { model.delay(); dismiss() } label: { Text("+5 min").frame(maxWidth: t.native ? .infinity : nil) }
+                    Button { model.delay(); dismiss() } label: { Text("+5 min") }
                         .themedButton(.glass, height: 34)
                 }
                 Button { model.skipNextBreak = true; dismiss() } label: {
-                    Text(model.skipNextBreak ? "Break Will Be Skipped" : "Skip Break").frame(maxWidth: t.native ? .infinity : nil)
+                    Text(model.skipNextBreak ? "Break Will Be Skipped" : "Skip Break")
                 }
                 .themedButton(.glass, height: 34)
                 .disabled(model.skipNextBreak)

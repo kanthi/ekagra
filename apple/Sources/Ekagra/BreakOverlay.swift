@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import EkagraCore
 import SwiftUI
 
@@ -7,12 +8,23 @@ import SwiftUI
 final class BreakOverlayController {
     private let model: AppModel
     private var windows: [OverlayWindow] = []
+    private var bag = Set<AnyCancellable>()
 
     init(model: AppModel) {
         self.model = model
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuild() }
         }
+        LookStore.shared.objectWillChange
+            .sink { [weak self] in
+                DispatchQueue.main.async { self?.updateAppearances() }
+            }
+            .store(in: &bag)
+    }
+
+    private func updateAppearances() {
+        let a = NSAppearance(named: LookStore.shared.isDark ? .darkAqua : .aqua)
+        for w in windows { w.blurView.appearance = a }
     }
 
     func sync() {
@@ -26,13 +38,14 @@ final class BreakOverlayController {
     private func rebuild() {
         tearDown()
         guard model.overlayVisible else { return }
+        let fadeIn: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.35
         for (i, screen) in NSScreen.screens.enumerated() {
             let w = OverlayWindow(screen: screen, primary: i == 0, model: model)
             w.onEscape = { [weak self] in self?.model.hideOverlay() }
             windows.append(w)
             w.alphaValue = 0
             w.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.35; w.animator().alphaValue = 1 }
+            NSAnimationContext.runAnimationGroup { $0.duration = fadeIn; w.animator().alphaValue = 1 }
         }
         NSApp.activate(ignoringOtherApps: true)
         windows.first?.makeKey()
@@ -41,8 +54,9 @@ final class BreakOverlayController {
     private func tearDown() {
         let old = windows
         windows = []
+        let fadeOut: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.25
         for w in old {
-            NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; w.animator().alphaValue = 0 }, completionHandler: {
+            NSAnimationContext.runAnimationGroup({ $0.duration = fadeOut; w.animator().alphaValue = 0 }, completionHandler: {
                 // close, not just hide: a closed window is freed, so its view stops following the clock
                 MainActor.assumeIsolated { w.close() }
             })
@@ -52,9 +66,12 @@ final class BreakOverlayController {
 
 final class OverlayWindow: NSWindow {
     var onEscape: (() -> Void)?
+    let blurView: NSVisualEffectView
 
     @MainActor
     init(screen: NSScreen, primary: Bool, model: AppModel) {
+        let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        self.blurView = blur
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         setFrame(screen.frame, display: false)
         isOpaque = false
@@ -63,7 +80,6 @@ final class OverlayWindow: NSWindow {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isReleasedWhenClosed = false
 
-        let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: screen.frame.size))
         blur.material = .fullScreenUI
         blur.appearance = NSAppearance(named: LookStore.shared.isDark ? .darkAqua : .aqua)
         blur.blendingMode = .behindWindow
@@ -86,15 +102,7 @@ final class OverlayWindow: NSWindow {
 struct BreakView: View {
     @ObservedObject var model: AppModel
     var showControls: Bool
-    /// The whole card shows the time, and it exists only while the break screen is up.
-    @ObservedObject private var clock: AppModel.Clock
     @Environment(\.theme) private var t
-
-    init(model: AppModel, showControls: Bool) {
-        self.model = model
-        self.showControls = showControls
-        _clock = ObservedObject(wrappedValue: model.clock)
-    }
 
     private var state: AppModel.OverlayState { model.overlayState }
     private var glow: Color { state == .over ? t.focus : t.brk }
@@ -107,7 +115,9 @@ struct BreakView: View {
                 card
             } else {
                 // Other displays get the backdrop and the time only.
-                ClockText(seconds: dialSeconds, size: 92, accent: glow)
+                Ticking(clock: model.clock) {
+                    ClockText(seconds: dialSeconds, size: 92, accent: glow)
+                }
             }
         }
     }
@@ -116,9 +126,11 @@ struct BreakView: View {
         VStack(spacing: 16) {
             Pill(text: eyebrow, dot: glow)
             Text(heading).font(.system(size: 30, weight: .medium)).tracking(-0.5).foregroundStyle(t.fg)
-            TimerBlock(fraction: dialFraction, accent: glow, seconds: dialSeconds, clockSize: 92, scale: 1.15)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(HistoryMath.clock(dialSeconds))
+            Ticking(clock: model.clock) {
+                TimerBlock(fraction: dialFraction, accent: glow, seconds: dialSeconds, clockSize: 92, scale: 1.15)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(HistoryMath.clock(dialSeconds))
+            }
             HStack(spacing: 6) {
                 FrostTile(cool: state != .over) { leftTile }
                 FrostTile(flip: true, cool: state != .over) { rightTile }
@@ -168,7 +180,11 @@ struct BreakView: View {
             TileText(key: "You focused", value: Num.value("\(model.settings.focusMinutes)", unit: " min", dim: t.dim),
                      note: model.label.isEmpty ? "this round" : "on “\(model.label)”")
         case .running:
-            TileText(key: "Ends at", value: Text(Date(timeIntervalSinceNow: model.remaining), format: .dateTime.hour().minute()),
+            let endsAt: Date = {
+                if case .running(let end) = model.engine.phase { return end }
+                return Date(timeIntervalSinceNow: model.remaining)
+            }()
+            TileText(key: "Ends at", value: Text(endsAt, format: .dateTime.hour().minute()),
                      note: "look away from the screen")
         default:
             TileText(key: "Today", value: Num.duration(minutes: model.today.minutes, dim: t.dim), note: "\(model.today.focusCount) focus")

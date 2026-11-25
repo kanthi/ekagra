@@ -1,19 +1,30 @@
 import AppKit
 
-/// Menu-bar template glyphs (see design/menubar). Drawn in code so the focus wedge can shrink smoothly.
+/// Menu-bar glyphs (see design/menubar). Idle/paused/done are monochrome templates; active focus
+/// tints the center in subtle pastel tomato red and active break tints the center in subtle pastel green,
+/// while the outer ring adapts dynamically to light and dark menu bars.
+@MainActor
 enum Glyph {
     enum State: Equatable {
-        case idle, focus(Double), rest, paused, done, arc(Double)
+        case idle, focus(Double), rest, paused, done, arc(Double, isBreak: Bool)
+
+        /// Monochrome states use native macOS template rendering; active running states render colored centers.
+        var isTemplate: Bool {
+            switch self {
+            case .idle, .paused, .done: return true
+            case .focus, .rest, .arc: return false
+            }
+        }
     }
 
     private static var cache: [String: NSImage] = [:]
 
     static func image(_ state: State) -> NSImage {
-        // quantise the fraction so we redraw at most ~60 distinct images
+        // quantise the fraction so we redraw at most ~60 distinct images per state
         let key: String
         switch state {
-        case .focus(let f): key = "f\(Int((f * 60).rounded()))"
-        case .arc(let f): key = "a\(Int((f * 60).rounded()))"
+        case .focus(let f): key = "f\(Int((min(1, max(0, f)) * 60).rounded()))"
+        case .arc(let f, let isBreak): key = "a\(isBreak ? "b" : "f")\(Int((min(1, max(0, f)) * 60).rounded()))"
         default: key = "\(state)"
         }
         if let img = cache[key] { return img }
@@ -21,9 +32,34 @@ enum Glyph {
             draw(state)
             return true
         }
-        img.isTemplate = true
+        img.isTemplate = state.isTemplate
         cache[key] = img
         return img
+    }
+
+    private static var isDarkMenuBar: Bool {
+        NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    /// Adaptive monochrome ink for the outer ring when `isTemplate == false`.
+    private static func ringInk(alpha: CGFloat = 1) -> NSColor {
+        let dark = isDarkMenuBar
+        let base: NSColor = dark ? .white : .black
+        return base.withAlphaComponent((dark ? 0.92 : 0.85) * alpha)
+    }
+
+    /// Subtle pastel tomato red for running focus intervals.
+    private static var focusCenterColor: NSColor {
+        isDarkMenuBar
+            ? NSColor(srgbRed: 0.94, green: 0.52, blue: 0.46, alpha: 0.95)
+            : NSColor(srgbRed: 0.87, green: 0.43, blue: 0.37, alpha: 0.95)
+    }
+
+    /// Subtle pastel green for running break intervals.
+    private static var breakCenterColor: NSColor {
+        isDarkMenuBar
+            ? NSColor(srgbRed: 0.49, green: 0.84, blue: 0.64, alpha: 0.95)
+            : NSColor(srgbRed: 0.36, green: 0.72, blue: 0.52, alpha: 0.95)
     }
 
     private static func point(_ r: CGFloat, _ deg: CGFloat) -> NSPoint {
@@ -32,6 +68,7 @@ enum Glyph {
     }
 
     private static func wedge(_ f: Double, r: CGFloat) {
+        let f = min(1, max(0, f))
         guard f > 0.001 else { return }
         if f >= 0.999 { NSBezierPath(ovalIn: NSRect(x: 9 - r, y: 9 - r, width: 2 * r, height: 2 * r)).fill(); return }
         let p = NSBezierPath()
@@ -43,48 +80,53 @@ enum Glyph {
         p.fill()
     }
 
-    private static func ring(alpha: CGFloat = 1, width: CGFloat = 1.5) {
-        NSColor.black.withAlphaComponent(alpha).setStroke()
+    private static func ring(color: NSColor, width: CGFloat = 1.5) {
+        color.setStroke()
         let p = NSBezierPath(ovalIn: NSRect(x: 1.75, y: 1.75, width: 14.5, height: 14.5))
         p.lineWidth = width
         p.stroke()
     }
 
     private static func draw(_ state: State) {
-        NSColor.black.setFill()
-        NSColor.black.setStroke()
         switch state {
         case .idle:
-            ring()
+            NSColor.black.setFill()
+            ring(color: .black)
             let p = NSBezierPath(); p.move(to: NSPoint(x: 9, y: 4.6)); p.line(to: NSPoint(x: 9, y: 9)); p.lineWidth = 1.5; p.lineCapStyle = .round; p.stroke()
             NSBezierPath(ovalIn: NSRect(x: 7.9, y: 7.9, width: 2.2, height: 2.2)).fill()
         case .focus(let f):
-            ring()
+            ring(color: ringInk())
+            focusCenterColor.setFill()
             wedge(f, r: 5.2)
         case .rest:
+            ringInk().setStroke()
             let p = NSBezierPath()
             p.appendArc(withCenter: NSPoint(x: 9, y: 9), radius: 7.25, startAngle: -90 + 40, endAngle: -90 + 320, clockwise: false)
             p.lineWidth = 1.5; p.lineCapStyle = .round; p.stroke()
-            NSBezierPath(ovalIn: NSRect(x: 6.9, y: 6.9, width: 4.2, height: 4.2)).fill()
+            breakCenterColor.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 6.2, y: 6.2, width: 5.6, height: 5.6)).fill()
         case .paused:
-            ring()
+            ring(color: .black)
             let p = NSBezierPath()
             p.move(to: NSPoint(x: 7, y: 6.2)); p.line(to: NSPoint(x: 7, y: 11.8))
             p.move(to: NSPoint(x: 11, y: 6.2)); p.line(to: NSPoint(x: 11, y: 11.8))
             p.lineWidth = 1.5; p.lineCapStyle = .round; p.stroke()
         case .done:
-            ring()
+            ring(color: .black)
             let p = NSBezierPath()
             p.move(to: NSPoint(x: 6, y: 9.3)); p.line(to: NSPoint(x: 8, y: 11.3)); p.line(to: NSPoint(x: 12, y: 6.9))
             p.lineWidth = 1.5; p.lineCapStyle = .round; p.lineJoinStyle = .round; p.stroke()
-        case .arc(let f):
-            ring(alpha: 0.3)
+        case .arc(let f, let isBreak):
+            let f = min(1, max(0, f))
+            ring(color: ringInk(alpha: 0.3))
             if f > 0.001 {
+                ringInk().setStroke()
                 let p = NSBezierPath()
                 p.appendArc(withCenter: NSPoint(x: 9, y: 9), radius: 7.25, startAngle: -90, endAngle: -90 + 360 * CGFloat(min(f, 0.9999)), clockwise: false)
                 p.lineWidth = 2; p.lineCapStyle = .round; p.stroke()
             }
-            wedge(f, r: 3.6)
+            (isBreak ? breakCenterColor : focusCenterColor).setFill()
+            wedge(f, r: 3.9)
         }
     }
 }
