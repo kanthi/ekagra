@@ -153,6 +153,22 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(ev.count, 2)
         XCTAssertEqual(e.kind, .shortBreak)
     }
+
+    func testResetCycleResetsRoundAndState() {
+        let e = engine()
+        var now = t0
+        e.start(at: now)
+        now += 1500
+        _ = e.tick(at: now) // short break round 1
+        _ = e.skip(at: now) // focus round 2
+        XCTAssertEqual(e.round, 2)
+        XCTAssertTrue(e.canResetCycle)
+        e.resetCycle()
+        XCTAssertEqual(e.round, 1)
+        XCTAssertEqual(e.kind, .focus)
+        XCTAssertEqual(e.phase, .ready)
+        XCTAssertFalse(e.canResetCycle)
+    }
 }
 
 final class HistoryMathTests: XCTestCase {
@@ -222,20 +238,16 @@ final class HistoryMathTests: XCTestCase {
     // MARK: Themes
 
     func testThemeDefaultsAndTimerFallback() {
-        var s = EkagraSettings()
-        XCTAssertEqual(s.theme, .aurora)
-        XCTAssertEqual(s.effectiveTimer, .dots)
-        s.theme = .forest
-        XCTAssertEqual(s.effectiveTimer, .leaves)
-        s.timerStyle = .ring
-        XCTAssertEqual(s.effectiveTimer, .ring)
+        let s = EkagraSettings()
+        XCTAssertEqual(s.theme, .aura)
+        XCTAssertEqual(s.effectiveTimer, .halo)
     }
 
     func testOldSettingsWithoutThemeStillDecode() throws {
         let old = #"{"focusMinutes":30,"playSound":false}"#.data(using: .utf8)!
         let s = try JSONDecoder().decode(EkagraSettings.self, from: old)
         XCTAssertEqual(s.focusMinutes, 30)
-        XCTAssertEqual(s.theme, .aurora)
+        XCTAssertEqual(s.theme, .aura)
         XCTAssertEqual(s.appearance, .system)
         XCTAssertNil(s.timerStyle)
     }
@@ -243,41 +255,43 @@ final class HistoryMathTests: XCTestCase {
     func testUnknownThemeFallsBackToDefault() throws {
         let future = #"{"theme":"neon","appearance":"dark","timerStyle":"hourglass"}"#.data(using: .utf8)!
         let s = try JSONDecoder().decode(EkagraSettings.self, from: future)
-        XCTAssertEqual(s.theme, .aurora)
+        XCTAssertEqual(s.theme, .aura)
         XCTAssertEqual(s.appearance, .dark)
         XCTAssertNil(s.timerStyle)
     }
 
     func testRemovedThemesFallBackToDefault() throws {
-        for old in ["ghatika", "usha", "instrument"] {
+        for old in ["aurora", "appleGlass", "ink", "midnight", "forest", "porcelain", "highContrast", "ghatika"] {
             let data = #"{"theme":"\#(old)","timerStyle":"dial"}"#.data(using: .utf8)!
             let s = try JSONDecoder().decode(EkagraSettings.self, from: data)
-            XCTAssertEqual(s.theme, .aurora, old)
-            XCTAssertEqual(s.timerStyle, .dial)
+            XCTAssertEqual(s.theme, .aura, old)
+            XCTAssertNil(s.timerStyle, old)
+            XCTAssertEqual(s.effectiveTimer, .halo, old)
         }
     }
 
     func testRemovedTimerStylesFallBackToDefault() throws {
-        for old in ["water", "sunrise"] {
-            let data = #"{"theme":"forest","timerStyle":"\#(old)"}"#.data(using: .utf8)!
+        for old in ["dots", "ring", "bar", "quietDots", "leaves", "dial", "blocks", "water", "sunrise"] {
+            let data = #"{"theme":"aura","timerStyle":"\#(old)"}"#.data(using: .utf8)!
             let s = try JSONDecoder().decode(EkagraSettings.self, from: data)
-            XCTAssertEqual(s.theme, .forest, old)
+            XCTAssertEqual(s.theme, .aura, old)
             XCTAssertNil(s.timerStyle, old)
+            XCTAssertEqual(s.effectiveTimer, .halo, old)
         }
     }
 
     func testThemeSettingsRoundTrip() throws {
         var s = EkagraSettings()
-        s.theme = .highContrast; s.appearance = .light; s.timerStyle = .blocks
+        s.theme = .aura; s.appearance = .light; s.timerStyle = .halo
         let back = try JSONDecoder().decode(EkagraSettings.self, from: JSONEncoder().encode(s))
         XCTAssertEqual(back, s)
     }
 
-    func testMidnightIsAlwaysDark() {
-        XCTAssertTrue(AppearanceChoice.light.isDark(systemDark: false, theme: .midnight))
-        XCTAssertFalse(AppearanceChoice.system.isDark(systemDark: false, theme: .ink))
-        XCTAssertTrue(AppearanceChoice.system.isDark(systemDark: true, theme: .ink))
-        XCTAssertTrue(AppearanceChoice.dark.isDark(systemDark: false, theme: .forest))
+    func testAppearanceChoiceFollowsSystemLightDark() {
+        XCTAssertFalse(AppearanceChoice.light.isDark(systemDark: true))
+        XCTAssertFalse(AppearanceChoice.system.isDark(systemDark: false))
+        XCTAssertTrue(AppearanceChoice.system.isDark(systemDark: true))
+        XCTAssertTrue(AppearanceChoice.dark.isDark(systemDark: false))
     }
 
     // MARK: Shortcuts

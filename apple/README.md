@@ -45,9 +45,9 @@ Run the app only inside the test VM, not on your own Mac:
 - `up.sh` (add `--window` to see and use the VM yourself) clones the `meter-test` tart VM into `ekagra-test`, or creates it from a restore image (`EKAGRA_IPSW`). It boots the VM headless and installs a throwaway SSH key under `build/vm-tools/`.
 - `deploy.sh [seconds-per-minute]` builds, copies the app into the VM and opens it there. It refuses to run if the target is not a VM (`kern.hv_vmm_present`).
 - `suite.sh` takes light and dark screenshots of every surface into `build/vm-tools/shots/<time>/`.
-- Off-screen theme renders, no app launch (safe on the host): `EKAGRA_SNAPSHOT_DIR=/some/folder EKAGRA_SNAPSHOT_THEMES="aurora porcelain ink" swift test --filter ThemeBoardTests` writes `<theme>-light.png` / `<theme>-dark.png` of the panel, Settings rows and heads-up. `EKAGRA_README_SHOTS_DIR=../docs/screenshots swift test --filter ReadmeScreenshotsTests` regenerates the README screenshots. Without the variable the tests skip.
+- Off-screen Aura Prism Bento renders, no app launch (safe on the host): `EKAGRA_SNAPSHOT_DIR=/some/folder swift test --filter ThemeBoardTests` writes `aura-light.png` / `aura-dark.png` of the panel, Settings rows and heads-up. `EKAGRA_README_SHOTS_DIR=../docs/screenshots swift test --filter ReadmeScreenshotsTests` regenerates the README screenshots. Without the variable the tests skip.
 - `perf.sh [theme] [seconds]` measures the app's CPU, memory and energy in the VM for each state (idle, focus with each window open, break screen up and hidden), using `top`. Run `deploy.sh 60` just before.
-- `themes.sh [theme …]` screenshots every theme (or the ones named) in light and dark: break screen, panel, menu, Settings, History and heads-up, into `build/vm-tools/shots/themes-<time>/`.
+- `themes.sh [theme …]` screenshots the UI (`aura`) in light and dark: break screen, panel, menu, Settings, History and heads-up, into `build/vm-tools/shots/themes-<time>/`.
 
 Keyboard shortcut check: `build/vm-tools/keys-test.sh` (local, ignored). Over VNC, vncdotool's `meta` arrives in macOS as Option and `alt` as Command, so ⌃⌥Space is sent as `ctrl-meta-space`.
 
@@ -58,7 +58,7 @@ These are for the VM scripts, and work only when the app is launched with `EKAGR
 - `EKAGRA_SECONDS_PER_MINUTE=1`: a "minute" lasts 1 second, so a 25-minute focus takes 25 s.
 - `EKAGRA_SUPPORT_DIR=name`: history folder name inside the app's Application Support (the sandbox keeps it in the container).
 - `EKAGRA_AUTOSTART=1`: starts a focus interval at launch.
-- URL commands: `ekagra://panel`, `menu`, `settings`, `history`, `close-windows`, `start`, `pause`, `start-break`, `start-focus`, `skip`, `delay`, `end-break`, `hide-break`, `headsup` and `quit`. Theme switches: `ekagra://theme/<id>` (`aurora`, `appleGlass`, `ink`, `midnight`, `forest`, `porcelain`, `highContrast`), `ekagra://appearance/<system|light|dark>` and `ekagra://timer/<style|default>`.
+- URL commands: `ekagra://panel`, `menu`, `settings`, `history`, `close-windows`, `start`, `pause`, `start-break`, `start-focus`, `skip`, `delay`, `end-break`, `hide-break`, `headsup` and `quit`. Appearance switches: `ekagra://appearance/<system|light|dark>` (`ekagra://theme/<id>` and `ekagra://timer/<style>` resolve to the single Aura theme and Halo Circle).
 
 ## App icon
 

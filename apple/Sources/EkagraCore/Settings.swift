@@ -13,45 +13,25 @@ public enum MenuBarDisplay: String, Codable, CaseIterable, Sendable {
     case timeOnly
 }
 
-/// The look of every Ekagra surface. See docs/product.md "Look" and design/themes.html.
+/// The single unified Ekagra theme (Aura Prism Bento Liquid Glass).
 public enum ThemeID: String, Codable, CaseIterable, Sendable {
-    case aurora, appleGlass, ink, midnight, forest, porcelain, highContrast
+    case aura
 
-    public var title: String {
-        switch self {
-        case .aurora: return "Aurora Glass"
-        case .appleGlass: return "Apple Glass"
-        case .ink: return "Ink"
-        case .midnight: return "Midnight"
-        case .forest: return "Forest"
-        case .porcelain: return "Porcelain"
-        case .highContrast: return "High Contrast"
-        }
-    }
+    public var title: String { "Aura" }
 
-    /// How this theme draws the time unless the user picks another timer style.
-    public var defaultTimer: TimerStyle {
-        switch self {
-        case .aurora: return .dots
-        case .appleGlass: return .ring
-        case .ink: return .bar
-        case .midnight: return .quietDots
-        case .forest: return .leaves
-        case .porcelain: return .ring
-        case .highContrast: return .blocks
-        }
-    }
+    /// The single timer presentation used everywhere.
+    public var defaultTimer: TimerStyle { .halo }
 
-    /// Midnight is always dark; every other theme follows the appearance setting.
-    public var pinnedDark: Bool { self == .midnight }
+    /// Aura follows the user's System / Light / Dark appearance choice.
+    public var pinnedDark: Bool { false }
 }
 
 /// Light, dark, or whatever macOS is set to.
 public enum AppearanceChoice: String, Codable, CaseIterable, Sendable {
     case system, light, dark
 
-    /// Resolves the choice against the system's current mode and the theme.
-    public func isDark(systemDark: Bool, theme: ThemeID) -> Bool {
+    /// Resolves the choice against the system's current mode.
+    public func isDark(systemDark: Bool, theme: ThemeID = .aura) -> Bool {
         if theme.pinnedDark { return true }
         switch self {
         case .system: return systemDark
@@ -61,21 +41,11 @@ public enum AppearanceChoice: String, Codable, CaseIterable, Sendable {
     }
 }
 
-/// How the remaining time is drawn.
+/// How the remaining time is drawn — Halo Circle everywhere.
 public enum TimerStyle: String, Codable, CaseIterable, Sendable {
-    case dots, ring, bar, quietDots, leaves, dial, blocks
+    case halo
 
-    public var title: String {
-        switch self {
-        case .dots: return "Dots"
-        case .ring: return "Ring"
-        case .bar: return "Bar"
-        case .quietDots: return "Quiet dots"
-        case .leaves: return "Leaves"
-        case .dial: return "Dial"
-        case .blocks: return "Blocks"
-        }
-    }
+    public var title: String { "Halo Circle" }
 }
 
 /// Something a global keyboard shortcut can do.
@@ -150,9 +120,9 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
         shortcuts[action.rawValue] = combo
     }
 
-    public var theme: ThemeID = .aurora
+    public var theme: ThemeID = .aura
     public var appearance: AppearanceChoice = .system
-    /// nil uses the theme's own timer style.
+    /// Retained as nil for sync compatibility; `effectiveTimer` is always `.halo`.
     public var timerStyle: TimerStyle?
 
     /// The timer style in effect.

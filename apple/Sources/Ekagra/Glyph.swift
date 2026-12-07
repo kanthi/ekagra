@@ -48,18 +48,18 @@ enum Glyph {
         return base.withAlphaComponent((dark ? 0.92 : 0.85) * alpha)
     }
 
-    /// Subtle pastel tomato red for running focus intervals.
+    /// Subtle pastel tomato red for running focus intervals (#E87461 / #F59E8E).
     private static var focusCenterColor: NSColor {
         isDarkMenuBar
-            ? NSColor(srgbRed: 0.94, green: 0.52, blue: 0.46, alpha: 0.95)
-            : NSColor(srgbRed: 0.87, green: 0.43, blue: 0.37, alpha: 0.95)
+            ? NSColor(srgbRed: 0.96, green: 0.62, blue: 0.56, alpha: 0.95)
+            : NSColor(srgbRed: 0.91, green: 0.45, blue: 0.38, alpha: 0.95)
     }
 
-    /// Subtle pastel green for running break intervals.
+    /// Subtle pastel green for running break intervals (#4EB987 / #82DBB2).
     private static var breakCenterColor: NSColor {
         isDarkMenuBar
-            ? NSColor(srgbRed: 0.49, green: 0.84, blue: 0.64, alpha: 0.95)
-            : NSColor(srgbRed: 0.36, green: 0.72, blue: 0.52, alpha: 0.95)
+            ? NSColor(srgbRed: 0.51, green: 0.86, blue: 0.70, alpha: 0.95)
+            : NSColor(srgbRed: 0.31, green: 0.73, blue: 0.53, alpha: 0.95)
     }
 
     private static func point(_ r: CGFloat, _ deg: CGFloat) -> NSPoint {

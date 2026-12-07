@@ -191,6 +191,9 @@ final class StatusItemController: NSObject {
                      symbol: "forward.fill", action: { [weak self] in self?.model.skip() }),
             MenuLine(title: "Restart Interval", symbol: "arrow.counterclockwise", action: { [weak self] in self?.model.restart() }),
         ]
+        if model.engine.canResetCycle {
+            l.append(MenuLine(title: "Reset Cycle", symbol: "arrow.counterclockwise.circle", action: { [weak self] in self?.model.resetCycle() }))
+        }
         if model.engine.canDelay {
             let left = TimerEngine.maxDelaysPerBreak - model.engine.delaysThisBreak
             l.append(MenuLine(title: "Add 5 Minutes", shortcut: s.shortcut(for: .delay)?.display ?? "", hint: "\(left) left",

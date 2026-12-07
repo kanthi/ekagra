@@ -9,7 +9,7 @@ final class ArchiveTests: XCTestCase {
     private let mac = EkagraArchive.Device(id: "A", name: "Studio")
 
     func testRoundTrip() throws {
-        var s = EkagraSettings(); s.focusMinutes = 50; s.theme = .forest
+        var s = EkagraSettings(); s.focusMinutes = 50; s.appearance = .dark; s.theme = .aura
         let a = EkagraArchive(savedAt: t0, device: mac, settings: s, settingsChangedAt: t0, history: [rec(0, label: "Essay"), rec(3600)])
         let back = try EkagraArchive.decode(try a.encoded())
         XCTAssertEqual(back, a)
@@ -43,11 +43,20 @@ final class ArchiveTests: XCTestCase {
     }
 
     func testAdoptingKeepsThisMacsSyncMethod() {
-        var mine = EkagraSettings(); mine.syncMethod = .folder
-        var theirs = EkagraSettings(); theirs.syncMethod = .iCloud; theirs.theme = .ink
+        var mine = EkagraSettings(); mine.syncMethod = .folder; mine.appearance = .dark
+        var theirs = EkagraSettings(); theirs.syncMethod = .iCloud; theirs.appearance = .light; theirs.theme = .aura
         let s = mine.adopting(theirs)
         XCTAssertEqual(s.syncMethod, .folder)
-        XCTAssertEqual(s.theme, .ink)
+        XCTAssertEqual(s.appearance, .light)
+        XCTAssertEqual(s.theme, .aura)
+    }
+
+    func testLegacyThemeAndTimerStyleDecodeToAuraAndHalo() throws {
+        let json = Data(#"{"theme":"forest","timerStyle":"dots"}"#.utf8)
+        let decoded = try JSONDecoder().decode(EkagraSettings.self, from: json)
+        XCTAssertEqual(decoded.theme, .aura)
+        XCTAssertNil(decoded.timerStyle)
+        XCTAssertEqual(decoded.effectiveTimer, .halo)
     }
 
     func testOldICloudSwitchBecomesSyncMethod() throws {

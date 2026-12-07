@@ -153,53 +153,32 @@ struct SettingsView: View {
     @ObservedObject private var hotKeys = HotKeys.shared
     @ObservedObject private var login = LoginItem.shared
     @Environment(\.theme) private var t
+    @State private var confirmReset = false
 
     var body: some View {
         VStack(spacing: 0) {
             // Fixed 52 pt titlebar header: aligns vertically with macOS unified traffic lights
             // so scrolled content never collides with the Close / Minimize / Zoom controls.
             WindowTitleHeader(title: "Settings")
-            Rectangle().fill(t.rim2.opacity(0.65)).frame(height: 1)
+            Rectangle().fill(t.divider).frame(height: 1)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    GroupHeading(text: "Look")
+                    GroupHeading(text: "Appearance")
                     Well {
                         WellRow(divider: false) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("Theme")
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                                    ForEach(ThemeID.allCases, id: \.self) { id in
-                                        ThemeSwatch(id: id, selected: model.settings.theme == id) { model.settings.theme = id }
-                                    }
-                                }
-                            }
-                        }
-                        WellRow {
                             HStack {
-                                Text("Appearance")
-                                Spacer()
-                                if model.settings.theme.pinnedDark {
-                                    Text("Always dark").foregroundStyle(t.muted)
-                                } else {
-                                    ChipPicker(selection: $model.settings.appearance,
-                                               options: [(AppearanceChoice.system, "System"), (.light, "Light"), (.dark, "Dark")])
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Color mode")
+                                    Text("Single Aura theme · Halo Circle")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(t.muted)
                                 }
-                            }
-                        }
-                        WellRow {
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Text("Timer style")
-                                    Spacer()
-                                    Text(model.settings.effectiveTimer.title).foregroundStyle(t.muted)
-                                }
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], spacing: 6) {
-                                    chip("Default", selected: model.settings.timerStyle == nil) { model.settings.timerStyle = nil }
-                                    ForEach(TimerStyle.allCases, id: \.self) { s in
-                                        chip(s.title, selected: model.settings.timerStyle == s) { model.settings.timerStyle = s }
-                                    }
-                                }
+                                Spacer(minLength: 12)
+                                ChipPicker(
+                                    selection: $model.settings.appearance,
+                                    options: [(AppearanceChoice.system, "System"), (.light, "Light"), (.dark, "Dark")]
+                                )
                             }
                         }
                     }
@@ -223,7 +202,7 @@ struct SettingsView: View {
                                            options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
                             }
                         }
-                        toggleRow("Heads-up 10 seconds before", "A small card that closes itself after 3 seconds.", $model.settings.headsUp)
+                        toggleRow("Heads-up 10 seconds before", "Closes automatically 2 seconds before the break starts.", $model.settings.headsUp)
                         toggleRow("Start breaks automatically",
                                   model.settings.breakAlert == .fullScreen ? "When off, the full screen waits for Start Break." : "When off, the break waits until you start it.",
                                   $model.settings.autoStartBreaks)
@@ -288,6 +267,14 @@ struct SettingsView: View {
                     ThemedSyncRows(model: model, sync: model.sync)
                     note(SyncController.footnote)
 
+                    HStack {
+                        Spacer()
+                        Button("Reset Settings to Defaults…") { confirmReset = true }
+                            .themedButton(.glass, height: 30, fill: false)
+                        Spacer()
+                    }
+                    .padding(.top, 8)
+
                     if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
                         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
                         let text = build.map { "Ekagra \(version) (\($0))" } ?? "Ekagra \(version)"
@@ -295,7 +282,7 @@ struct SettingsView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(t.dim)
                             .frame(maxWidth: .infinity)
-                            .padding(.top, 8)
+                            .padding(.top, 4)
                     }
                 }
                 .font(.system(size: 14))
@@ -307,22 +294,15 @@ struct SettingsView: View {
             .clipped()
         }
         .onAppear { login.refresh() }
+        .confirmationDialog("Reset all settings to defaults?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Reset Settings", role: .destructive) { model.resetSettings() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Intervals, break behavior, and shortcuts will return to their defaults. Your focus history and sync folder are kept.")
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .themeCard(glow: t.focus, radius: 22, glowY: 0.3, shadow: false)
         .ignoresSafeArea()
-    }
-
-    private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-                .frame(maxWidth: .infinity).padding(.vertical, 6)
-                .foregroundStyle(selected ? t.selectedFg : t.fg)
-                .background(selected ? t.row : t.glass, in: Capsule())
-                .overlay(Capsule().strokeBorder(selected ? t.controlColor : t.rim2, lineWidth: 1))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func stepRow(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>, _ step: Int, _ unit: String, first: Bool = false) -> some View {
@@ -349,49 +329,6 @@ struct SettingsView: View {
 
     private func note(_ s: String) -> some View {
         Text(s).font(.system(size: 12)).foregroundStyle(t.muted).padding(.horizontal, 8)
-    }
-}
-
-/// A theme in the picker: a chip of its surface with its focus and break colours, and its name.
-struct ThemeSwatch: View {
-    var id: ThemeID
-    var selected: Bool
-    var action: () -> Void
-    @Environment(\.theme) private var t
-
-    var body: some View {
-        let s = Theme.make(id, dark: t.dark, timer: nil)
-        Button(action: action) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Self.ground(s))
-                    HStack(spacing: 3) {
-                        Circle().fill(s.focus).frame(width: 7, height: 7)
-                        Circle().fill(s.brk).frame(width: 7, height: 7)
-                    }
-                }
-                .frame(width: 30, height: 22)
-                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(s.rim2, lineWidth: 1))
-                Text(id.title).font(.system(size: 12, weight: selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-            }
-            .padding(6)
-            .foregroundStyle(t.fg)
-            .background(selected ? t.row.opacity(t.rowFg == nil ? 1 : 0.15) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(selected ? t.controlColor : t.rim2, lineWidth: selected ? 1.5 : 1))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(id.title)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    static func ground(_ s: Theme) -> Color {
-        switch s.surface {
-        case .glass(let tint, _, _): return tint
-        case .solid(let colors): return colors.first ?? .black
-        case .system: return s.dark ? Color(hex: 0x3A3A3E) : Color(hex: 0xE9E9EC)
-        }
     }
 }
 
@@ -468,7 +405,7 @@ struct HistoryView: View {
     var body: some View {
         VStack(spacing: 0) {
             WindowTitleHeader(title: "History")
-            Rectangle().fill(t.rim2.opacity(0.65)).frame(height: 1)
+            Rectangle().fill(t.divider).frame(height: 1)
 
             ScrollView {
                 VStack(spacing: 12) {
@@ -600,7 +537,7 @@ struct HistoryView: View {
                 let label = idx == model.week.count - 1 ? "Today" : d.day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
                 return "\(label) · \(HistoryMath.duration(minutes: d.minutes)) · \(d.focusCount) focus"
             }
-            return t.chart == .dots ? "Each dot is 10 minutes of focus" : "Minutes of focus per day"
+            return "Minutes of focus per day"
         }()
 
         return VStack(spacing: 12) {

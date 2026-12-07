@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.98431,0.98039,0.98039,1.00000",
-          "srgb:0.87451,0.89020,0.92549,1.00000"
+          "srgb:0.98824,0.98431,0.99216,1.00000",
+          "srgb:0.90196,0.92549,0.94902,1.00000"
         ],
         "orientation": {
           "start": {
@@ -22,8 +22,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.14510,0.16471,0.22745,1.00000",
-          "srgb:0.05098,0.05882,0.08627,1.00000"
+          "srgb:0.11765,0.14118,0.18824,1.00000",
+          "srgb:0.04706,0.06275,0.09412,1.00000"
         ],
         "orientation": {
           "start": {
@@ -49,7 +49,7 @@
           "fill-specializations": [
             {
               "value": {
-                "automatic-gradient": "srgb:0.94118,0.34510,0.22745,1.00000"
+                "automatic-gradient": "srgb:0.90980,0.45490,0.38039,1.00000"
               }
             },
             {
@@ -61,16 +61,34 @@
           ]
         },
         {
+          "image-name": "5b-knob-glint.svg",
+          "name": "Knob Glint",
+          "glass": false,
+          "opacity-specializations": [
+            {
+              "value": 0.62
+            },
+            {
+              "appearance": "dark",
+              "value": 0.34
+            },
+            {
+              "appearance": "tinted",
+              "value": 0.3
+            }
+          ]
+        },
+        {
           "image-name": "5-knob.svg",
           "name": "Knob",
           "glass": true,
           "opacity-specializations": [
             {
-              "value": 0.75
+              "value": 0.78
             },
             {
               "appearance": "dark",
-              "value": 0.22
+              "value": 0.24
             },
             {
               "appearance": "tinted",
@@ -81,7 +99,7 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.45
+        "opacity": 0.48
       },
       "translucency": {
         "enabled": true,
@@ -92,6 +110,24 @@
     {
       "name": "Arc",
       "layers": [
+        {
+          "image-name": "4b-arc-glint.svg",
+          "name": "Arc Glint",
+          "glass": false,
+          "opacity-specializations": [
+            {
+              "value": 0.68
+            },
+            {
+              "appearance": "dark",
+              "value": 0.52
+            },
+            {
+              "appearance": "tinted",
+              "value": 0.4
+            }
+          ]
+        },
         {
           "image-name": "4-arc.svg",
           "name": "Arc",
@@ -111,7 +147,7 @@
       ],
       "shadow": {
         "kind": "layer-color",
-        "opacity": 0.5
+        "opacity": 0.52
       },
       "translucency": {
         "enabled": false,
@@ -128,11 +164,11 @@
           "glass": false,
           "opacity-specializations": [
             {
-              "value": 0.1
+              "value": 0.11
             },
             {
               "appearance": "dark",
-              "value": 0.45
+              "value": 0.46
             },
             {
               "appearance": "tinted",
@@ -157,15 +193,15 @@
           "glass": false,
           "opacity-specializations": [
             {
-              "value": 0.5
+              "value": 0.56
             },
             {
               "appearance": "dark",
-              "value": 0.6
+              "value": 0.68
             },
             {
               "appearance": "tinted",
-              "value": 0.6
+              "value": 0.64
             }
           ],
           "fill-specializations": [
@@ -187,16 +223,34 @@
           ]
         },
         {
-          "image-name": "1-dial.svg",
-          "name": "Dial",
-          "glass": true,
+          "image-name": "1b-bevel.svg",
+          "name": "Bevel",
+          "glass": false,
           "opacity-specializations": [
             {
               "value": 0.55
             },
             {
               "appearance": "dark",
-              "value": 0.12
+              "value": 0.16
+            },
+            {
+              "appearance": "tinted",
+              "value": 0.25
+            }
+          ]
+        },
+        {
+          "image-name": "1-dial.svg",
+          "name": "Dial",
+          "glass": true,
+          "opacity-specializations": [
+            {
+              "value": 0.58
+            },
+            {
+              "appearance": "dark",
+              "value": 0.14
             },
             {
               "appearance": "tinted",
@@ -207,7 +261,7 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.35
+        "opacity": 0.38
       },
       "translucency": {
         "enabled": true,

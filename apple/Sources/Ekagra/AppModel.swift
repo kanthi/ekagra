@@ -135,13 +135,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// What comes after the current interval, for the panel's "Next" tile.
-    var nextMinutes: Int {
-        guard !engine.kind.isBreak else { return settings.focusMinutes }
-        return engine.nextBreakKind == .longBreak ? settings.longBreakMinutes : settings.shortBreakMinutes
-    }
-    var nextTitle: String { engine.kind.isBreak ? "focus" : engine.nextBreakKind.title.lowercased() }
-
     var roundText: String { "\(engine.round) of \(settings.roundsBeforeLongBreak)" }
     var roundsDone: Int { engine.kind == .focus ? engine.round - 1 : engine.round }
 
@@ -150,6 +143,19 @@ final class AppModel: ObservableObject {
     func toggle() { apply(engine.togglePause(at: Date())) }
     func skip() { apply(engine.skip(at: Date())) }
     func restart() { engine.restart(); refresh() }
+    func resetCycle() {
+        skipNextBreak = false
+        autoFocusCountdown = nil
+        overlayDismissed = false
+        engine.resetCycle()
+        refresh()
+    }
+    func resetSettings() {
+        let syncMethod = settings.syncMethod
+        var fresh = EkagraSettings()
+        fresh.syncMethod = syncMethod
+        settings = fresh
+    }
     func delay() { if engine.delay(at: Date()) { overlayDismissed = false }; refresh() }
     func endBreakEarly() { apply(engine.endBreakEarly(at: Date())) }
     func startBreak() { if engine.kind.isBreak { apply(engine.start(at: Date()), userStartedBreak: true) } }

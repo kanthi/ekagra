@@ -177,8 +177,8 @@ struct ShortcutRecorder: View {
         .accessibilityValue(recording ? "Recording. Press the new shortcut." : (combo?.display ?? "None"))
         .buttonStyle(.plain)
         .padding(.horizontal, 10).padding(.vertical, 5)
-        .foregroundStyle(combo == nil && !recording ? t.muted : t.fg)
-        .background(recording ? t.row : t.glass, in: Capsule())
+        .foregroundStyle(recording ? t.ctaInk(for: t.focus) : (combo == nil ? t.muted : t.fg))
+        .background(recording ? t.focus.opacity(t.dark ? 0.24 : 0.18) : t.bentoBg, in: Capsule())
         .overlay(Capsule().strokeBorder(recording ? t.controlColor : t.rim2, lineWidth: recording ? 1.5 : 1))
     }
 

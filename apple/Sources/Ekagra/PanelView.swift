@@ -1,7 +1,7 @@
 import EkagraCore
 import SwiftUI
 
-/// The panel that drops from the menu-bar item (left click), in the current theme.
+/// The Prism Bento panel that drops from the menu-bar item (left click).
 struct PanelView: View {
     @ObservedObject var model: AppModel
     var openHistory: () -> Void
@@ -11,66 +11,185 @@ struct PanelView: View {
     private var isBreak: Bool { model.kind.isBreak }
     private var accent: Color { t.accent(isBreak) }
 
+    private var resetHelp: String {
+        if model.engine.canRestart {
+            return "Restart interval (⌥-click resets cycle)"
+        }
+        if model.engine.canResetCycle {
+            return "Reset cycle to Focus 1 of \(model.settings.roundsBeforeLongBreak)"
+        }
+        return "Restart"
+    }
+
     var body: some View {
-        VStack(spacing: 16) {
-            Pill(text: "\(model.kind.title) · \(model.roundText)" + (model.engine.isPaused ? " · paused" : ""), dot: accent)
+        VStack(spacing: 12) {
+            HStack {
+                Pill(
+                    text: "\(model.kind.title) · \(model.roundText)" + (model.engine.isPaused ? " · paused" : ""),
+                    dot: accent
+                )
+                Spacer(minLength: 8)
+                Text("Space")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(t.muted)
+            }
 
             if isBreak {
                 Text("Look away. Stand up. Get some water.")
-                    .font(.system(size: 15)).foregroundStyle(t.muted)
+                    .font(.system(size: 13))
+                    .foregroundStyle(t.muted)
+                    .frame(height: 26)
             }
 
+            // Hero Prism Bento container with Spectral Dual-Ring Halo Circle
             Ticking(clock: model.clock) {
-                TimerBlock(fraction: model.fractionLeft, accent: accent, seconds: model.remaining, clockSize: 64)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(HistoryMath.clock(model.remaining)) left")
+                TimerBlock(
+                    fraction: model.fractionLeft,
+                    accent: accent,
+                    seconds: model.remaining,
+                    clockSize: 56
+                )
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(HistoryMath.clock(model.remaining)) left")
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background {
+                PrismBentoSurface(
+                    shape: RoundedRectangle(cornerRadius: 24, style: .continuous),
+                    isBreak: isBreak
+                )
             }
 
+            // Controls: Spherical lens Reset + Glass-Glow Primary CTA + Spherical lens Skip
             HStack(spacing: 8) {
-                Button { model.toggle() } label: { Text(model.primaryTitle) }
-                    .themedButton(.orbGlass(accent))
-                    .keyboardShortcut(.space, modifiers: [])
-                Button { model.skip() } label: { Image(systemName: t.porcelain ? "forward" : "forward.fill") }
-                    .themedButton(.glass, fill: false, iconOnly: true)
-                    .help(isBreak ? "Skip the break" : "Skip to the break")
-                    .accessibilityLabel(isBreak ? "Skip the break" : "Skip to the break")
+                Button { performReset() } label: {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.system(size: 13.5, weight: .medium))
+                }
+                .themedButton(.glass, height: 42, fill: false, iconOnly: true)
+                .disabled(!model.engine.canResetCycle)
+                .help(resetHelp)
+                .accessibilityLabel(model.engine.canRestart ? "Restart interval" : "Reset cycle")
+
+                Button { model.toggle() } label: {
+                    HStack(spacing: 8) {
+                        ZStack {
+                            Circle()
+                                .fill(accent.opacity(t.dark ? 0.28 : 0.22))
+                                .overlay(Circle().strokeBorder(accent, lineWidth: 1))
+                            Image(systemName: model.engine.isRunning ? "pause.fill" : "play.fill")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(t.ctaInk(for: accent))
+                        }
+                        .frame(width: 21, height: 21)
+
+                        Text(model.primaryTitle)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .opacity(0.55)
+                    }
+                }
+                .themedButton(.orbGlass(accent), height: 42)
+                .keyboardShortcut(.space, modifiers: [])
+
+                Button { model.skip() } label: {
+                    Image(systemName: "forward.fill")
+                        .font(.system(size: 13.5, weight: .medium))
+                }
+                .themedButton(.glass, height: 42, fill: false, iconOnly: true)
+                .help(isBreak ? "Skip the break" : "Skip to the break")
+                .accessibilityLabel(isBreak ? "Skip the break" : "Skip to the break")
             }
 
-            HStack {
-                Text(model.engine.canDelay && !isBreak ? "Space pauses · +5 min in the menu" : "Space pauses")
+            // Footer: +5m lens pill + hint + History / Settings lens circles
+            HStack(spacing: 8) {
+                if model.engine.canDelay && !isBreak {
+                    PanelDelayPill(left: TimerEngine.maxDelaysPerBreak - model.engine.delaysThisBreak) {
+                        model.delay()
+                    }
+                }
+                Text("Space pauses")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(t.muted)
                 Spacer()
-                Button(action: openHistory) { Image(systemName: "chart.bar.fill") }.buttonStyle(.plain).help("History").accessibilityLabel("History")
-                Button(action: openSettings) { Image(systemName: "gearshape") }.buttonStyle(.plain).help("Settings").accessibilityLabel("Settings")
+                Button(action: openHistory) {
+                    Image(systemName: "chart.bar.fill")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .themedButton(.glass, height: 28, fill: false, iconOnly: true)
+                .help("History")
+                .accessibilityLabel("History")
+
+                Button(action: openSettings) {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .themedButton(.glass, height: 28, fill: false, iconOnly: true)
+                .help("Settings")
+                .accessibilityLabel("Settings")
             }
-            .font(.system(size: 12))
-            .foregroundStyle(t.muted)
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 2)
         }
-        .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 16)
-        .frame(width: 340)
-        .themeCard(glow: accent)
-        .padding(36) // room for the shadow
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
+        .frame(width: 344)
+        .themeCard(glow: accent, radius: 32)
+        .padding(36)
+    }
+
+    private func performReset() {
+        if NSEvent.modifierFlags.contains(.option) || !model.engine.canRestart {
+            model.resetCycle()
+        } else {
+            model.restart()
+        }
     }
 }
 
-/// One line in the drop-down.
+/// Subtle +5m lens pill in the panel footer.
+private struct PanelDelayPill: View {
+    var left: Int
+    var action: () -> Void
+    @State private var hovering = false
+    @Environment(\.theme) private var t
+
+    var body: some View {
+        Button(action: action) {
+            Text("+5m")
+                .font(.system(size: 11, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(t.fg)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(
+                    t.bentoBg.opacity(hovering ? 1.4 : 1),
+                    in: Capsule()
+                )
+                .overlay(Capsule().strokeBorder(hovering ? t.focus.opacity(0.6) : t.rim2, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help("Add 5 minutes (\(left) left)")
+        .accessibilityLabel("Add 5 minutes, \(left) left")
+    }
+}
+
+/// One line in the drop-down menu.
 struct MenuLine: Identifiable {
     let id = UUID()
     var title: String
-    /// Keyboard shortcut shown at the trailing edge, e.g. "⌘," or a global "⌃⌥Space".
     var shortcut: String = ""
-    /// A short note instead of a shortcut, e.g. "2 left".
     var hint: String = ""
     var key: Character?
     var enabled = true
-    /// SF Symbol shown in the system menu (Apple Glass).
     var symbol: String?
     var action: (() -> Void)?
     var separatorAfter = false
 }
 
-/// The right-click drop-down, drawn in the theme instead of the system menu (Apple Glass uses the real one).
-/// Arrow keys move, Return chooses, Esc closes; ⌘-shortcuts work while it is open.
+/// The right-click drop-down in Prism Bento glass with a compact Halo Circle header badge.
 struct MenuView: View {
     @ObservedObject var model: AppModel
     var lines: [MenuLine]
@@ -84,42 +203,71 @@ struct MenuView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            VStack(alignment: .leading, spacing: 6) {
-                Pill(text: "\(model.kind.title) · \(model.roundText)", dot: accent)
-                Ticking(clock: model.clock) {
-                    ClockText(seconds: model.remaining, size: 34, accent: accent, suffix: " left")
+            // Compact Prism Bento header with 44pt Halo Circle (no bar or dot strip)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Circle().fill(accent).frame(width: 6.5, height: 6.5)
+                            .shadow(color: t.glow > 0 ? accent : .clear, radius: 4)
+                        Text("\(model.kind.title) · \(model.roundText)")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(t.muted)
+                    }
+                    Ticking(clock: model.clock) {
+                        ClockText(seconds: model.remaining, size: 26, accent: accent, suffix: " left")
+                    }
                 }
-                if !model.label.isEmpty, !model.kind.isBreak {
-                    Text("“\(model.label)”").font(.system(size: 13)).foregroundStyle(t.muted).lineLimit(1)
-                }
+                Spacer(minLength: 4)
                 Ticking(clock: model.clock) {
-                    TimerGraphic(style: t.timer.strip, fraction: model.fractionLeft, accent: accent, small: true)
+                    HaloCircle(fraction: model.fractionLeft, accent: accent, compact: true)
                         .equatable()
-                        .frame(height: 22)
+                        .frame(width: 44, height: 44)
                 }
             }
-            .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)
-            separator
+            .padding(12)
+            .background {
+                PrismBentoSurface(
+                    shape: RoundedRectangle(cornerRadius: 18, style: .continuous),
+                    isBreak: model.kind.isBreak
+                )
+            }
+            .padding(.bottom, 4)
 
             ForEach(lines.indices, id: \.self) { i in
                 let line = lines[i]
                 let on = selected == i
-                HStack {
+                let rowShape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+                HStack(spacing: 8) {
+                    if let sym = line.symbol {
+                        Image(systemName: sym)
+                            .font(.system(size: 11, weight: .medium))
+                            .frame(width: 14)
+                            .opacity(on ? 0.95 : 0.72)
+                    }
                     Text(line.title)
-                    Spacer(minLength: 16)
-                    Text(line.shortcut.isEmpty ? line.hint : line.shortcut).font(.system(size: 12)).foregroundStyle(on ? t.selectedFg.opacity(0.75) : t.muted)
+                    Spacer(minLength: 14)
+                    Text(line.shortcut.isEmpty ? line.hint : line.shortcut)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(on ? t.ctaInk(for: accent).opacity(0.78) : t.muted)
                 }
-                .font(.system(size: line.action == nil ? 13 : 14))
-                .foregroundStyle(on ? t.selectedFg : (line.action == nil || !line.enabled ? t.muted : t.fg))
-                .padding(.horizontal, 12).padding(.vertical, 7)
+                .font(.system(size: line.action == nil ? 12 : 13, weight: on ? .medium : .regular))
+                .foregroundStyle(on ? t.ctaInk(for: accent) : (line.action == nil || !line.enabled ? t.muted : t.fg))
+                .padding(.horizontal, 10).padding(.vertical, 6.5)
                 .background {
                     if on {
-                        let shape = RoundedRectangle(cornerRadius: min(12, t.tileRadius), style: .continuous)
-                        if t.porcelain { Color.clear.porcelainRaised(shape, t, lift: 0.5) } else { shape.fill(t.row) }
+                        ZStack {
+                            rowShape.fill(accent.opacity(t.dark ? 0.24 : 0.18))
+                            rowShape.fill(Color.white.opacity(t.dark ? 0.06 : 0.22))
+                        }
+                        .overlay(rowShape.strokeBorder(accent.opacity(t.dark ? 0.56 : 0.52), lineWidth: 1))
+                        .shadow(color: accent.opacity(t.glow > 0 ? 0.28 : 0), radius: 8)
                     }
                 }
                 .contentShape(Rectangle())
-                .onHover { inside in if inside, line.action != nil, line.enabled { selected = i } else if selected == i { selected = nil } }
+                .onHover { inside in
+                    if inside, line.action != nil, line.enabled { selected = i }
+                    else if selected == i { selected = nil }
+                }
                 .onTapGesture { choose(i) }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(line.action == nil ? [] : .isButton)
@@ -127,8 +275,8 @@ struct MenuView: View {
             }
         }
         .padding(10)
-        .frame(width: 290)
-        .themeCard(glow: accent, radius: 26, glowY: 0.12)
+        .frame(width: 288)
+        .themeCard(glow: accent, radius: 26, glowY: 0.14)
         .padding(36)
         .focusable()
         .focusEffectDisabled()
@@ -147,7 +295,7 @@ struct MenuView: View {
     }
 
     private var separator: some View {
-        Rectangle().fill(t.rim2).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 5)
+        Rectangle().fill(t.divider).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4)
     }
 
     private func move(_ d: Int) {

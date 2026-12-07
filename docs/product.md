@@ -12,48 +12,14 @@ macOS first: macOS 14 or later, on Apple silicon and Intel. It is sandboxed and 
 
 ## Look
 
-Seven themes, chosen in Settings → Look (added 2026-11-21; mockups in [../design/themes.html](../design/themes.html); Porcelain renders in [../design/porcelain/](../design/porcelain/)). Aurora Glass is the default. Each theme has a light and a dark version and follows Light and Dark Mode, unless you pick Light or Dark yourself. Midnight is always dark. You can also choose a different timer style from the theme's own (Dots, Ring, Bar, Quiet dots, Leaves, Dial, Blocks); Dial remains available although the Instrument theme was removed on 2026-11-22 (Water and Sunrise were removed on 2026-11-25).
+Single **Aura (Prism Bento)** Liquid Glass design with **System**, **Light**, and **Dark** color modes in Settings → Appearance. Legacy multi-theme and timer-style settings decode cleanly back to Aura and the **Halo Circle** ring.
 
-| Theme | Feel | Timer |
-|---|---|---|
-| Aurora Glass | Frosted navy glass lit from inside; coral for focus, cyan for breaks | Dot field |
-| Apple Glass | macOS's own glass, your accent colour, standard controls | Ring |
-| Ink | Paper, no glow, no blur | A thin bar on a 25-minute scale |
-| Midnight | True black, one quiet amber; always dark | One row of dim dots |
-| Forest | Moss and mist glass | Leaves that fall as time passes |
-| Porcelain | Milky raised pills with fine grey edges, pastel glass beads, a steel-rimmed primary button; graphite in Dark Mode (added 2026-11-22, after Ahtasham's "soft UI" shots on X) | Ring in a groove with a glass bead at the tip |
-| High Contrast | Solid colours, thick edges, bold type | 25 blocks, one per minute |
-
-Shared by every theme:
-
-- Numbers dim their small part: seconds in the clock, and units like "min" and "h".
-- Tiles hold Today / Next and similar pairs.
-- The full-screen break blurs the real desktop behind a centred card, with a tint in the theme's colours.
-- With Reduce Transparency on, glass themes turn solid.
-- The app icon is the same for every theme.
-
-**Apple Glass** applies macOS's own materials to the exact same unified panel, menu, Settings and History layout so switching themes never closes or swaps windows:
-
-- Liquid Glass on macOS 26 and later (popover material on macOS 14–15).
-- The system accent colour for controls, with system orange for focus and mint for breaks.
-- SF Pro and SF Symbols.
-
-**Every theme** shares the same surface structure:
-
-- The right-click drop-down is a themed panel that supports arrow keys, Return, Esc and the ⌘ shortcuts.
-- Settings and History are each one themed card with a 52 pt unified titlebar and transparent glassy overlay scrollbars.
-
-**Fonts:** the themes use fonts built into macOS, so nothing is bundled:
-
-| Theme | Numerals |
-|---|---|
-| Forest | Charter |
-| Ink | SF Mono |
-
-The browser mockup used Google Fonts as stand-ins.
-
-
-**Accessibility.** With Increase Contrast on (System Settings → Accessibility → Display), every custom theme shows as High Contrast until the setting is turned off; the chosen theme is kept. Apple Glass follows the system by itself. Reduce Transparency makes glass surfaces solid.
+- **Palette & glass glow.** Pastel tomato red (`#E87461` / `#F59E8E`) for focus and pastel green (`#4EB987` / `#82DBB2`) for breaks over frosted platinum (Light) or deep obsidian graphite (Dark). Highlighted CTAs and active segmented chips use translucent tinted glass glow with high-contrast labels (no opaque white or clay buttons). Secondary icon actions use clear spherical/capsule glass lenses.
+- **Halo Circle.** Spectral dual-ring halo countdown with a glowing progress bead across every surface (Panel, Break overlay, 44 pt right-click menu badge, and 54 pt heads-up countdown).
+- **Typography & tiles.** Numbers dim their small part: seconds in the clock, and units like "min" and "h". Modular Prism Bento sub-cards hold Today / Next and History stats.
+- **Full-screen break & swell wave.** The break screen blurs the real desktop behind a centered Aura card and enters/exits with an elastic 1.75 s layered swell wave (`BreakWave`) in pastel green on break start and pastel tomato red when focus resumes.
+- **Surface structure.** The right-click drop-down is a themed panel that supports arrow keys, Return, Esc, and ⌘ shortcuts. Settings and History are each a frosted card with a 52 pt unified titlebar and translucent glassy overlay scrollbars.
+- **Accessibility.** With Increase Contrast on (System Settings → Accessibility → Display), Aura switches automatically to its high-contrast accessibility palette. Reduce Transparency makes glass surfaces solid.
 ## The job
 
 Start a stretch of work, get told when it ends, take the break, and see how many of those stretches you actually finished today.
@@ -79,7 +45,6 @@ Clicking it opens a small panel:
 - Start, pause, and resume.
 - Skip to the next interval.
 - The name of the current interval, and how many focus intervals are done in this round.
-- An optional one-line label for what this stretch is for. The label is for you. It is not a task manager.
 
 Open at login is a switch in Settings, off until you turn it on. macOS lists Ekagra in System Settings → General → Login Items.
 
@@ -87,7 +52,7 @@ When an interval ends, a sound plays (it can be turned off). What happens next i
 
 ## Breaks
 
-**Heads-up.** Ten seconds before a focus interval ends, a small glass card slides in under the menu-bar item. It reads "Break in 10 seconds" and shows the seconds counting down. It closes by itself after about 3 seconds. While it is up you can press **+5 min** to push the break back, or **Skip break**. It can be turned off.
+**Heads-up.** Ten seconds before a focus interval ends, a small glass card slides in under the menu-bar item. It reads "Break in 10 seconds" and counts down continuously, closing automatically once 2 seconds remain. While it is up you can press **+5 min** to push the break back, **Skip Break**, or dismiss it. It can be turned off.
 
 **Full-screen break.** When focus ends, the break takes over the screen: a full-screen glass layer over every display, with the break dial in the middle. This is the default. You can switch to a normal notification instead in Settings.
 
@@ -108,7 +73,7 @@ When an interval ends, a sound plays (it can be turned off). What happens next i
 
 **Build note.**
 - The full screen is a borderless window on each display, at a high window level and joining all Spaces, holding SwiftUI content with the glass effect (or a full-screen blur on older macOS).
-- The heads-up card is Ekagra's own small floating window, not a system notification, because system notifications can't be set to close after 3 seconds.
+- The heads-up card is Ekagra's own small floating window, not a system notification, because system notifications can't be timed to count down cleanly until 2 seconds remain.
 - The Notification break alert option uses `UNUserNotificationCenter`.
 
 ## Today
@@ -158,13 +123,13 @@ Android comes after the Mac; the iPhone app comes later. Each follows this spec,
 Clicking the item opens the panel. Right-click (or Control-click) opens a short menu instead, written the way the HIG asks for menus (title-style capitalization, no articles):
 
 - Read-only lines: Today (focus intervals and minutes) and the sync status.
-- Start / Pause / Resume, Skip Break (or Skip to Break), Restart Interval, and Add 5 Minutes while a delay is still allowed. These show their global shortcuts, not ⌘ keys: ⌘P would clash with the standard Print.
+- Start / Pause / Resume, Skip Break (or Skip to Break), Restart Interval, Reset Cycle (when past the start of round 1), and Add 5 Minutes while a delay is still allowed. These show their global shortcuts, not ⌘ keys: ⌘P would clash with the standard Print.
 - History… (⌘Y), Settings… (⌘,).
 - Quit Ekagra (⌘Q).
 
 ## Keyboard shortcuts
 
-Global shortcuts work while any app is in front. They use the system hot-key service, so Ekagra needs no Accessibility or Input Monitoring permission. Change them in Settings → Keyboard shortcuts (Apple Glass: the Shortcuts tab).
+Global shortcuts work while any app is in front. They use the system hot-key service, so Ekagra needs no Accessibility or Input Monitoring permission. Change them in Settings → Keyboard shortcuts.
 
 | Action | Default |
 |---|---|

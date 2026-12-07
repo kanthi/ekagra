@@ -25,7 +25,7 @@ final class SharedFixtureTests: XCTestCase {
 
         let s = try XCTUnwrap(a.settings)
         XCTAssertEqual([s.focusMinutes, s.shortBreakMinutes, s.longBreakMinutes, s.roundsBeforeLongBreak], [40, 8, 20, 3])
-        XCTAssertEqual(s.theme, .forest)
+        XCTAssertEqual(s.theme, .aura)
         let d = EkagraSettings()
         XCTAssertEqual(s.breakAlert, d.breakAlert)
         XCTAssertEqual(s.shortcuts, d.shortcuts)
@@ -34,7 +34,7 @@ final class SharedFixtureTests: XCTestCase {
         mine.setShortcut(nil, for: .toggle); mine.menuBarDisplay = .timeOnly; mine.soundName = "Ping"
         let adopted = mine.adopting(s)
         XCTAssertEqual(adopted.focusMinutes, 40)
-        XCTAssertEqual(adopted.theme, .forest)
+        XCTAssertEqual(adopted.theme, .aura)
         XCTAssertEqual(adopted.syncMethod, .off)
         XCTAssertEqual(adopted.breakAlert, .notification)
         XCTAssertEqual(adopted.shortcuts, mine.shortcuts)

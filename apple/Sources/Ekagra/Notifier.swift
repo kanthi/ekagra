@@ -47,9 +47,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func postBreakDue() {
-        let what = model.label.isEmpty ? "" : " on “\(model.label)”"
         post(id: "breakDue", title: "Focus done",
-             body: "\(model.settings.focusMinutes) minutes\(what). Your \(model.kind.title.lowercased()) is ready.")
+             body: "\(model.settings.focusMinutes) minutes. Your \(model.kind.title.lowercased()) is ready.")
     }
 
     func postBreakOver() {

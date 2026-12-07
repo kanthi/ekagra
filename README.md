@@ -5,9 +5,9 @@
 A Pomodoro timer for the Mac menu bar. It runs one interval at a time, keeps the remaining time in view, and gets you to actually take the break. Your history stays on your devices: no account, no server.
 
 <p align="center">
-  <img src="docs/screenshots/aurora-light-panel.jpg" width="340" alt="The panel in the Aurora Glass theme, light">
+  <img src="docs/screenshots/aura-light-panel.jpg" width="340" alt="The panel in Aura Liquid Glass, light">
   &nbsp;
-  <img src="docs/screenshots/aurora-dark-panel.jpg" width="340" alt="The panel in the Aurora Glass theme, dark">
+  <img src="docs/screenshots/aura-dark-panel.jpg" width="340" alt="The panel in Aura Liquid Glass, dark">
 </p>
 
 Status: `0.1.8` (`wip`). The macOS app runs end to end on macOS 14+ (universal Apple silicon and Intel).
@@ -16,51 +16,34 @@ Status: `0.1.8` (`wip`). The macOS app runs end to end on macOS 14+ (universal A
 
 - **Menu-bar timer & 3-state icon.** The menu-bar icon stays monochrome when idle/paused, shifts its center to subtle pastel tomato red during focus, and turns pastel green during breaks — optionally alongside the time left (`18:42`). Left-click toggles the glass panel open and closed (start/pause, skip, History, Settings); right-click opens the quick menu.
 - **Focus and breaks.** Focus 25 min, short break 5 min, long break 15 min after four focus intervals. All adjustable. Changes apply from the next interval.
-- **Breaks you take.** Ten seconds before focus ends, a heads-up card offers **+5 min** or **Skip Break**. Then a full-screen glass break covers every display. Esc hides it, and it never locks you out. You can delay a break at most twice in a row. If you prefer, breaks can be a plain notification instead.
+- **Breaks you take.** Ten seconds before focus ends, a heads-up card offers **+5 min** or **Skip Break**. Then a full-screen Liquid Glass break rises with an elastic swell wave across every display. Esc hides it, and it never locks you out. You can delay a break at most twice in a row. If you prefer, breaks can be a plain notification instead.
 - **Auto-start.** Breaks, and focus after a break, can start by themselves. Focus waits through a 5-second countdown you can cancel.
-- **Detailed history.** Explore **Today** (24-hour activity chart and session log), **Week** (7-day breakdown and trend), **Month** (30-day calendar heatmap), and **All** (6-month trend, lifetime totals, and streaks) — styled natively for every theme. Skipped intervals don't count; paused ones count the time that ran.
+- **Detailed history.** Explore **Today** (24-hour activity chart and session log), **Week** (7-day breakdown and trend), **Month** (30-day calendar heatmap), and **All** (6-month trend, lifetime totals, and streaks) — styled natively in Aura Prism Bento cards. Skipped intervals don't count; paused ones count the time that ran.
 - **Global shortcuts.** ⌃⌥Space start/pause, ⌃⌥E panel, ⌃⌥S skip. They can be changed, and need no Accessibility permission.
 - **Sync without an account.** Off by default. Folder sync works through any folder you choose (Google Drive, Dropbox, OneDrive, iCloud Drive…), and Export/Import makes a single backup file. iCloud is planned for the App Store build.
-- **Seven themes,** defaulting to **Aurora Glass**, each in light and dark with a consistent UI, glassy overlay scrollbars, and seven timer styles you can mix with any theme.
+- **Single Aura Liquid Glass aesthetic.** Prism Bento glass cards with System / Light / Dark modes, spectral **Halo Circle** countdown everywhere, glassy overlay scrollbars, pastel tomato red for focus, and pastel green for breaks.
 
 The full behaviour is in [docs/product.md](docs/product.md).
 
 ## Screens
 
-Shown in the default **Aurora Glass** theme in Light and Dark mode.
+Shown in the **Aura** (Prism Bento) design in Light and Dark mode.
 
 | | Light | Dark |
 |---|---|---|
-| **Panel** under the menu-bar item | <img src="docs/screenshots/aurora-light-panel.jpg" width="300"> | <img src="docs/screenshots/aurora-dark-panel.jpg" width="300"> |
-| **Right-click menu** | <img src="docs/screenshots/aurora-light-menu.jpg" width="280"> | <img src="docs/screenshots/aurora-dark-menu.jpg" width="280"> |
-| **Heads-up**, 10 s before the break | <img src="docs/screenshots/aurora-light-headsup.jpg" width="340"> | <img src="docs/screenshots/aurora-dark-headsup.jpg" width="340"> |
-| **Full-screen break** (card over the blurred desktop) | <img src="docs/screenshots/aurora-light-break.jpg" width="320"> | <img src="docs/screenshots/aurora-dark-break.jpg" width="320"> |
-| **Settings** | <img src="docs/screenshots/aurora-light-settings.jpg" width="340"> | <img src="docs/screenshots/aurora-dark-settings.jpg" width="340"> |
-| **History — Week** (Today / Week / Month / All) | <img src="docs/screenshots/aurora-light-history-week.jpg" width="340"> | <img src="docs/screenshots/aurora-dark-history-week.jpg" width="340"> |
-| **History — Month** (30-day heatmap & streaks) | <img src="docs/screenshots/aurora-light-history-month.jpg" width="340"> | <img src="docs/screenshots/aurora-dark-history-month.jpg" width="340"> |
+| **Panel** under the menu-bar item | <img src="docs/screenshots/aura-light-panel.jpg" width="300"> | <img src="docs/screenshots/aura-dark-panel.jpg" width="300"> |
+| **Right-click menu** | <img src="docs/screenshots/aura-light-menu.jpg" width="280"> | <img src="docs/screenshots/aura-dark-menu.jpg" width="280"> |
+| **Heads-up**, 10 s before the break | <img src="docs/screenshots/aura-light-headsup.jpg" width="340"> | <img src="docs/screenshots/aura-dark-headsup.jpg" width="340"> |
+| **Full-screen break** (card over the blurred desktop) | <img src="docs/screenshots/aura-light-break.jpg" width="320"> | <img src="docs/screenshots/aura-dark-break.jpg" width="320"> |
+| **Settings** | <img src="docs/screenshots/aura-light-settings.jpg" width="340"> | <img src="docs/screenshots/aura-dark-settings.jpg" width="340"> |
+| **History — Week** (Today / Week / Month / All) | <img src="docs/screenshots/aura-light-history-week.jpg" width="340"> | <img src="docs/screenshots/aura-dark-history-week.jpg" width="340"> |
+| **History — Month** (30-day heatmap & streaks) | <img src="docs/screenshots/aura-light-history-month.jpg" width="340"> | <img src="docs/screenshots/aura-dark-history-month.jpg" width="340"> |
 
-The whole break screen: [light](docs/screenshots/aurora-light-break-screen.jpg), [dark](docs/screenshots/aurora-dark-break-screen.jpg).
+The whole break screen: [light](docs/screenshots/aura-light-break-screen.jpg), [dark](docs/screenshots/aura-dark-break-screen.jpg).
 
-## Themes
+## Appearance
 
-Pick one in Settings → Look. **Aurora Glass** is the default. Each theme follows Light and Dark Mode unless you choose one yourself (Midnight is always dark). With Reduce Transparency on, glass turns solid. With Increase Contrast on, custom themes show as High Contrast.
-
-![Every theme's panel, light](docs/screenshots/themes-light.jpg)
-![Every theme's panel, dark](docs/screenshots/themes-dark.jpg)
-
-Left to right:
-
-| Theme | Feel | Timer |
-|---|---|---|
-| **Aurora Glass (default)** | Frosted navy glass lit from inside; coral focus, cyan breaks | Dot field |
-| Apple Glass | macOS's own Liquid Glass and system accent colour on the same unified layout | Ring |
-| Ink | Paper, no glow, no blur, SF Mono numerals | A thin bar |
-| Midnight | True black and one quiet amber (always dark) | A row of dim dots |
-| Forest | Moss and mist glass, Charter numerals | Falling leaves |
-| Porcelain | Milky frosted glass, raised pills, pastel glass beads, matching pill orb controls | Ring in a groove with a glass bead |
-| High Contrast | Solid colours, thick edges, bold type | 25 blocks, one per minute |
-
-The timer styles are Dots, Ring, Bar, Quiet dots, Leaves, Dial and Blocks. Each theme has its own default.
+Pick **System**, **Light**, or **Dark** in Settings → Appearance. With Reduce Transparency on, glass surfaces become opaque; with Increase Contrast on, Ekagra switches automatically to its high-contrast accessibility palette. Every view renders the same **Halo Circle** ring with translucent glass-glow controls — warm pastel tomato red during Focus and calm pastel green during Breaks.
 
 ## Editions
 
@@ -118,7 +101,7 @@ For isolated VM runs, the scripts in `apple/scripts/tart/` boot a [tart](https:/
 
 ```bash
 cd apple && ./scripts/tart/up.sh --window && ./scripts/tart/deploy.sh 60
-cd apple && ./scripts/tart/themes.sh aurora
+cd apple && ./scripts/tart/themes.sh aura
 cd apple && ./scripts/tart/down.sh
 ```
 

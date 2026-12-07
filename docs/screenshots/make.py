@@ -25,14 +25,6 @@ BOX = {"panel": (1150, 25, 1510, 560), "menu": (1170, 25, 1495, 530), "settings"
 W = {"panel": 540, "menu": 488, "settings": 620, "history": 620, "headsup": 600, "break": 600}
 for mode in ("light", "dark"):
     for s, box in BOX.items():
-        save(crop(shot(f"{mode}-aurora-{s}"), box), f"aurora-{mode}-{s}", W[s])
-    save(shot(f"{mode}-aurora-break"), f"aurora-{mode}-break-screen", 1280)
-
-# every theme's panel, one strip per mode
-themes = ["aurora", "appleGlass", "ink", "midnight", "forest", "porcelain", "highContrast"]
-for mode in ("light", "dark"):
-    tiles = [crop(shot(f"{mode}-{t}-panel"), BOX["panel"]).resize((360, 535), Image.LANCZOS) for t in themes]
-    strip = Image.new("RGB", (len(tiles) * 370 - 10, 535), (255, 255, 255) if mode == "light" else (20, 22, 26))
-    for i, im in enumerate(tiles): strip.paste(im, (i * 370, 0))
-    save(strip, f"themes-{mode}", 1800)
+        save(crop(shot(f"{mode}-aura-{s}"), box), f"aura-{mode}-{s}", W[s])
+    save(shot(f"{mode}-aura-break"), f"aura-{mode}-break-screen", 1280)
 print("written to", here)

@@ -26,7 +26,7 @@ class SharedFixtureTest {
 
         val s = a.settings!!
         assertEquals(listOf(40, 8, 20, 3), listOf(s.focusMinutes, s.shortBreakMinutes, s.longBreakMinutes, s.roundsBeforeLongBreak))
-        assertEquals(ThemeId.FOREST, s.theme)
+        assertEquals(ThemeId.AURA, s.theme)
         assertEquals(BreakAlert.NOTIFICATION, s.breakAlert)
 
         val mine = EkagraSettings(syncMethod = SyncMethod.OFF)
@@ -60,7 +60,7 @@ class SharedFixtureTest {
     @Test
     fun removedThemeFallsBackToDefault() {
         val s = EkagraArchive.json.decodeFromString(EkagraSettings.serializer(), """{"theme":"ghatika"}""")
-        assertEquals(ThemeId.AURORA, s.theme)
+        assertEquals(ThemeId.AURA, s.theme)
     }
 
     @Test

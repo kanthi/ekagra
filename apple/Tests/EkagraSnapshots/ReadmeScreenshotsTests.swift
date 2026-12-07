@@ -4,11 +4,10 @@ import SwiftUI
 import XCTest
 @testable import Ekagra
 
-/// Renders up-to-date README screenshots (Aurora Glass light & dark across every surface, plus the
-/// 7-theme gallery strips) off screen with real Ekagra components over a blurred scenic backdrop.
+/// Renders up-to-date Aura Prism Bento screenshots (Light & Dark across all 6 surfaces) off screen
+/// with real Ekagra components over a sunlit / dark studio backdrop.
 /// Run with:
 ///   EKAGRA_README_SHOTS_DIR=../docs/screenshots swift test --filter ReadmeScreenshotsTests
-/// Without the environment variable the test skips cleanly.
 @MainActor
 final class ReadmeScreenshotsTests: XCTestCase {
     func testRenderReadmeScreenshots() throws {
@@ -20,38 +19,35 @@ final class ReadmeScreenshotsTests: XCTestCase {
 
         for dark in [false, true] {
             let mode = dark ? "dark" : "light"
-            try save(FramedSurface(dark: dark, width: 392, height: 472) {
-                PanelSample(id: .aurora, dark: dark)
-            }, width: 540, to: out.appendingPathComponent("aurora-\(mode)-panel.jpg"))
+            try save(FramedSurface(dark: dark, width: 416, height: 544) {
+                PanelSample(dark: dark)
+            }, width: 540, to: out.appendingPathComponent("aura-\(mode)-panel.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 342, height: 556) {
-                MenuSample(id: .aurora, dark: dark)
-            }, width: 488, to: out.appendingPathComponent("aurora-\(mode)-menu.jpg"))
+            try save(FramedSurface(dark: dark, width: 346, height: 540) {
+                MenuSample(dark: dark)
+            }, width: 488, to: out.appendingPathComponent("aura-\(mode)-menu.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 432, height: 224) {
-                HeadsUpSample(id: .aurora, dark: dark)
-            }, width: 600, to: out.appendingPathComponent("aurora-\(mode)-headsup.jpg"))
+            try save(FramedSurface(dark: dark, width: 432, height: 220) {
+                HeadsUpSample(dark: dark)
+            }, width: 600, to: out.appendingPathComponent("aura-\(mode)-headsup.jpg"))
 
-            try save(BreakScreenSample(id: .aurora, dark: dark, size: CGSize(width: 620, height: 636)),
-                     width: 600, to: out.appendingPathComponent("aurora-\(mode)-break.jpg"))
+            try save(BreakScreenSample(dark: dark, size: CGSize(width: 560, height: 640)),
+                     width: 600, to: out.appendingPathComponent("aura-\(mode)-break.jpg"))
 
-            try save(BreakScreenSample(id: .aurora, dark: dark, size: CGSize(width: 1280, height: 800)),
-                     width: 1280, to: out.appendingPathComponent("aurora-\(mode)-break-screen.jpg"))
+            try save(BreakScreenSample(dark: dark, size: CGSize(width: 1280, height: 800)),
+                     width: 1280, to: out.appendingPathComponent("aura-\(mode)-break-screen.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 628, height: 816) {
-                SettingsSample(id: .aurora, dark: dark)
-            }, width: 640, to: out.appendingPathComponent("aurora-\(mode)-settings.jpg"))
+            try save(FramedSurface(dark: dark, width: 640, height: 800) {
+                SettingsSample(dark: dark)
+            }, width: 640, to: out.appendingPathComponent("aura-\(mode)-settings.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 628, height: 760) {
-                HistorySample(id: .aurora, dark: dark, range: .week)
-            }, width: 640, to: out.appendingPathComponent("aurora-\(mode)-history-week.jpg"))
+            try save(FramedSurface(dark: dark, width: 640, height: 760) {
+                HistorySample(dark: dark, range: .week)
+            }, width: 640, to: out.appendingPathComponent("aura-\(mode)-history-week.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 628, height: 760) {
-                HistorySample(id: .aurora, dark: dark, range: .month)
-            }, width: 640, to: out.appendingPathComponent("aurora-\(mode)-history-month.jpg"))
-
-            try save(ThemesStripSample(dark: dark),
-                     width: 1800, to: out.appendingPathComponent("themes-\(mode).jpg"))
+            try save(FramedSurface(dark: dark, width: 640, height: 760) {
+                HistorySample(dark: dark, range: .month)
+            }, width: 640, to: out.appendingPathComponent("aura-\(mode)-history-month.jpg"))
         }
     }
 
@@ -83,110 +79,55 @@ final class ReadmeScreenshotsTests: XCTestCase {
     }
 }
 
-// MARK: - Scenic macOS-style wallpaper backdrop (sharp behind window, blurred through glass cards)
+// MARK: - Studio Wallpaper Backdrop (Sunlit limestone light / smoked obsidian dark)
 
-private struct ScenicWallpaper: View {
+private struct StudioWallpaper: View {
     var dark: Bool
 
     var body: some View {
         Canvas { ctx, size in
             let w = size.width, h = size.height
-            let skyColors: [Color] = dark
-                ? [Color(hex: 0x0B1528), Color(hex: 0x1D2944), Color(hex: 0x52394D), Color(hex: 0xA8574A), Color(hex: 0x1A2133)]
-                : [Color(hex: 0x4E82B8), Color(hex: 0x89AED0), Color(hex: 0xDFB69C), Color(hex: 0xF3C59B), Color(hex: 0x5D7B9B)]
+            let baseColors: [Color] = dark
+                ? [Color(hex: 0x090B0F), Color(hex: 0x10141B), Color(hex: 0x0B0F14)]
+                : [Color(hex: 0xEFEAE4), Color(hex: 0xDDD6CD), Color(hex: 0xEDE9E4)]
             ctx.fill(
                 Path(CGRect(origin: .zero, size: size)),
                 with: .linearGradient(
-                    Gradient(stops: [
-                        .init(color: skyColors[0], location: 0.0),
-                        .init(color: skyColors[1], location: 0.32),
-                        .init(color: skyColors[2], location: 0.62),
-                        .init(color: skyColors[3], location: 0.78),
-                        .init(color: skyColors[4], location: 1.0),
-                    ]),
-                    startPoint: CGPoint(x: w * 0.2, y: 0),
-                    endPoint: CGPoint(x: w * 0.8, y: h)
+                    Gradient(colors: baseColors),
+                    startPoint: .zero,
+                    endPoint: CGPoint(x: w, y: h)
                 )
             )
-
-            // Warm sun / dusk bloom near horizon
-            let sunCenter = CGPoint(x: w * 0.72, y: h * 0.68)
+            // Soft pastel tomato accent glow
             ctx.fill(
                 Path(CGRect(origin: .zero, size: size)),
                 with: .radialGradient(
                     Gradient(colors: [
-                        (dark ? Color(hex: 0xFF8858) : Color(hex: 0xFFE2B8)).opacity(dark ? 0.42 : 0.58),
-                        (dark ? Color(hex: 0xC94F6D) : Color(hex: 0xF5A888)).opacity(dark ? 0.22 : 0.25),
-                        .clear
+                        Color(hex: 0xE87461).opacity(dark ? 0.20 : 0.16),
+                        .clear,
                     ]),
-                    center: sunCenter,
-                    startRadius: 0,
-                    endRadius: max(w, h) * 0.58
-                )
-            )
-
-            // Cool teal / indigo secondary atmospheric glow
-            let coolCenter = CGPoint(x: w * 0.22, y: h * 0.25)
-            ctx.fill(
-                Path(CGRect(origin: .zero, size: size)),
-                with: .radialGradient(
-                    Gradient(colors: [
-                        (dark ? Color(hex: 0x3574A8) : Color(hex: 0x9AD2EC)).opacity(dark ? 0.34 : 0.38),
-                        .clear
-                    ]),
-                    center: coolCenter,
+                    center: CGPoint(x: w * 0.22, y: h * 0.20),
                     startRadius: 0,
                     endRadius: max(w, h) * 0.52
                 )
             )
-
-            // Far ridge silhouette
-            var farRidge = Path()
-            farRidge.move(to: CGPoint(x: 0, y: h))
-            farRidge.addLine(to: CGPoint(x: 0, y: h * 0.70))
-            farRidge.addCurve(to: CGPoint(x: w * 0.45, y: h * 0.62),
-                              control1: CGPoint(x: w * 0.16, y: h * 0.60),
-                              control2: CGPoint(x: w * 0.30, y: h * 0.67))
-            farRidge.addCurve(to: CGPoint(x: w, y: h * 0.72),
-                              control1: CGPoint(x: w * 0.65, y: h * 0.56),
-                              control2: CGPoint(x: w * 0.84, y: h * 0.64))
-            farRidge.addLine(to: CGPoint(x: w, y: h))
-            farRidge.closeSubpath()
-            ctx.fill(farRidge, with: .linearGradient(
-                Gradient(colors: [
-                    dark ? Color(hex: 0x1F2B46).opacity(0.88) : Color(hex: 0x627D9E).opacity(0.62),
-                    dark ? Color(hex: 0x0E1525) : Color(hex: 0x3D5573).opacity(0.82),
-                ]),
-                startPoint: CGPoint(x: 0, y: h * 0.58),
-                endPoint: CGPoint(x: 0, y: h)
-            ))
-
-            // Near ridge / headland
-            var nearRidge = Path()
-            nearRidge.move(to: CGPoint(x: 0, y: h))
-            nearRidge.addLine(to: CGPoint(x: 0, y: h * 0.82))
-            nearRidge.addCurve(to: CGPoint(x: w * 0.52, y: h * 0.77),
-                               control1: CGPoint(x: w * 0.20, y: h * 0.74),
-                               control2: CGPoint(x: w * 0.38, y: h * 0.82))
-            nearRidge.addCurve(to: CGPoint(x: w, y: h * 0.80),
-                               control1: CGPoint(x: w * 0.72, y: h * 0.71),
-                               control2: CGPoint(x: w * 0.86, y: h * 0.77))
-            nearRidge.addLine(to: CGPoint(x: w, y: h))
-            nearRidge.closeSubpath()
-            ctx.fill(nearRidge, with: .linearGradient(
-                Gradient(colors: [
-                    dark ? Color(hex: 0x131A2C) : Color(hex: 0x384E68).opacity(0.85),
-                    dark ? Color(hex: 0x090C16) : Color(hex: 0x223247),
-                ]),
-                startPoint: CGPoint(x: 0, y: h * 0.72),
-                endPoint: CGPoint(x: 0, y: h)
-            ))
+            // Soft pastel green accent glow
+            ctx.fill(
+                Path(CGRect(origin: .zero, size: size)),
+                with: .radialGradient(
+                    Gradient(colors: [
+                        Color(hex: 0x4EB987).opacity(dark ? 0.18 : 0.20),
+                        .clear,
+                    ]),
+                    center: CGPoint(x: w * 0.84, y: h * 0.82),
+                    startRadius: 0,
+                    endRadius: max(w, h) * 0.56
+                )
+            )
         }
     }
 }
 
-/// Frames a surface over the wallpaper, supplying a genuinely blurred backdrop slice behind its card
-/// so frosted glass themes (Aurora, Apple Glass, Forest, Porcelain) render with realistic refraction.
 private struct FramedSurface<Content: View>: View {
     var dark: Bool
     var width: CGFloat
@@ -195,7 +136,7 @@ private struct FramedSurface<Content: View>: View {
 
     var body: some View {
         ZStack {
-            ScenicWallpaper(dark: dark)
+            StudioWallpaper(dark: dark)
             content
         }
         .frame(width: width, height: height)
@@ -203,25 +144,18 @@ private struct FramedSurface<Content: View>: View {
     }
 }
 
-/// Behind-card frosted blur simulation that sits cleanly beneath `ThemeCard` when rendering off screen.
 private struct GlassWallpaperUnderlay: View {
     var dark: Bool
     var radius: CGFloat
-    var theme: Theme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: min(radius, theme.radius), style: .continuous)
-        if case .solid = theme.surface {
-            EmptyView()
-        } else {
-            ScenicWallpaper(dark: dark)
-                .blur(radius: 26)
-                .clipShape(shape)
-        }
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        StudioWallpaper(dark: dark)
+            .blur(radius: 26)
+            .clipShape(shape)
     }
 }
 
-/// Authentic macOS concentric window traffic lights aligned inside the 52 pt unified titlebar.
 private struct TrafficLightsOverlay: View {
     var minimizable: Bool
     var dark: Bool
@@ -246,58 +180,74 @@ private struct TrafficLightsOverlay: View {
     }
 }
 
-// MARK: - Surface samples built from the real Ekagra components
+// MARK: - Surface samples built from real Aura Prism Bento components
 
 private struct PanelSample: View {
-    var id: ThemeID
     var dark: Bool
-    var roundText: String = "2 of 4"
-    var fraction: Double = 0.74
-    var seconds: TimeInterval = 18 * 60 + 42
 
     var body: some View {
-        let t = Theme.make(id, dark: dark, timer: nil)
+        let t = Theme.make(dark: dark)
         let accent = t.focus
-        VStack(spacing: 16) {
-            Pill(text: "Focus · \(roundText)", dot: accent)
-            TimerBlock(fraction: fraction, accent: accent, seconds: seconds, clockSize: 64)
-            HStack(spacing: 8) {
-                Button {} label: { Text("Pause") }
-                    .themedButton(.orbGlass(accent))
-                Button {} label: { Image(systemName: t.porcelain ? "forward" : "forward.fill") }
-                    .themedButton(.glass, fill: false, iconOnly: true)
-            }
+        VStack(spacing: 12) {
             HStack {
-                Text("Space pauses · +5 min in the menu")
+                Pill(text: "Focus · 2 of 4", dot: accent)
                 Spacer()
-                Image(systemName: "chart.bar.fill")
-                Image(systemName: "gearshape")
+                Text("Space").font(.system(size: 11, weight: .medium)).foregroundStyle(t.muted)
             }
-            .font(.system(size: 12))
-            .foregroundStyle(t.muted)
-            .padding(.horizontal, 8)
+
+            TimerBlock(fraction: 0.74, accent: accent, seconds: 18 * 60 + 42, clockSize: 56)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background { PrismBentoSurface(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), isBreak: false) }
+
+            HStack(spacing: 8) {
+                Button {} label: { Image(systemName: "arrow.counterclockwise") }
+                    .themedButton(.glass, height: 42, fill: false, iconOnly: true)
+                Button {} label: {
+                    HStack(spacing: 8) {
+                        ZStack {
+                            Circle().fill(accent.opacity(0.24)).overlay(Circle().strokeBorder(accent, lineWidth: 1))
+                            Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold))
+                        }.frame(width: 21, height: 21)
+                        Text("Pause")
+                        Image(systemName: "chevron.right").font(.system(size: 10.5, weight: .semibold)).opacity(0.55)
+                    }
+                }.themedButton(.orbGlass(accent), height: 42)
+                Button {} label: { Image(systemName: "forward.fill") }
+                    .themedButton(.glass, height: 42, fill: false, iconOnly: true)
+            }
+
+            HStack {
+                Text("+5m").font(.system(size: 11, weight: .semibold)).padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(t.bentoBg, in: Capsule()).overlay(Capsule().strokeBorder(t.rim2, lineWidth: 1))
+                Text("Space pauses").font(.system(size: 11.5)).foregroundStyle(t.muted)
+                Spacer()
+                Button {} label: { Image(systemName: "chart.bar.fill").font(.system(size: 11.5)) }
+                    .themedButton(.glass, height: 28, fill: false, iconOnly: true)
+                Button {} label: { Image(systemName: "gearshape").font(.system(size: 11.5)) }
+                    .themedButton(.glass, height: 28, fill: false, iconOnly: true)
+            }
         }
-        .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 16)
-        .frame(width: 340)
-        .themeCard(glow: accent)
-        .background(GlassWallpaperUnderlay(dark: dark, radius: 38, theme: t))
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
+        .frame(width: 344)
+        .themeCard(glow: accent, radius: 32)
+        .background(GlassWallpaperUnderlay(dark: dark, radius: 32))
         .environment(\.theme, t)
-        .environment(\.porcelainBackdrop, false)
+        .environment(\.liveWindowBlur, false)
         .environment(\.colorScheme, t.scheme)
         .tint(t.controlColor)
     }
 }
 
 private struct MenuSample: View {
-    var id: ThemeID
     var dark: Bool
 
     var body: some View {
-        let t = Theme.make(id, dark: dark, timer: nil)
+        let t = Theme.make(dark: dark)
         let accent = t.focus
         let lines: [(title: String, trailing: String, muted: Bool, selected: Bool, sep: Bool)] = [
-            ("Today · 3 focus · 1 h 15 min", "", true, false, false),
-            ("Off · on this Mac", "", true, false, true),
+            ("Today · 4 focus · 1 h 40 min", "", true, false, false),
+            ("Sync off · on this Mac", "", true, false, true),
             ("Pause", "⌃⌥Space", false, true, false),
             ("Skip to Break", "⌃⌥S", false, false, false),
             ("Restart Interval", "", false, false, false),
@@ -308,241 +258,221 @@ private struct MenuSample: View {
         ]
 
         VStack(alignment: .leading, spacing: 2) {
-            VStack(alignment: .leading, spacing: 6) {
-                Pill(text: "Focus · 2 of 4", dot: accent)
-                ClockText(seconds: 18 * 60 + 42, size: 34, accent: accent, suffix: " left")
-                TimerGraphic(style: t.timer.strip, fraction: 0.74, accent: accent, small: true)
-                    .frame(height: 22)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Circle().fill(accent).frame(width: 6.5, height: 6.5)
+                        Text("Focus · 2 of 4").font(.system(size: 11.5, weight: .medium)).foregroundStyle(t.muted)
+                    }
+                    ClockText(seconds: 18 * 60 + 42, size: 26, accent: accent, suffix: " left")
+                }
+                Spacer(minLength: 4)
+                HaloCircle(fraction: 0.74, accent: accent, compact: true).frame(width: 44, height: 44)
             }
-            .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 6)
-            Rectangle().fill(t.rim2).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 5)
+            .padding(12)
+            .background { PrismBentoSurface(shape: RoundedRectangle(cornerRadius: 18, style: .continuous), isBreak: false) }
+            .padding(.bottom, 4)
 
             ForEach(lines.indices, id: \.self) { i in
                 let line = lines[i]
+                let rowShape = RoundedRectangle(cornerRadius: 11, style: .continuous)
                 HStack {
                     Text(line.title)
-                    Spacer(minLength: 16)
+                    Spacer(minLength: 14)
                     Text(line.trailing)
-                        .font(.system(size: 12))
-                        .foregroundStyle(line.selected ? t.selectedFg.opacity(0.75) : t.muted)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(line.selected ? t.ctaInk(for: accent).opacity(0.78) : t.muted)
                 }
-                .font(.system(size: line.muted ? 13 : 14))
-                .foregroundStyle(line.selected ? t.selectedFg : (line.muted ? t.muted : t.fg))
-                .padding(.horizontal, 12).padding(.vertical, 7)
+                .font(.system(size: line.muted ? 12 : 13, weight: line.selected ? .medium : .regular))
+                .foregroundStyle(line.selected ? t.ctaInk(for: accent) : (line.muted ? t.muted : t.fg))
+                .padding(.horizontal, 10).padding(.vertical, 6.5)
                 .background {
                     if line.selected {
-                        let shape = RoundedRectangle(cornerRadius: min(12, t.tileRadius), style: .continuous)
-                        if t.porcelain { Color.clear.porcelainRaised(shape, t, lift: 0.5) } else { shape.fill(t.row) }
+                        ZStack {
+                            rowShape.fill(accent.opacity(t.dark ? 0.24 : 0.18))
+                            rowShape.fill(Color.white.opacity(t.dark ? 0.06 : 0.22))
+                        }
+                        .overlay(rowShape.strokeBorder(accent.opacity(t.dark ? 0.56 : 0.52), lineWidth: 1))
                     }
                 }
                 if line.sep {
-                    Rectangle().fill(t.rim2).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 5)
+                    Rectangle().fill(t.divider).frame(height: 1).padding(.horizontal, 8).padding(.vertical, 4)
                 }
             }
         }
         .padding(10)
-        .frame(width: 290)
-        .themeCard(glow: accent, radius: 26, glowY: 0.12)
-        .background(GlassWallpaperUnderlay(dark: dark, radius: 26, theme: t))
+        .frame(width: 288)
+        .themeCard(glow: accent, radius: 26, glowY: 0.14)
+        .background(GlassWallpaperUnderlay(dark: dark, radius: 26))
         .environment(\.theme, t)
-        .environment(\.porcelainBackdrop, false)
+        .environment(\.liveWindowBlur, false)
         .environment(\.colorScheme, t.scheme)
         .tint(t.controlColor)
     }
 }
 
 private struct HeadsUpSample: View {
-    var id: ThemeID
     var dark: Bool
 
     var body: some View {
-        let t = Theme.make(id, dark: dark, timer: nil)
-        VStack(spacing: 10) {
+        let t = Theme.make(dark: dark)
+        VStack(spacing: 12) {
             HStack(spacing: 14) {
-                (Text("0") + Text(":08").foregroundColor(t.dim))
-                    .font(t.num(40)).tracking(-1.5).monospacedDigit().foregroundStyle(t.fg).themeNumerals(t.focus)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Break in 8 seconds").font(.system(size: 15, weight: .medium)).foregroundStyle(t.fg)
-                    Text("Wrapping up focus").font(.system(size: 13)).foregroundStyle(t.muted).lineLimit(1)
+                ZStack {
+                    HaloCircle(fraction: 0.8, accent: t.focus, compact: true).frame(width: 58, height: 58)
+                    (Text("0") + Text(":08").foregroundColor(t.dim))
+                        .font(t.num(12.5)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: 36).foregroundStyle(t.fg)
                 }
-                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Break in 8 seconds").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(t.fg)
+                    Text("Wrapping up focus").font(.system(size: 12.5)).foregroundStyle(t.muted).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Button {} label: { Image(systemName: "xmark").font(.system(size: 10.5, weight: .semibold)) }
+                    .themedButton(.glass, height: 26, fill: false, iconOnly: true)
             }
-            DotCount(total: 10, lit: 8, color: t.focus).padding(.horizontal, 4)
             HStack(spacing: 8) {
-                Button {} label: { Text("+5 min") }.themedButton(.glass, height: 34)
+                Button {} label: { Text("+5 min") }.themedButton(.primary(t.focus), height: 34)
                 Button {} label: { Text("Skip Break") }.themedButton(.glass, height: 34)
             }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(t.track)
-                    Capsule().fill(t.fg.opacity(0.55)).frame(width: g.size.width * 0.68)
+                    Capsule().fill(LinearGradient(colors: [t.focus, t.focusHi], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: g.size.width * 0.65)
                 }
             }
-            .frame(height: 2)
+            .frame(height: 2.5)
         }
         .padding(14)
-        .frame(width: 380)
-        .themeCard(glow: t.focus, radius: 30, glowY: 0.62)
-        .background(GlassWallpaperUnderlay(dark: dark, radius: 30, theme: t))
+        .frame(width: 372)
+        .themeCard(glow: t.focus, radius: 28, glowY: 0.55)
+        .background(GlassWallpaperUnderlay(dark: dark, radius: 28))
         .environment(\.theme, t)
-        .environment(\.porcelainBackdrop, false)
+        .environment(\.liveWindowBlur, false)
         .environment(\.colorScheme, t.scheme)
         .tint(t.controlColor)
     }
 }
 
 private struct BreakScreenSample: View {
-    var id: ThemeID
     var dark: Bool
     var size: CGSize
 
     var body: some View {
-        let t = Theme.make(id, dark: dark, timer: nil)
+        let t = Theme.make(dark: dark)
         let glow = t.brk
         ZStack {
-            ScenicWallpaper(dark: dark)
-                .blur(radius: 30)
+            StudioWallpaper(dark: dark)
+                .blur(radius: 26)
                 .scaleEffect(1.06)
             t.veil
             VStack(spacing: 16) {
                 Pill(text: "Short Break · round 2 of 4", dot: glow)
-                Text("On a break").font(.system(size: 30, weight: .medium)).tracking(-0.5).foregroundStyle(t.fg)
-                TimerBlock(fraction: 0.72, accent: glow, seconds: 3 * 60 + 36, clockSize: 92, scale: 1.15)
-                HStack(spacing: 6) {
-                    FrostTile(cool: true) {
-                        TileText(key: "Ends at", value: Text("2:38 PM"), note: "look away from the screen")
-                    }
-                    FrostTile(flip: true, cool: true) {
-                        TileText(key: "Then", value: Num.value("25", unit: " min", dim: t.dim), note: "focus")
-                    }
+                VStack(spacing: 5) {
+                    Text("On a break").font(.system(size: 28, weight: .semibold)).tracking(-0.5).foregroundStyle(t.fg)
+                    Text("Look away from the screen and let your eyes rest.")
+                        .font(.system(size: 13.5)).foregroundStyle(t.muted)
                 }
+                TimerBlock(fraction: 0.72, accent: glow, seconds: 3 * 60 + 36, clockSize: 72, scale: 1.05)
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .background { PrismBentoSurface(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), isBreak: true) }
                 HStack(spacing: 8) {
-                    Button {} label: { Text("End Break Early") }.themedButton(.primary(glow))
-                    Button {} label: { Text("Skip Break") }.themedButton(.glass)
+                    Button {} label: { Text("End Break Early") }.themedButton(.glass, height: 42)
+                    Button {} label: { Text("Hide") }.themedButton(.primary(glow), height: 42)
                 }
-                Text("Esc hides this screen · break keeps running in the menu bar")
-                    .font(.system(size: 12)).foregroundStyle(t.muted)
+                Text("Esc hides this screen. The break keeps running in the menu bar.")
+                    .font(.system(size: 11.5)).foregroundStyle(t.muted)
             }
-            .padding(.horizontal, 18).padding(.top, 26).padding(.bottom, 18)
-            .frame(width: 520)
-            .themeCard(glow: glow)
+            .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 18)
+            .frame(width: 484)
+            .themeCard(glow: glow, radius: 34)
         }
         .frame(width: size.width, height: size.height)
         .clipped()
         .environment(\.theme, t)
-        .environment(\.porcelainBackdrop, false)
+        .environment(\.liveWindowBlur, false)
         .environment(\.colorScheme, t.scheme)
         .tint(t.controlColor)
     }
 }
 
 private struct SettingsSample: View {
-    var id: ThemeID
     var dark: Bool
 
     var body: some View {
-        let t = Theme.make(id, dark: dark, timer: nil)
+        let t = Theme.make(dark: dark)
         let shape = RoundedRectangle(cornerRadius: min(22, t.radius), style: .continuous)
         VStack(spacing: 0) {
             WindowTitleHeader(title: "Settings")
-            Rectangle().fill(t.rim2.opacity(0.65)).frame(height: 1)
+            Rectangle().fill(t.divider).frame(height: 1)
 
-            Color.clear
-                .overlay(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        GroupHeading(text: "Look")
-                        Well {
-                            WellRow(divider: false) {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    Text("Theme")
-                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                                        ForEach(ThemeID.allCases, id: \.self) { tid in
-                                            ThemeSwatch(id: tid, selected: tid == id) {}
-                                        }
-                                    }
-                                }
+            VStack(alignment: .leading, spacing: 10) {
+                GroupHeading(text: "Appearance")
+                Well {
+                    WellRow(divider: false) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Color mode")
+                                Text("Single Aura theme · Halo Circle").font(.system(size: 12)).foregroundStyle(t.muted)
                             }
-                            WellRow {
-                                HStack {
-                                    Text("Appearance")
-                                    Spacer()
-                                    ChipPicker(selection: .constant(dark ? AppearanceChoice.dark : .light),
-                                               options: [(AppearanceChoice.system, "System"), (.light, "Light"), (.dark, "Dark")])
-                                }
-                            }
-                            WellRow {
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack {
-                                        Text("Timer style")
-                                        Spacer()
-                                        Text(id.defaultTimer.title).foregroundStyle(t.muted)
-                                    }
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], spacing: 6) {
-                                        styleChip("Default", selected: true, t: t)
-                                        ForEach(TimerStyle.allCases, id: \.self) { s in
-                                            styleChip(s.title, selected: false, t: t)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        GroupHeading(text: "Intervals")
-                        Well {
-                            stepRow("Focus", 25, 5...60, 5, "min", first: true)
-                            stepRow("Short break", 5, 1...15, 1, "min")
-                            stepRow("Long break", 15, 5...40, 5, "min")
-                            stepRow("Long break after", 4, 2...8, 1, "focus")
-                        }
-                        Text("Changes apply to the next interval, not the one that's running.")
-                            .font(.system(size: 12)).foregroundStyle(t.muted).padding(.horizontal, 8)
-
-                        GroupHeading(text: "Breaks")
-                        Well {
-                            WellRow(divider: false) {
-                                HStack {
-                                    Text("Break alert")
-                                    Spacer()
-                                    ChipPicker(selection: .constant(BreakAlert.fullScreen),
-                                               options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
-                                }
-                            }
+                            Spacer()
+                            ChipPicker(selection: .constant(dark ? AppearanceChoice.dark : .light),
+                                       options: [(AppearanceChoice.system, "System"), (.light, "Light"), (.dark, "Dark")])
                         }
                     }
-                    .font(.system(size: 14))
-                    .foregroundStyle(t.fg)
-                    .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 18)
                 }
-                .overlay(alignment: .topTrailing) {
-                    // Subtle glassy overlay scrollbar thumb matching GlassScroller
-                    Capsule()
-                        .fill(LinearGradient(colors: [Color.white.opacity(0.24), Color.white.opacity(0.13)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 0.75))
-                        .frame(width: 5.5, height: 180)
-                        .padding(.trailing, 4)
-                        .padding(.top, 8)
+
+                GroupHeading(text: "Intervals")
+                Well {
+                    stepRow("Focus", 25, 5...60, 5, "min", first: true)
+                    stepRow("Short break", 5, 1...15, 1, "min")
+                    stepRow("Long break", 15, 5...40, 5, "min")
+                    stepRow("Long break after", 4, 2...8, 1, "focus")
                 }
-                .clipped()
+
+                GroupHeading(text: "Breaks")
+                Well {
+                    WellRow(divider: false) {
+                        HStack {
+                            Text("Break alert")
+                            Spacer()
+                            ChipPicker(selection: .constant(BreakAlert.fullScreen),
+                                       options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
+                        }
+                    }
+                    WellRow { Toggle("Heads-up 10 seconds before", isOn: .constant(true)).toggleStyle(ThemeSwitch()) }
+                    WellRow { Toggle("Start breaks automatically", isOn: .constant(false)).toggleStyle(ThemeSwitch()) }
+                    WellRow { Toggle("Start focus automatically", isOn: .constant(false)).toggleStyle(ThemeSwitch()) }
+                }
+
+                GroupHeading(text: "Menu bar")
+                Well {
+                    WellRow(divider: false) {
+                        HStack {
+                            Text("Show")
+                            Spacer()
+                            ChipPicker(selection: .constant(MenuBarDisplay.glyphAndTime),
+                                       options: [(MenuBarDisplay.glyphAndTime, "Icon and time"), (.glyphOnly, "Icon"), (.timeOnly, "Time")])
+                        }
+                    }
+                }
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(t.fg)
+            .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 18)
+            Spacer(minLength: 0)
         }
-        .frame(width: 580, height: 768)
+        .frame(width: 580, height: 740)
         .themeCard(glow: t.focus, radius: 22, glowY: 0.3, shadow: false)
-        .background(GlassWallpaperUnderlay(dark: dark, radius: 22, theme: t))
+        .background(GlassWallpaperUnderlay(dark: dark, radius: 22))
         .overlay(alignment: .topLeading) { TrafficLightsOverlay(minimizable: false, dark: dark) }
         .clipShape(shape)
-        .shadow(color: .black.opacity(dark ? 0.55 : 0.25), radius: 22, y: 12)
+        .shadow(color: .black.opacity(dark ? 0.55 : 0.22), radius: 22, y: 12)
         .environment(\.theme, t)
-        .environment(\.porcelainBackdrop, false)
+        .environment(\.liveWindowBlur, false)
         .environment(\.colorScheme, t.scheme)
         .tint(t.controlColor)
-    }
-
-    private func styleChip(_ title: String, selected: Bool, t: Theme) -> some View {
-        Text(title).font(.system(size: 12, weight: .medium)).lineLimit(1)
-            .frame(maxWidth: .infinity).padding(.vertical, 6)
-            .foregroundStyle(selected ? t.selectedFg : t.fg)
-            .background(selected ? t.row : t.glass, in: Capsule())
-            .overlay(Capsule().strokeBorder(selected ? t.controlColor : t.rim2, lineWidth: 1))
     }
 
     private func stepRow(_ title: String, _ value: Int, _ range: ClosedRange<Int>, _ step: Int, _ unit: String, first: Bool = false) -> some View {
@@ -557,7 +487,6 @@ private struct SettingsSample: View {
 }
 
 private struct HistorySample: View {
-    var id: ThemeID
     var dark: Bool
     var range: HistoryRange
 
@@ -579,7 +508,7 @@ private struct HistorySample: View {
     }
 
     var body: some View {
-        let t = Theme.make(id, dark: dark, timer: nil)
+        let t = Theme.make(dark: dark)
         let shape = RoundedRectangle(cornerRadius: min(22, t.radius), style: .continuous)
         let allDays = Self.demoDays
         let weekDays = Array(allDays.suffix(7))
@@ -588,7 +517,7 @@ private struct HistorySample: View {
 
         VStack(spacing: 0) {
             WindowTitleHeader(title: "History")
-            Rectangle().fill(t.rim2.opacity(0.65)).frame(height: 1)
+            Rectangle().fill(t.divider).frame(height: 1)
 
             VStack(spacing: 12) {
                 ChipPicker(selection: .constant(range),
@@ -609,14 +538,14 @@ private struct HistorySample: View {
             .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 20)
             Spacer(minLength: 0)
         }
-        .frame(width: 580, height: 712)
+        .frame(width: 580, height: 700)
         .themeCard(glow: t.focus, radius: 22, glowY: 0.45, shadow: false)
-        .background(GlassWallpaperUnderlay(dark: dark, radius: 22, theme: t))
+        .background(GlassWallpaperUnderlay(dark: dark, radius: 22))
         .overlay(alignment: .topLeading) { TrafficLightsOverlay(minimizable: true, dark: dark) }
         .clipShape(shape)
-        .shadow(color: .black.opacity(dark ? 0.55 : 0.25), radius: 22, y: 12)
+        .shadow(color: .black.opacity(dark ? 0.55 : 0.22), radius: 22, y: 12)
         .environment(\.theme, t)
-        .environment(\.porcelainBackdrop, false)
+        .environment(\.liveWindowBlur, false)
         .environment(\.colorScheme, t.scheme)
         .tint(t.controlColor)
     }
@@ -639,8 +568,7 @@ private struct HistorySample: View {
                  trend: s.trend, subtitle: "Last 7 days", minutes: s.totalMinutes, t: t)
             Well {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(t.chart == .dots ? "Each dot is 10 minutes of focus" : "Minutes of focus per day")
-                        .font(.system(size: 12, weight: .medium)).foregroundStyle(t.muted)
+                    Text("Minutes of focus per day").font(.system(size: 12, weight: .medium)).foregroundStyle(t.muted)
                     WeekChart(days: days).frame(height: 134)
                     HStack(spacing: 0) {
                         ForEach(Array(days.enumerated()), id: \.offset) { i, d in
@@ -709,22 +637,5 @@ private struct HistorySample: View {
                 }
             }
         }
-    }
-}
-
-private struct ThemesStripSample: View {
-    var dark: Bool
-
-    var body: some View {
-        HStack(spacing: 14) {
-            ForEach(ThemeID.allCases, id: \.self) { id in
-                FramedSurface(dark: dark, width: 372, height: 452) {
-                    PanelSample(id: id, dark: dark)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-        }
-        .padding(14)
-        .background(dark ? Color(hex: 0x101319) : Color(hex: 0xEEF2F7))
     }
 }

@@ -21,13 +21,7 @@ enum class BreakAlert {
 
 @Serializable
 enum class ThemeId {
-    @SerialName("aurora") AURORA,
-    @SerialName("appleGlass") APPLE_GLASS,
-    @SerialName("ink") INK,
-    @SerialName("midnight") MIDNIGHT,
-    @SerialName("forest") FOREST,
-    @SerialName("porcelain") PORCELAIN,
-    @SerialName("highContrast") HIGH_CONTRAST,
+    @SerialName("aura") AURA,
 }
 
 @Serializable
@@ -55,7 +49,7 @@ data class EkagraSettings(
     val playSound: Boolean = true,
     /** How this device syncs. Never taken from another device's settings. */
     val syncMethod: SyncMethod = SyncMethod.OFF,
-    val theme: ThemeId = ThemeId.AURORA,
+    val theme: ThemeId = ThemeId.AURA,
     val appearance: AppearanceChoice = AppearanceChoice.SYSTEM,
 ) {
     /** Same limits as the Mac. */
