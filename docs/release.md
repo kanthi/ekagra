@@ -79,7 +79,7 @@ Checked against the Human Interface Guidelines (The menu bar → Menu bar extras
 | "Display a menu — not a popover", unless the feature is too complex for a menu | Deliberate exception: a click opens the panel (timer graphic, label field, Today strip). A right-click opens a real menu with every command. |
 | Don't rely on the menu bar extra being visible: the system can hide it | Opening Ekagra again from Finder, Spotlight or Launchpad shows Settings. The global shortcut ⌃⌥E opens the panel. |
 | Let people decide whether the extra is in the menu bar | It's a menu-bar-only app, so the extra is the app. People can Quit from its menu. If the extra is hidden, opening the app again still reaches it (row above). |
-| Increase Contrast: provide a higher-contrast scheme | With Increase Contrast on, the custom themes show as High Contrast. Apple Glass uses system materials and colours, which adapt by themselves. |
+| Increase Contrast: provide a higher-contrast scheme | With Increase Contrast on, themes automatically switch to High Contrast while preserving the saved theme choice. |
 | Reduce Transparency | Glass surfaces become solid. |
 | Reduce Motion | Only short fades are used, which Apple lists as the alternative to motion. There's no zooming, sliding or repeating animation. |
 | Don't convey information with colour alone | Focus and break differ in glyph, label ("Focus" / "Short break") and colour. |
@@ -105,7 +105,7 @@ Pages checked: Settings, Menus, Buttons, Windows, Panels, Popovers, Alerts, Noti
 | Standard macOS menu bar & shortcuts when windows are open | Fixed (2026-11-25): full `Ekagra`, `Edit`, and `Window` menus with `⌘,`, `⌘Y`, `⌘W`, `⌘M`, `⌘H`, `⌘Q`, and Edit responder shortcuts. Dock icon appears while Settings/History is open and hides again when closed. |
 | Concentric traffic lights (Close / Minimize / Zoom) & non-scrolling titlebar | Fixed (2026-11-25): Settings and History use `.unified` `NSToolbar` (52 pt titlebar) so traffic lights sit concentrically inside the rounded window corners, aligned with the centered window title above scrolled content. |
 | Dim the Settings window's minimize and zoom buttons | Fixed: Settings dims Minimize & Zoom (resizable vertically within `540×480`…`640×1000`); History dims Zoom. Both remember their window position via `setFrameAutosaveName`. |
-| Consistent UI across themes | Fixed (2026-11-25): Apple Glass uses the same unified Settings, History, Panel, and Menu layout as every other theme, restyling live in place with Liquid Glass materials and system colours. |
+| Consistent UI across themes | Fixed (2026-11-25): Glass uses the same unified Settings, History, Panel, and Menu layout as every other theme, restyling live in place with smoked studio glass materials. |
 | Respect system settings; don't duplicate them | Deliberate exception: Appearance (System / Light / Dark) is per app, because some themes are designed for one mode. It defaults to System. |
 | Menus: title-style capitalization, no articles | Fixed: "Skip to Break", "Restart Interval", "Add 5 Minutes". |
 | Menus: icons for all items in a group or none | Fixed. Read-only lines (Today, sync) form their own group without icons. |

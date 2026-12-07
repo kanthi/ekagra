@@ -58,7 +58,7 @@ These are for the VM scripts, and work only when the app is launched with `EKAGR
 - `EKAGRA_SECONDS_PER_MINUTE=1`: a "minute" lasts 1 second, so a 25-minute focus takes 25 s.
 - `EKAGRA_SUPPORT_DIR=name`: history folder name inside the app's Application Support (the sandbox keeps it in the container).
 - `EKAGRA_AUTOSTART=1`: starts a focus interval at launch.
-- URL commands: `ekagra://panel`, `menu`, `settings`, `history`, `close-windows`, `start`, `pause`, `start-break`, `start-focus`, `skip`, `delay`, `end-break`, `hide-break`, `headsup` and `quit`. Theme switches: `ekagra://theme/<id>` (`aurora`, `appleGlass`, `ink`, `midnight`, `forest`, `porcelain`, `highContrast`), `ekagra://appearance/<system|light|dark>` and `ekagra://timer/<style|default>`.
+- URL commands: `ekagra://panel`, `menu`, `settings`, `history`, `close-windows`, `start`, `pause`, `start-break`, `start-focus`, `skip`, `delay`, `end-break`, `hide-break`, `headsup` and `quit`. Theme switches: `ekagra://theme/<id>` (`aurora`, `glass`, `ink`, `midnight`, `forest`, `porcelain`, `highContrast`), `ekagra://appearance/<system|light|dark>` and `ekagra://timer/<style|default>`.
 
 ## App icon
 

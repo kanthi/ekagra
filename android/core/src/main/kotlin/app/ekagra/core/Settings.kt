@@ -1,7 +1,12 @@
 package app.ekagra.core
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /** How history and settings move between devices. Same values as the Mac's `SyncMethod`. */
 @Serializable
@@ -19,15 +24,31 @@ enum class BreakAlert {
     @SerialName("notification") NOTIFICATION,
 }
 
-@Serializable
-enum class ThemeId {
-    @SerialName("aurora") AURORA,
-    @SerialName("appleGlass") APPLE_GLASS,
-    @SerialName("ink") INK,
-    @SerialName("midnight") MIDNIGHT,
-    @SerialName("forest") FOREST,
-    @SerialName("porcelain") PORCELAIN,
-    @SerialName("highContrast") HIGH_CONTRAST,
+/** Accepts current `"glass"` and legacy `"appleGlass"` sync identifiers, falling back to AURORA on unknown values. */
+object ThemeIdSerializer : KSerializer<ThemeId> {
+    override val descriptor = PrimitiveSerialDescriptor("ThemeId", PrimitiveKind.STRING)
+    override fun serialize(encoder: Encoder, value: ThemeId) = encoder.encodeString(value.wireName)
+    override fun deserialize(decoder: Decoder): ThemeId = when (decoder.decodeString()) {
+        "aurora" -> ThemeId.AURORA
+        "glass", "appleGlass" -> ThemeId.GLASS
+        "ink" -> ThemeId.INK
+        "midnight" -> ThemeId.MIDNIGHT
+        "forest" -> ThemeId.FOREST
+        "porcelain" -> ThemeId.PORCELAIN
+        "highContrast" -> ThemeId.HIGH_CONTRAST
+        else -> ThemeId.AURORA
+    }
+}
+
+@Serializable(with = ThemeIdSerializer::class)
+enum class ThemeId(val wireName: String) {
+    AURORA("aurora"),
+    GLASS("glass"),
+    INK("ink"),
+    MIDNIGHT("midnight"),
+    FOREST("forest"),
+    PORCELAIN("porcelain"),
+    HIGH_CONTRAST("highContrast"),
 }
 
 @Serializable

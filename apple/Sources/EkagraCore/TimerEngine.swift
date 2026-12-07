@@ -84,6 +84,8 @@ public final class TimerEngine {
 
     public var isRunning: Bool { if case .running = phase { return true } else { return false } }
     public var isPaused: Bool { if case .paused = phase { return true } else { return false } }
+    public var canRestart: Bool { phase != .ready || pendingBreak != nil }
+    public var canResetCycle: Bool { round > 1 || kind != .focus || justFinished != nil || phase != .ready || pendingBreak != nil }
 
     public func remaining(at now: Date) -> TimeInterval {
         switch phase {
@@ -148,6 +150,15 @@ public final class TimerEngine {
         phase = .ready
         startedAt = nil
         headsUpFired = false
+    }
+
+    /// Resets the entire cycle back to Focus round 1, ready to start.
+    public func resetCycle() {
+        round = 1
+        delaysThisBreak = 0
+        justFinished = nil
+        pendingBreak = nil
+        setUp(.focus)
     }
 
     /// Skips to the next interval. A skipped focus interval is not recorded.

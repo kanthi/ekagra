@@ -5,8 +5,8 @@ import SwiftUI
 // (1 = just started, 0 = done) and draws with the theme's colours.
 
 extension TimerStyle {
-    /// Ring and dial put the clock inside the drawing; the others draw a strip under it.
-    var overlays: Bool { self == .ring || self == .dial }
+    /// Ring, dial, halo, and syncRing put the clock inside the drawing; the others draw a graphic under it.
+    var overlays: Bool { self == .ring || self == .dial || self == .halo || self == .syncRing }
 
     var stripHeight: CGFloat {
         switch self {
@@ -15,14 +15,17 @@ extension TimerStyle {
         case .quietDots: return 26
         case .leaves: return 84
         case .blocks: return 26
-        case .ring, .dial: return 196
+        case .hourglass: return 118
+        case .spheres: return 96
+        case .ring, .dial, .syncRing: return 196
+        case .halo: return 212
         }
     }
 
     /// A low strip version for the drop-down menu's header.
     var strip: TimerStyle {
         switch self {
-        case .ring, .dial: return .bar
+        case .ring, .dial, .halo, .syncRing, .hourglass: return .bar
         default: return self
         }
     }
@@ -31,10 +34,11 @@ extension TimerStyle {
     var quantizationSteps: Int {
         switch self {
         case .quietDots, .blocks: return 50
+        case .spheres: return 60
         case .leaves: return 90
-        case .dots: return 120
-        case .dial: return 200
-        case .ring, .bar: return 360
+        case .dots, .hourglass: return 120
+        case .dial, .halo: return 200
+        case .ring, .syncRing, .bar: return 360
         }
     }
 }
@@ -50,15 +54,21 @@ struct TimerBlock: View {
 
     var body: some View {
         if t.timer.overlays {
+            let box = (t.timer == .halo ? 212 : 196) * scale
+            let factor: CGFloat = switch t.timer {
+            case .dial: 0.50
+            case .halo: 0.58
+            case .syncRing: 0.68
+            default: 0.72
+            }
             ZStack {
                 TimerGraphic(style: t.timer, fraction: fraction, accent: accent)
                     .equatable()
-                    .frame(width: 196 * scale, height: 196 * scale)
-                // The dial's marks reach further in than the ring, so its clock is smaller.
-                ClockText(seconds: seconds, size: clockSize * (t.timer == .dial ? 0.5 : 0.72), accent: accent)
+                    .frame(width: box, height: box)
+                ClockText(seconds: seconds, size: clockSize * factor, accent: accent)
             }
         } else {
-            VStack(spacing: 14) {
+            VStack(spacing: t.timer == .hourglass ? 10 : 14) {
                 ClockText(seconds: seconds, size: clockSize, accent: accent)
                 TimerGraphic(style: t.timer, fraction: fraction, accent: accent)
                     .equatable()
@@ -154,6 +164,10 @@ struct TimerDraw {
         switch s {
         case .dots: dots(&c, size)
         case .ring: ring(&c, size)
+        case .halo: halo(&c, size)
+        case .syncRing: syncRing(&c, size)
+        case .hourglass: hourglass(&c, size)
+        case .spheres: spheres(&c, size)
         case .bar: bar(&c, size)
         case .quietDots: quietDots(&c, size)
         case .leaves: leaves(&c, size)
@@ -234,11 +248,21 @@ struct TimerDraw {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         let r = min(size.width, size.height) / 2 - 8
         let lw = max(6, r * 0.075)
-        c.stroke(Path { $0.addArc(center: center, radius: r, startAngle: .zero, endAngle: .degrees(360), clockwise: false) },
-                 with: .color(t.track), style: StrokeStyle(lineWidth: lw))
+        let trackPath = Path { $0.addArc(center: center, radius: r, startAngle: .zero, endAngle: .degrees(360), clockwise: false) }
+        c.stroke(trackPath, with: .color(t.track), style: StrokeStyle(lineWidth: lw))
+        if t.studioGlass {
+            c.stroke(trackPath, with: .color(.white.opacity(t.dark ? 0.16 : 0.65)), style: StrokeStyle(lineWidth: 0.9))
+        }
         guard f > 0 else { return }
-        let arc = Path { $0.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * f), clockwise: false) }
-        glowing(&c, radius: 5) { $0.stroke(arc, with: .color(accent), style: StrokeStyle(lineWidth: lw, lineCap: .round)) }
+        let end = Angle.degrees(-90 + 360 * f)
+        let arc = Path { $0.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: end, clockwise: false) }
+        glowing(&c, radius: t.studioGlass ? 7 : 5) { $0.stroke(arc, with: .color(accent), style: StrokeStyle(lineWidth: lw, lineCap: .round)) }
+        if t.studioGlass {
+            c.stroke(arc, with: .color(.white.opacity(t.dark ? 0.34 : 0.45)), style: StrokeStyle(lineWidth: lw * 0.34, lineCap: .round))
+            let kp = CGPoint(x: center.x + cos(end.radians) * r, y: center.y + sin(end.radians) * r)
+            let kr = lw * 0.58
+            c.fill(circle(kp.x, kp.y, kr), with: .color(.white.opacity(0.95)))
+        }
     }
 
     // A 25-mark watch dial; the lit marks and arc are the time left.
@@ -384,6 +408,237 @@ struct TimerDraw {
                 c.fill(Path(r), with: .color(i == edge - 1 ? accent : t.fg))
             } else {
                 c.stroke(Path(r.insetBy(dx: 0.75, dy: 0.75)), with: .color(t.fg), lineWidth: 1.5)
+            }
+        }
+    }
+
+    // MARK: - New craft timer styles (Halo Dial, Sync Ring, Crystal Hourglass, 3D Spheres)
+
+    /// Radial chromatic tick gauge with smoked inner disc and glowing tip bead (Halo Dial).
+    private func halo(_ c: inout GraphicsContext, _ size: CGSize) {
+        let cx = size.width / 2, cy = size.height / 2
+        let r = min(size.width, size.height) * 0.355
+        let ticks = 42
+        let startDeg = -215.0, spanDeg = 250.0
+        let litCount = Int((Double(ticks) * f).rounded())
+        let isBreak = accent == t.brk
+        let spectrum: [Color] = isBreak
+            ? [Color(hex: 0x5CE0E6), Color(hex: 0x72B8FF), Color(hex: 0xA78BFA), Color(hex: 0xE0A8FF)]
+            : [Color(hex: 0xFF9E5E), Color(hex: 0xFF6A4A), Color(hex: 0xC084FC), Color(hex: 0x5CE0E6)]
+
+        for i in 0...ticks {
+            let pct = Double(i) / Double(ticks)
+            let rad = (startDeg + pct * spanDeg) * .pi / 180
+            let major = i % 5 == 0
+            let r1 = r + 8
+            let r2 = r + (major ? 20 : 14)
+            var line = Path()
+            line.move(to: CGPoint(x: cx + cos(rad) * r1, y: cy + sin(rad) * r1))
+            line.addLine(to: CGPoint(x: cx + cos(rad) * r2, y: cy + sin(rad) * r2))
+            let color: Color
+            if i <= litCount {
+                let idx = min(spectrum.count - 1, Int(pct * Double(spectrum.count)))
+                color = spectrum[idx]
+            } else {
+                color = t.track
+            }
+            c.stroke(line, with: .color(color), style: StrokeStyle(lineWidth: major ? 1.8 : 1.2, lineCap: .round))
+        }
+
+        // Smoked inner disc + chromatic rim
+        let disc = circle(cx, cy, r)
+        let discFill = t.lightText ? Color(hex: 0x0C0F18, 0.72) : Color.white.opacity(0.75)
+        c.fill(disc, with: .color(discFill))
+        let rimGradient = GraphicsContext.Shading.linearGradient(
+            Gradient(colors: spectrum),
+            startPoint: CGPoint(x: cx - r, y: cy - r),
+            endPoint: CGPoint(x: cx + r, y: cy + r)
+        )
+        c.drawLayer { l in
+            if t.glow > 0 { l.addFilter(.shadow(color: spectrum[1].opacity(0.55), radius: 5)) }
+            l.stroke(disc, with: rimGradient, lineWidth: 1.7)
+        }
+
+        // Luminous floating tip orb inside the inner disc
+        let orbRad = (startDeg + f * spanDeg) * .pi / 180
+        let orbR = r - 11
+        let ox = cx + cos(orbRad) * orbR, oy = cy + sin(orbRad) * orbR
+        c.drawLayer { l in
+            l.addFilter(.shadow(color: .white.opacity(0.9), radius: 4))
+            l.fill(circle(ox, oy, 3.2), with: .color(t.lightText ? .white : accent))
+        }
+    }
+
+    /// Razor-thin prismatic spectrum ring (Sync Ring).
+    private func syncRing(_ c: inout GraphicsContext, _ size: CGSize) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let r = min(size.width, size.height) * 0.43
+        let isBreak = accent == t.brk
+        let colors: [Color] = isBreak
+            ? [Color(hex: 0x67E8F9), Color(hex: 0x818CF8), Color(hex: 0xF0ABFC), Color(hex: 0x67E8F9)]
+            : [Color(hex: 0xFF8C5A), Color(hex: 0xB47CFF), Color(hex: 0x5EEAD4), Color(hex: 0xFF8C5A)]
+
+        let track = Path { $0.addArc(center: center, radius: r, startAngle: .zero, endAngle: .degrees(360), clockwise: false) }
+        c.stroke(track, with: .color(t.track), lineWidth: 2.5)
+        guard f > 0 else { return }
+
+        let end = Angle.degrees(-90 + 360 * f)
+        let arc = Path { $0.addArc(center: center, radius: r, startAngle: .degrees(-90), endAngle: end, clockwise: false) }
+        let conic = GraphicsContext.Shading.conicGradient(Gradient(colors: colors), center: center, angle: .degrees(-90))
+        c.drawLayer { l in
+            if t.glow > 0 { l.addFilter(.shadow(color: colors[1].opacity(0.65), radius: 7)) }
+            l.stroke(arc, with: conic, style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+        }
+        // Subtle tip spark
+        let tx = center.x + cos(end.radians) * r
+        let ty = center.y + sin(end.radians) * r
+        c.drawLayer { l in
+            l.addFilter(.shadow(color: .white.opacity(0.95), radius: 5))
+            l.fill(circle(tx, ty, 3), with: .color(.white))
+        }
+    }
+
+    /// Iridescent crystal glass hourglass with depleting upper sand and rising lower mound.
+    private func hourglass(_ c: inout GraphicsContext, _ size: CGSize) {
+        let h = size.height
+        let w = min(size.width, h * 0.82)
+        let ox = (size.width - w) / 2
+        let isBreak = accent == t.brk
+        let rimColors: [Color] = isBreak
+            ? [Color(hex: 0x5CF2FF), Color(hex: 0x5B7BFF), Color(hex: 0xEC6DFF)]
+            : [Color(hex: 0x7CE8FF), Color(hex: 0x7C7BFF), Color(hex: 0xFF7B9C)]
+        let rimShading = GraphicsContext.Shading.linearGradient(
+            Gradient(colors: rimColors),
+            startPoint: CGPoint(x: ox, y: 0),
+            endPoint: CGPoint(x: ox + w, y: h)
+        )
+        let sandShading = GraphicsContext.Shading.linearGradient(
+            Gradient(colors: [Color(hex: 0x99F8FF), Color(hex: 0x60A5FA), Color(hex: 0xE879F9)]),
+            startPoint: CGPoint(x: ox + w * 0.2, y: h * 0.15),
+            endPoint: CGPoint(x: ox + w * 0.8, y: h * 0.92)
+        )
+
+        let capH = max(5, h * 0.065)
+        let capW = w * 0.72
+        let capX = ox + (w - capW) / 2
+        c.fill(Path(roundedRect: CGRect(x: capX, y: 2, width: capW, height: capH), cornerRadius: capH / 2), with: rimShading)
+        c.fill(Path(roundedRect: CGRect(x: capX, y: h - capH - 2, width: capW, height: capH), cornerRadius: capH / 2), with: rimShading)
+
+        let topY = capH + 2
+        let botY = h - capH - 2
+        let midY = h * 0.5
+        let leftX = ox + w * 0.18
+        let rightX = ox + w * 0.82
+        let midX = ox + w * 0.5
+
+        var body = Path()
+        body.move(to: CGPoint(x: leftX, y: topY))
+        body.addLine(to: CGPoint(x: rightX, y: topY))
+        body.addCurve(to: CGPoint(x: midX, y: midY),
+                      control1: CGPoint(x: rightX, y: topY + (midY - topY) * 0.58),
+                      control2: CGPoint(x: midX + w * 0.06, y: midY - h * 0.06))
+        body.addCurve(to: CGPoint(x: rightX, y: botY),
+                      control1: CGPoint(x: midX + w * 0.06, y: midY + h * 0.06),
+                      control2: CGPoint(x: rightX, y: botY - (botY - midY) * 0.58))
+        body.addLine(to: CGPoint(x: leftX, y: botY))
+        body.addCurve(to: CGPoint(x: midX, y: midY),
+                      control1: CGPoint(x: leftX, y: botY - (botY - midY) * 0.58),
+                      control2: CGPoint(x: midX - w * 0.06, y: midY + h * 0.06))
+        body.addCurve(to: CGPoint(x: leftX, y: topY),
+                      control1: CGPoint(x: midX - w * 0.06, y: midY - h * 0.06),
+                      control2: CGPoint(x: leftX, y: topY + (midY - topY) * 0.58))
+        body.closeSubpath()
+
+        c.fill(body, with: .color(Color(hex: 0x6AA8FF, t.lightText ? 0.12 : 0.16)))
+
+        // Sand inside bulbs clipped to hourglass interior
+        c.drawLayer { l in
+            l.clip(to: body)
+            let topSandH = max(0, (midY - topY - 4) * f)
+            if topSandH > 0.5 {
+                l.fill(Path(CGRect(x: leftX, y: midY - topSandH, width: rightX - leftX, height: topSandH + 2)), with: sandShading)
+            }
+            let botSandH = max(3, (botY - midY - 6) * (1 - f))
+            var mound = Path()
+            mound.move(to: CGPoint(x: leftX - 4, y: botY + 2))
+            mound.addLine(to: CGPoint(x: midX, y: botY - botSandH))
+            mound.addLine(to: CGPoint(x: rightX + 4, y: botY + 2))
+            mound.closeSubpath()
+            l.fill(mound, with: sandShading)
+        }
+
+        // Luminous falling sand stream while time remains
+        if f > 0.01 && f < 0.999 {
+            c.drawLayer { l in
+                l.addFilter(.shadow(color: Color(hex: 0x8BF7FF, 0.9), radius: 4))
+                var stream = Path()
+                stream.move(to: CGPoint(x: midX, y: midY))
+                stream.addLine(to: CGPoint(x: midX, y: botY - 2))
+                l.stroke(stream, with: .color(Color(hex: 0xC6FCFF)), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+            }
+        }
+
+        // Crystal rim & specular glass gleam
+        c.stroke(body, with: rimShading, lineWidth: 2.0)
+        var gleamTop = Path()
+        gleamTop.move(to: CGPoint(x: leftX + w * 0.09, y: topY + h * 0.05))
+        gleamTop.addQuadCurve(to: CGPoint(x: midX - w * 0.08, y: midY - h * 0.08),
+                              control: CGPoint(x: leftX + w * 0.09, y: midY - h * 0.16))
+        c.stroke(gleamTop, with: .color(.white.opacity(0.68)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+    }
+
+    /// Tactile 3D matte spheres nestled in recessed machined sockets.
+    private func spheres(_ c: inout GraphicsContext, _ size: CGSize) {
+        let cols = small ? 12 : 7
+        let rows = small ? 1 : 4
+        let total = cols * rows
+        let lit = Int((Double(total) * f).rounded())
+        let gap: CGFloat = small ? 5 : 8
+        let cellW = (size.width - gap * CGFloat(cols - 1) - 16) / CGFloat(cols)
+        let cellH = (size.height - gap * CGFloat(rows - 1) - (small ? 4 : 12)) / CGFloat(rows)
+        let d = max(8, min(small ? 14 : 20, min(cellW, cellH)))
+        let totalW = CGFloat(cols) * d + CGFloat(cols - 1) * gap
+        let totalH = CGFloat(rows) * d + CGFloat(rows - 1) * gap
+        let x0 = (size.width - totalW) / 2
+        let y0 = (size.height - totalH) / 2
+
+        for idx in 0..<total {
+            let r = idx / cols
+            let col = idx % cols
+            let cx = x0 + CGFloat(col) * (d + gap) + d / 2
+            let cy = y0 + CGFloat(r) * (d + gap) + d / 2
+
+            // Recessed socket hole
+            let socketRect = CGRect(x: cx - d / 2, y: cy - d / 2, width: d, height: d)
+            c.fill(Path(ellipseIn: socketRect),
+                   with: .color(t.lightText ? Color.black.opacity(0.45) : Color.black.opacity(0.14)))
+            c.stroke(Path(ellipseIn: socketRect),
+                     with: .color(t.lightText ? Color.white.opacity(0.08) : Color.white.opacity(0.7)), lineWidth: 0.8)
+
+            // 3D sphere bead inside remaining sockets
+            if idx < lit {
+                let bd = d * 0.78
+                let beadRect = CGRect(x: cx - bd / 2, y: cy - bd / 2, width: bd, height: bd)
+                let isEdge = idx == lit - 1
+                let colors: [Color] = isEdge
+                    ? [.white.opacity(0.95), accent, accent.opacity(0.7)]
+                    : (t.lightText
+                       ? [Color(hex: 0xB8C0CC), Color(hex: 0x626A78), Color(hex: 0x2F343D)]
+                       : [.white, Color(hex: 0xD2DBE6), Color(hex: 0x9EACB9)])
+                let grad = GraphicsContext.Shading.radialGradient(
+                    Gradient(colors: colors),
+                    center: CGPoint(x: cx - bd * 0.18, y: cy - bd * 0.22),
+                    startRadius: 0,
+                    endRadius: bd * 0.72
+                )
+                if isEdge && t.glow > 0 {
+                    c.drawLayer { l in
+                        l.addFilter(.shadow(color: accent.opacity(0.75), radius: 5))
+                        l.fill(Path(ellipseIn: beadRect), with: grad)
+                    }
+                } else {
+                    c.fill(Path(ellipseIn: beadRect), with: grad)
+                }
             }
         }
     }

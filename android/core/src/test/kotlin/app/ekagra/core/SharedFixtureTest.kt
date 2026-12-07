@@ -61,6 +61,8 @@ class SharedFixtureTest {
     fun removedThemeFallsBackToDefault() {
         val s = EkagraArchive.json.decodeFromString(EkagraSettings.serializer(), """{"theme":"ghatika"}""")
         assertEquals(ThemeId.AURORA, s.theme)
+        val glass = EkagraArchive.json.decodeFromString(EkagraSettings.serializer(), """{"theme":"appleGlass"}""")
+        assertEquals(ThemeId.GLASS, glass.theme)
     }
 
     @Test

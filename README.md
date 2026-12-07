@@ -10,7 +10,7 @@ A Pomodoro timer for the Mac menu bar. It runs one interval at a time, keeps the
   <img src="docs/screenshots/aurora-dark-panel.jpg" width="340" alt="The panel in the Aurora Glass theme, dark">
 </p>
 
-Status: `0.1.8` (`wip`). The macOS app runs end to end on macOS 14+ (universal Apple silicon and Intel).
+Status: `0.1.10` (`wip`). The macOS app runs end to end on macOS 14+ (universal Apple silicon and Intel).
 
 ## What it does
 
@@ -53,7 +53,7 @@ Left to right:
 | Theme | Feel | Timer |
 |---|---|---|
 | **Aurora Glass (default)** | Frosted navy glass lit from inside; coral focus, cyan breaks | Dot field |
-| Apple Glass | macOS's own Liquid Glass and system accent colour on the same unified layout | Ring |
+| Glass | Smoked translucent glass with diagonal studio sheen, directional specular rims, cobalt & crisp pill controls | Ring |
 | Ink | Paper, no glow, no blur, SF Mono numerals | A thin bar |
 | Midnight | True black and one quiet amber (always dark) | A row of dim dots |
 | Forest | Moss and mist glass, Charter numerals | Falling leaves |
@@ -66,7 +66,7 @@ The timer styles are Dots, Ring, Bar, Quiet dots, Leaves, Dial and Blocks. Each 
 
 | Edition | Folder | Status |
 |---|---|---|
-| macOS | [`apple/`](apple/README.md) | Working build (`0.1.8`). **Current focus.** macOS 14 and later, universal (Apple silicon and Intel), sandboxed, no special permissions. |
+| macOS | [`apple/`](apple/README.md) | Working build (`0.1.10`). **Current focus.** macOS 14 and later, universal (Apple silicon and Intel), sandboxed, no special permissions. |
 | Android | [`android/`](android/README.md) | Skeleton only: Gradle project and the shared sync format. Not being built yet. |
 | iPhone | `apple/` (later) | Not started. It will share `apple/Sources/EkagraCore` with the Mac. |
 
@@ -76,7 +76,7 @@ All editions follow one spec and read and write the same sync file, so a Mac and
 
 | Path | What |
 |---|---|
-| `VERSION` | Shared app version string read by the macOS bundle script (`0.1.8`). |
+| `VERSION` | Shared app version string read by the macOS bundle script (`0.1.10`). |
 | `apple/` | Swift package. `EkagraCore` holds the logic: timer engine, settings, history, sync format. `Ekagra` is the SwiftUI menu-bar app. Also the tests and the build, install, notarize and VM scripts. |
 | `android/` | Gradle project: `core` (pure Kotlin, sync format) and `app` (Compose shell). |
 | `shared/` | The sync and backup file format (`sync-format.md`) and fixtures that both editions' tests read. |

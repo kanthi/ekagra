@@ -163,10 +163,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         case "export": model.sync.exportBackup()
         case "import": model.sync.importBackup()
-        // ekagra://theme/forest, ekagra://appearance/dark, ekagra://timer/ring (or timer/default)
-        case "theme": if let v = ThemeID(rawValue: url.lastPathComponent) { model.settings.theme = v }
+        // ekagra://theme/forest, ekagra://appearance/dark, ekagra://timer/ring (or timer/default), ekagra://font/serif, ekagra://icon/meadow
+        case "theme": if let v = ThemeID.parse(url.lastPathComponent) { model.settings.theme = v }
         case "appearance": if let v = AppearanceChoice(rawValue: url.lastPathComponent) { model.settings.appearance = v }
         case "timer": model.settings.timerStyle = TimerStyle(rawValue: url.lastPathComponent)
+        case "font": model.settings.clockFont = ClockFont(rawValue: url.lastPathComponent)
+        case "icon": if let v = AppIconStyle(rawValue: url.lastPathComponent) { model.settings.appIcon = v }
         default: break
         }
         overlay.sync()

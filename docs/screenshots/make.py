@@ -29,7 +29,7 @@ for mode in ("light", "dark"):
     save(shot(f"{mode}-aurora-break"), f"aurora-{mode}-break-screen", 1280)
 
 # every theme's panel, one strip per mode
-themes = ["aurora", "appleGlass", "ink", "midnight", "forest", "porcelain", "highContrast"]
+themes = ["aurora", "glass", "ink", "midnight", "forest", "porcelain", "highContrast"]
 for mode in ("light", "dark"):
     tiles = [crop(shot(f"{mode}-{t}-panel"), BOX["panel"]).resize((360, 535), Image.LANCZOS) for t in themes]
     strip = Image.new("RGB", (len(tiles) * 370 - 10, 535), (255, 255, 255) if mode == "light" else (20, 22, 26))

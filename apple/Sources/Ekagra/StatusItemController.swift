@@ -189,7 +189,10 @@ final class StatusItemController: NSObject {
                      symbol: model.engine.isRunning ? "pause.fill" : "play.fill", action: { [weak self] in self?.model.toggle() }),
             MenuLine(title: model.kind.isBreak ? "Skip Break" : "Skip to Break", shortcut: s.shortcut(for: .skip)?.display ?? "",
                      symbol: "forward.fill", action: { [weak self] in self?.model.skip() }),
-            MenuLine(title: "Restart Interval", symbol: "arrow.counterclockwise", action: { [weak self] in self?.model.restart() }),
+            MenuLine(title: "Restart Interval", enabled: model.engine.canRestart,
+                     symbol: "arrow.counterclockwise", action: { [weak self] in self?.model.restart() }),
+            MenuLine(title: "Reset Cycle", enabled: model.engine.canResetCycle,
+                     symbol: "arrow.uturn.backward", action: { [weak self] in self?.model.resetCycle() }),
         ]
         if model.engine.canDelay {
             let left = TimerEngine.maxDelaysPerBreak - model.engine.delaysThisBreak

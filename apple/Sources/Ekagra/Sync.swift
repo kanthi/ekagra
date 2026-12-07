@@ -239,7 +239,7 @@ final class SyncController: ObservableObject {
     /// A few words for the menu and History.
     func shortStatus(_ method: SyncMethod, iCloud: SyncStatus) -> String {
         switch method {
-        case .off: return "On this Mac"
+        case .off: return "Sync off · on this Mac"
         case .iCloud: return iCloud == .on ? "Synced with iCloud" : "On this Mac"
         case .folder:
             if case .synced = state { return "Synced to folder" }

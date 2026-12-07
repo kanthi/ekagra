@@ -153,6 +153,33 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(ev.count, 2)
         XCTAssertEqual(e.kind, .shortBreak)
     }
+
+    func testResetCycleRestoresFocusRoundOne() {
+        let e = engine { $0.roundsBeforeLongBreak = 4 }
+        XCTAssertFalse(e.canRestart)
+        XCTAssertFalse(e.canResetCycle)
+
+        e.start(at: t0)
+        XCTAssertTrue(e.canRestart)
+        XCTAssertTrue(e.canResetCycle)
+
+        _ = e.tick(at: t0.addingTimeInterval(1500))
+        _ = e.skip(at: t0.addingTimeInterval(1510))
+        XCTAssertEqual(e.kind, .focus)
+        XCTAssertEqual(e.round, 2)
+        XCTAssertTrue(e.canResetCycle)
+
+        e.resetCycle()
+        XCTAssertEqual(e.kind, .focus)
+        XCTAssertEqual(e.phase, .ready)
+        XCTAssertEqual(e.round, 1)
+        XCTAssertEqual(e.delaysThisBreak, 0)
+        XCTAssertNil(e.justFinished)
+        XCTAssertNil(e.pendingBreak)
+        XCTAssertEqual(e.remaining(at: t0), 1500)
+        XCTAssertFalse(e.canRestart)
+        XCTAssertFalse(e.canResetCycle)
+    }
 }
 
 final class HistoryMathTests: XCTestCase {
@@ -241,7 +268,7 @@ final class HistoryMathTests: XCTestCase {
     }
 
     func testUnknownThemeFallsBackToDefault() throws {
-        let future = #"{"theme":"neon","appearance":"dark","timerStyle":"hourglass"}"#.data(using: .utf8)!
+        let future = #"{"theme":"neon","appearance":"dark","timerStyle":"sundial"}"#.data(using: .utf8)!
         let s = try JSONDecoder().decode(EkagraSettings.self, from: future)
         XCTAssertEqual(s.theme, .aurora)
         XCTAssertEqual(s.appearance, .dark)
@@ -257,6 +284,16 @@ final class HistoryMathTests: XCTestCase {
         }
     }
 
+    func testLegacyAppleGlassDecodesAsGlass() throws {
+        for raw in ["appleGlass", "glass"] {
+            let data = #"{"theme":"\#(raw)"}"#.data(using: .utf8)!
+            let s = try JSONDecoder().decode(EkagraSettings.self, from: data)
+            XCTAssertEqual(s.theme, .glass, raw)
+            XCTAssertEqual(s.effectiveTimer, .ring)
+        }
+        XCTAssertEqual(ThemeID.glass.title, "Glass")
+    }
+
     func testRemovedTimerStylesFallBackToDefault() throws {
         for old in ["water", "sunrise"] {
             let data = #"{"theme":"forest","timerStyle":"\#(old)"}"#.data(using: .utf8)!
@@ -269,8 +306,27 @@ final class HistoryMathTests: XCTestCase {
     func testThemeSettingsRoundTrip() throws {
         var s = EkagraSettings()
         s.theme = .highContrast; s.appearance = .light; s.timerStyle = .blocks
+        s.clockFont = .serif; s.appIcon = .meadow
         let back = try JSONDecoder().decode(EkagraSettings.self, from: JSONEncoder().encode(s))
         XCTAssertEqual(back, s)
+    }
+
+    func testNewTimerStylesFontsAndIconsDecodeAndFallback() throws {
+        for style in [TimerStyle.halo, .syncRing, .hourglass, .spheres] {
+            var s = EkagraSettings()
+            s.timerStyle = style
+            s.clockFont = .condensed
+            s.appIcon = .prismHourglass
+            let back = try JSONDecoder().decode(EkagraSettings.self, from: JSONEncoder().encode(s))
+            XCTAssertEqual(back.timerStyle, style)
+            XCTAssertEqual(back.clockFont, .condensed)
+            XCTAssertEqual(back.appIcon, .prismHourglass)
+        }
+        // Unknown future font/icon falls back cleanly without breaking decode
+        let future = #"{"clockFont":"alien","appIcon":"hologram"}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(EkagraSettings.self, from: future)
+        XCTAssertNil(decoded.clockFont)
+        XCTAssertEqual(decoded.appIcon, .glassDial)
     }
 
     func testMidnightIsAlwaysDark() {

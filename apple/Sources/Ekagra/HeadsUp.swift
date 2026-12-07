@@ -2,15 +2,21 @@ import AppKit
 import EkagraCore
 import SwiftUI
 
-/// The small glass card 10 seconds before a break. It closes itself after about 3 seconds.
+/// The small glass card 10 seconds before a break. It closes itself after about 3 seconds unless hovered.
 @MainActor
 final class HeadsUpController {
     private let model: AppModel
+    private let state = HeadsUpState()
     private var panel: NSPanel?
     private var hideWork: DispatchWorkItem?
+    private var remainingVisible: TimeInterval = visibleSeconds
+    private var countdownStartedAt: Date?
     static let visibleSeconds: TimeInterval = 3
 
-    init(model: AppModel) { self.model = model }
+    init(model: AppModel) {
+        self.model = model
+        state.onHoverChange = { [weak self] hovering in self?.setHovered(hovering) }
+    }
 
     func show() {
         let p = panel ?? makePanel()
@@ -29,16 +35,21 @@ final class HeadsUpController {
         p.orderFrontRegardless()
         let fadeIn: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.25
         NSAnimationContext.runAnimationGroup { $0.duration = fadeIn; p.animator().alphaValue = 1 }
+
+        remainingVisible = Self.visibleSeconds
+        state.isHovered = false
+        state.resumeDuration = Self.visibleSeconds
+        state.pausedFraction = 1
+        state.generation += 1
+        scheduleAutoHide(after: remainingVisible)
         NotificationCenter.default.post(name: .focusHeadsUpShown, object: nil)
-        hideWork?.cancel()
-        let w = DispatchWorkItem { [weak self] in self?.hide() }
-        hideWork = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.visibleSeconds, execute: w)
     }
 
     func hide() {
         hideWork?.cancel()
         hideWork = nil
+        countdownStartedAt = nil
+        state.isHovered = false
         guard let p = panel else { return }
         let fadeOut: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.3
         NSAnimationContext.runAnimationGroup({ $0.duration = fadeOut; p.animator().alphaValue = 0 }, completionHandler: { [weak self] in
@@ -51,8 +62,34 @@ final class HeadsUpController {
         })
     }
 
+    private func setHovered(_ hovering: Bool) {
+        guard panel != nil, hovering != state.isHovered else { return }
+        if hovering {
+            hideWork?.cancel()
+            hideWork = nil
+            if let started = countdownStartedAt {
+                remainingVisible = max(0.35, remainingVisible - Date().timeIntervalSince(started))
+            }
+            countdownStartedAt = nil
+            state.pausedFraction = CGFloat(min(1, max(0, remainingVisible / Self.visibleSeconds)))
+            state.isHovered = true
+        } else {
+            state.resumeDuration = remainingVisible
+            state.isHovered = false
+            scheduleAutoHide(after: remainingVisible)
+        }
+    }
+
+    private func scheduleAutoHide(after seconds: TimeInterval) {
+        hideWork?.cancel()
+        countdownStartedAt = Date()
+        let w = DispatchWorkItem { [weak self] in self?.hide() }
+        hideWork = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
+    }
+
     private func makePanel() -> NSPanel {
-        let view = HeadsUpView(model: model, dismiss: { [weak self] in self?.hide() })
+        let view = HeadsUpView(model: model, state: state, dismiss: { [weak self] in self?.hide() })
         let p = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         p.isOpaque = false
         p.backgroundColor = .clear
@@ -67,18 +104,29 @@ final class HeadsUpController {
     }
 }
 
+@MainActor
+final class HeadsUpState: ObservableObject {
+    @Published var isHovered = false
+    @Published var pausedFraction: CGFloat = 1
+    @Published var resumeDuration: TimeInterval = HeadsUpController.visibleSeconds
+    @Published var generation = 0
+    var onHoverChange: ((Bool) -> Void)?
+}
+
 extension Notification.Name {
     static let focusHeadsUpShown = Notification.Name("focusHeadsUpShown")
 }
 
 struct HeadsUpView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var state: HeadsUpState
     var dismiss: () -> Void
     /// The card counts down the seconds, and it exists only while it is up.
     @ObservedObject private var clock: AppModel.Clock
 
-    init(model: AppModel, dismiss: @escaping () -> Void) {
+    init(model: AppModel, state: HeadsUpState, dismiss: @escaping () -> Void) {
         self.model = model
+        self.state = state
         self.dismiss = dismiss
         _clock = ObservedObject(wrappedValue: model.clock)
     }
@@ -103,7 +151,7 @@ struct HeadsUpView: View {
             HStack(spacing: 8) {
                 if model.engine.canDelay {
                     Button { model.delay(); dismiss() } label: { Text("+5 min") }
-                        .themedButton(.glass, height: 34)
+                        .themedButton(.primary(t.focus), height: 34)
                 }
                 Button { model.skipNextBreak = true; dismiss() } label: {
                     Text(model.skipNextBreak ? "Break Will Be Skipped" : "Skip Break")
@@ -114,7 +162,9 @@ struct HeadsUpView: View {
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(t.track)
-                    Capsule().fill(t.fg.opacity(0.55)).frame(width: g.size.width * closing)
+                    Capsule()
+                        .fill(t.fg.opacity(state.isHovered ? 0.78 : 0.55))
+                        .frame(width: g.size.width * closing)
                 }
             }
             .frame(height: 2)
@@ -123,8 +173,22 @@ struct HeadsUpView: View {
         .padding(14)
         .frame(width: 380)
         .themeCard(glow: t.focus, radius: 30, glowY: 0.62)
+        .contentShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .onHover { state.onHoverChange?($0) }
         .padding(34)
+        .onChange(of: state.generation) { _, _ in
+            closing = 1
+            withAnimation(.linear(duration: HeadsUpController.visibleSeconds)) { closing = 0 }
+        }
+        .onChange(of: state.isHovered) { _, hovering in
+            if hovering {
+                withAnimation(.linear(duration: 0)) { closing = state.pausedFraction }
+            } else {
+                withAnimation(.linear(duration: state.resumeDuration)) { closing = 0 }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .focusHeadsUpShown)) { _ in
+            guard !state.isHovered else { return }
             closing = 1
             withAnimation(.linear(duration: HeadsUpController.visibleSeconds)) { closing = 0 }
         }

@@ -1,5 +1,46 @@
 # Ekagra (formerly Focus) — agent work log
 
+## 2026-11-25 — `0.1.10 (10)`: Slower elastic Swell wave transition & simplified break card
+
+### What was done
+- **Slower, elastic Swell wave transition on break start & finish (`BreakOverlay.swift`):**
+  - Extended wave duration from `0.95 s` to **`1.75 s`** with smooth ease-in-out launch and lush deceleration near the top (`BreakWave.waveFrontY`), plus a trailing secondary elastic echo ring and lingering upper-edge halo.
+  - Added whole-card rubbery elasticity (`BreakWave.cardElastic`, anchored at `.bottom`): brief tactile anticipation squash -> upward swell stretch -> damped harmonic spring settle (`exp(-4.2 * u) * sin(...)`).
+  - Added per-tier traveling wave displacement (`SwellTierModifier`) across Pill, Heading, TimerBlock, Controls, and Hint so each tier swells outward (`scaleX`/`scaleY`), lifts upward, blurs with vertical chromatic dispersion ghosts right on the passing wavefront crest, and recoils elastically into sharp focus via damped spring wake behind the wave.
+- **Removed `Ends at` / `Then` (and break tile row) from the full-screen break card (`BreakOverlay.swift`, `ReadmeScreenshotsTests.swift`):**
+  - Removed the two `FrostTile` cards (`Ends at` / `Then` during running break, `You focused` / `Delays left` when waiting, `Today` / `Next` when over) from `BreakView` so the break window stays minimal, calm, and fixed-height across state transitions.
+  - Refreshed `docs/screenshots/aurora-{light,dark}-break*.jpg` to match.
+- **Version bumped to `0.1.10` (build `10`):** updated `VERSION`, `apple/scripts/bundle.sh`, `android/app/build.gradle.kts`, and `README.md`.
+
+### Verified
+- `swift test`: **40/40** `EkagraCoreTests` + **5/5** `FolderIOSecurityTests` pass.
+- `ReadmeScreenshotsTests`: refreshed break shots and visually confirmed `Ends at` / `Then` removed.
+- `./scripts/install.sh`: built universal `x86_64 arm64` `0.1.10 (10)`, stopped `0.1.9 (9)`, installed `/Users/king/Applications/Ekagra.app`, and launched it (`PID 13989`, `0.1.10 (10)`).
+- Nothing committed.
+
+## 2026-11-25 — `0.1.9 (9)`: Redesigned "Glass" theme & Break Screen radial wave transition
+
+### What was done
+- **Redesigned Apple Glass and renamed it to "Glass" (`Settings.swift`, `Theme.swift`, `Components.swift`, `PanelView.swift`, `TimerGraphic.swift`, `AppDelegate.swift`, `Settings.kt`, `Windows.swift`):**
+  - Renamed `ThemeID.appleGlass` to `ThemeID.glass` (`"Glass"`), with backward-compatible JSON decoding and `ekagra://theme/` parsing so saved settings and sync files with `"appleGlass"` decode cleanly to `.glass` (`ThemeIdSerializer` in Android `Settings.kt`).
+  - Built the new studio-glass aesthetic (`Theme.glass`, `StudioGlassBackdrop`, `StudioGlassSurface`, `StudioGlassRim`) matching the attached reference shots:
+    - Smoked frosted translucent cards (`BehindWindowBlur` + smoked tint gradient + diagonal studio reflection sheen + directional top-left/bottom-right specular hairline rim).
+    - Frosted glass lens capsules for hovered menu rows, segmented tabs, pills, wells, and tiles; smoked pill toggles with white pearl knobs; crisp pure-white primary CTAs in Dark mode (obsidian in Light); and cobalt (`#4C8DFF` dark / `#2F6FED` light) & aqua-mint (`#5CE0C8` / `#169E85`) accents with a luminous white-rimmed `.ring` timer and tip bead.
+- **Full-screen break start/finish radial wave transition (`BreakOverlay.swift`):**
+  - Added `BreakWaveCardEffect` + `BreakBackdropPulse` (inspired by the PeekDesignn / Jakub Antalik wave transition) driven by `TimelineView(.animation(..., paused: !waveActive))` for `0.95 s` when a break opens/starts (`.waiting` / `.running` — cool emerald, cyan, violet iridescent wavefront) and when a break finishes (`.over` — warm amber, coral, magenta chromatic wavefront).
+  - Expands radially from the bottom action buttons upward across the card, applies a localized masked blur along the advancing wavefront crest before snapping sharp in its wake, draws offset chromatic dispersion rings and specular filament, lingers a fading top-weighted border halo, and pulses the blurred desktop backdrop — while stopping the timeline automatically at idle (`0%` idle CPU) and falling back cleanly when `accessibilityDisplayShouldReduceMotion` is enabled.
+- **Docs, screenshots, tests & version `0.1.9 (9)` (`VERSION`, `bundle.sh`, `build.gradle.kts`, `TimerEngineTests.swift`, `SharedFixtureTest.kt`, `README.md`, `docs/product.md`, `docs/release.md`, `apple/README.md`, `themes.sh`, `make.py`):**
+  - Added `testLegacyAppleGlassDecodesAsGlass` and Android `SharedFixtureTest` coverage for `"appleGlass"` -> `GLASS`.
+  - Refreshed README Settings and 7-theme Light/Dark gallery strips (`themes-light.jpg`, `themes-dark.jpg`) showing the new `Glass` theme.
+
+### Verified
+- `swift test`: **40/40** `EkagraCoreTests` pass.
+- `swift test --filter FolderIOSecurityTests`: **5/5** pass.
+- Off-screen `ThemeBoardTests` (`glass` light & dark) & `ReadmeScreenshotsTests`: rendered and visually inspected.
+- `./gradlew :core:test`: **BUILD SUCCESSFUL** (all Android shared core & archive tests pass).
+- `./scripts/install.sh`: built universal `x86_64 arm64` `0.1.9 (9)`, stopped `0.1.8 (8)`, installed `/Users/king/Applications/Ekagra.app`, and launched it (`PID 12776`, `0.1.9 (9)`).
+- Nothing committed.
+
 ## 2026-11-25 — Updated README with latest Aurora Glass screens & confirmed Aurora default
 
 ### What was done

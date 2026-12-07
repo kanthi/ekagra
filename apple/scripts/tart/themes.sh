@@ -5,7 +5,7 @@
 # Output: build/vm-tools/shots/themes-<time>/<mode>-<theme>-<surface>.png
 set -e
 . "$(dirname "$0")/env.sh"
-THEMES="${*:-aurora appleGlass ink midnight forest porcelain highContrast}"
+THEMES="${*:-aurora glass ink midnight forest porcelain highContrast}"
 for t in $THEMES; do
   case "$t" in *[!0-9A-Za-z_-]*|"") echo "Invalid theme: $t" >&2; exit 1 ;; esac
 done

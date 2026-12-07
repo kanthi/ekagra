@@ -67,6 +67,7 @@ final class AppModel: ObservableObject {
         self.settings = s
         self.engine = TimerEngine(settings: s)
         LookStore.shared.update(from: s)
+        AppIconRenderer.apply(s.appIcon)
         store.configure(sync: s.syncMethod == .iCloud)
         reloadHistory()
         dayObserver = NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
@@ -150,6 +151,19 @@ final class AppModel: ObservableObject {
     func toggle() { apply(engine.togglePause(at: Date())) }
     func skip() { apply(engine.skip(at: Date())) }
     func restart() { engine.restart(); refresh() }
+    func resetCycle() {
+        skipNextBreak = false
+        autoFocusCountdown = nil
+        overlayDismissed = false
+        engine.resetCycle()
+        refresh()
+    }
+    func resetSettings() {
+        let syncMethod = settings.syncMethod
+        var fresh = EkagraSettings()
+        fresh.syncMethod = syncMethod
+        settings = fresh
+    }
     func delay() { if engine.delay(at: Date()) { overlayDismissed = false }; refresh() }
     func endBreakEarly() { apply(engine.endBreakEarly(at: Date())) }
     func startBreak() { if engine.kind.isBreak { apply(engine.start(at: Date()), userStartedBreak: true) } }
@@ -218,6 +232,7 @@ final class AppModel: ObservableObject {
         guard s != old else { return }
         engine.apply(s)
         LookStore.shared.update(from: s)
+        if s.appIcon != old.appIcon { AppIconRenderer.apply(s.appIcon) }
         if s.shortcuts != old.shortcuts { onShortcutsChange?() }
         if let data = try? Self.settingsEncoder.encode(s) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
         if s.syncMethod != old.syncMethod {

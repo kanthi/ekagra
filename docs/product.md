@@ -17,7 +17,7 @@ Seven themes, chosen in Settings → Look (added 2026-11-21; mockups in [../desi
 | Theme | Feel | Timer |
 |---|---|---|
 | Aurora Glass | Frosted navy glass lit from inside; coral for focus, cyan for breaks | Dot field |
-| Apple Glass | macOS's own glass, your accent colour, standard controls | Ring |
+| Glass | Smoked translucent glass with diagonal sheen, directional specular hairline rims, cobalt accent and crisp pill CTAs | Ring |
 | Ink | Paper, no glow, no blur | A thin bar on a 25-minute scale |
 | Midnight | True black, one quiet amber; always dark | One row of dim dots |
 | Forest | Moss and mist glass | Leaves that fall as time passes |
@@ -32,11 +32,11 @@ Shared by every theme:
 - With Reduce Transparency on, glass themes turn solid.
 - The app icon is the same for every theme.
 
-**Apple Glass** applies macOS's own materials to the exact same unified panel, menu, Settings and History layout so switching themes never closes or swaps windows:
+**Glass** uses smoked translucent studio glass with diagonal light sheen, directional specular rims, crisp pill CTAs, and luminous cobalt/aqua accents across the unified layout:
 
-- Liquid Glass on macOS 26 and later (popover material on macOS 14–15).
-- The system accent colour for controls, with system orange for focus and mint for breaks.
-- SF Pro and SF Symbols.
+- Translucent frosted glass over the blurred desktop with specular rim highlights in both dark and light mode.
+- Cobalt accent (`#4C8DFF` dark / `#2F6FED` light) for focus and controls, aqua-mint for breaks, and crisp white/obsidian primary CTAs.
+- Ring timer with luminous tip dot.
 
 **Every theme** shares the same surface structure:
 
@@ -53,7 +53,7 @@ Shared by every theme:
 The browser mockup used Google Fonts as stand-ins.
 
 
-**Accessibility.** With Increase Contrast on (System Settings → Accessibility → Display), every custom theme shows as High Contrast until the setting is turned off; the chosen theme is kept. Apple Glass follows the system by itself. Reduce Transparency makes glass surfaces solid.
+**Accessibility.** With Increase Contrast on (System Settings → Accessibility → Display), themes show as High Contrast until the setting is turned off; the chosen theme is kept. Reduce Transparency makes glass surfaces solid.
 ## The job
 
 Start a stretch of work, get told when it ends, take the break, and see how many of those stretches you actually finished today.

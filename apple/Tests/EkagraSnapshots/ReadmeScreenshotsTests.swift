@@ -32,13 +32,13 @@ final class ReadmeScreenshotsTests: XCTestCase {
                 HeadsUpSample(id: .aurora, dark: dark)
             }, width: 600, to: out.appendingPathComponent("aurora-\(mode)-headsup.jpg"))
 
-            try save(BreakScreenSample(id: .aurora, dark: dark, size: CGSize(width: 620, height: 636)),
+            try save(BreakScreenSample(id: .aurora, dark: dark, size: CGSize(width: 600, height: 500)),
                      width: 600, to: out.appendingPathComponent("aurora-\(mode)-break.jpg"))
 
             try save(BreakScreenSample(id: .aurora, dark: dark, size: CGSize(width: 1280, height: 800)),
                      width: 1280, to: out.appendingPathComponent("aurora-\(mode)-break-screen.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 628, height: 816) {
+            try save(FramedSurface(dark: dark, width: 628, height: 768) {
                 SettingsSample(id: .aurora, dark: dark)
             }, width: 640, to: out.appendingPathComponent("aurora-\(mode)-settings.jpg"))
 
@@ -186,7 +186,7 @@ private struct ScenicWallpaper: View {
 }
 
 /// Frames a surface over the wallpaper, supplying a genuinely blurred backdrop slice behind its card
-/// so frosted glass themes (Aurora, Apple Glass, Forest, Porcelain) render with realistic refraction.
+/// so frosted glass themes (Aurora, Glass, Forest, Porcelain) render with realistic refraction.
 private struct FramedSurface<Content: View>: View {
     var dark: Bool
     var width: CGFloat
@@ -258,26 +258,62 @@ private struct PanelSample: View {
     var body: some View {
         let t = Theme.make(id, dark: dark, timer: nil)
         let accent = t.focus
-        VStack(spacing: 16) {
-            Pill(text: "Focus · \(roundText)", dot: accent)
+        let usesHardware = t.dark && (t.id == .aurora || t.id == .midnight)
+        VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                Pill(text: "Focus · \(roundText)", dot: accent)
+                HStack(spacing: 5) {
+                    Image(systemName: "tag").font(.system(size: 10.5))
+                    Text("Add focus label…").font(.system(size: 12.5))
+                }
+                .foregroundStyle(t.dim)
+                .frame(height: 24)
+            }
             TimerBlock(fraction: fraction, accent: accent, seconds: seconds, clockSize: 64)
-            HStack(spacing: 8) {
-                Button {} label: { Text("Pause") }
-                    .themedButton(.orbGlass(accent))
-                Button {} label: { Image(systemName: t.porcelain ? "forward" : "forward.fill") }
-                    .themedButton(.glass, fill: false, iconOnly: true)
+            if usesHardware {
+                HardwareMatrixButton(title: "Pause", isRunning: true, accent: accent) {}
+                HStack(spacing: 3) {
+                    Text("+5m")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(t.fg)
+                        .padding(.horizontal, 11).frame(height: 30)
+                        .background(Capsule().fill(LinearGradient(colors: [.white.opacity(0.16), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom))
+                            .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.9)))
+                    ForEach(["arrow.counterclockwise", "forward.fill", "chart.bar.fill", "gearshape"], id: \.self) { sym in
+                        Image(systemName: sym).font(.system(size: 12.5, weight: .medium)).foregroundStyle(t.muted).frame(width: 30, height: 30)
+                    }
+                }
+                .padding(3.5)
+                .background(Capsule().fill(Color.white.opacity(0.07))
+                    .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)))
+            } else {
+                HStack(spacing: 8) {
+                    Button {} label: { Image(systemName: "arrow.counterclockwise") }
+                        .themedButton(.glass, fill: false, iconOnly: true)
+                    Button {} label: { Text("Pause") }
+                        .themedButton(.orbGlass(accent))
+                    Button {} label: { Image(systemName: t.porcelain ? "forward" : "forward.fill") }
+                        .themedButton(.glass, fill: false, iconOnly: true)
+                }
+                HStack(spacing: 6) {
+                    Text("+5m")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(t.muted)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(t.glass, in: Capsule())
+                        .overlay(Capsule().strokeBorder(t.rim2, lineWidth: 1))
+                    Text("Space pauses")
+                        .font(.system(size: 12))
+                        .foregroundStyle(t.muted)
+                    Spacer()
+                    Image(systemName: "chart.bar.fill").frame(width: 28, height: 28).foregroundStyle(t.muted)
+                    Image(systemName: "gearshape").frame(width: 28, height: 28).foregroundStyle(t.muted)
+                }
+                .padding(.horizontal, 2)
             }
-            HStack {
-                Text("Space pauses · +5 min in the menu")
-                Spacer()
-                Image(systemName: "chart.bar.fill")
-                Image(systemName: "gearshape")
-            }
-            .font(.system(size: 12))
-            .foregroundStyle(t.muted)
-            .padding(.horizontal, 8)
         }
-        .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 16)
+        .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, 14)
         .frame(width: 340)
         .themeCard(glow: accent)
         .background(GlassWallpaperUnderlay(dark: dark, radius: 38, theme: t))
@@ -297,10 +333,11 @@ private struct MenuSample: View {
         let accent = t.focus
         let lines: [(title: String, trailing: String, muted: Bool, selected: Bool, sep: Bool)] = [
             ("Today · 3 focus · 1 h 15 min", "", true, false, false),
-            ("Off · on this Mac", "", true, false, true),
+            ("Sync off · on this Mac", "", true, false, true),
             ("Pause", "⌃⌥Space", false, true, false),
             ("Skip to Break", "⌃⌥S", false, false, false),
             ("Restart Interval", "", false, false, false),
+            ("Reset Cycle", "", false, false, false),
             ("Add 5 Minutes", "2 left", false, false, true),
             ("History…", "⌘Y", false, false, false),
             ("Settings…", "⌘,", false, false, true),
@@ -369,7 +406,7 @@ private struct HeadsUpSample: View {
             }
             DotCount(total: 10, lit: 8, color: t.focus).padding(.horizontal, 4)
             HStack(spacing: 8) {
-                Button {} label: { Text("+5 min") }.themedButton(.glass, height: 34)
+                Button {} label: { Text("+5 min") }.themedButton(.primary(t.focus), height: 34)
                 Button {} label: { Text("Skip Break") }.themedButton(.glass, height: 34)
             }
             GeometryReader { g in
@@ -404,27 +441,23 @@ private struct BreakScreenSample: View {
                 .blur(radius: 30)
                 .scaleEffect(1.06)
             t.veil
-            VStack(spacing: 16) {
+            VStack(spacing: 18) {
                 Pill(text: "Short Break · round 2 of 4", dot: glow)
-                Text("On a break").font(.system(size: 30, weight: .medium)).tracking(-0.5).foregroundStyle(t.fg)
+                VStack(spacing: 6) {
+                    Text("On a break").font(.system(size: 30, weight: .medium)).tracking(-0.5).foregroundStyle(t.fg)
+                    Text("Look away from the screen and let your eyes rest.")
+                        .font(.system(size: 14)).foregroundStyle(t.muted)
+                }
                 TimerBlock(fraction: 0.72, accent: glow, seconds: 3 * 60 + 36, clockSize: 92, scale: 1.15)
-                HStack(spacing: 6) {
-                    FrostTile(cool: true) {
-                        TileText(key: "Ends at", value: Text("2:38 PM"), note: "look away from the screen")
-                    }
-                    FrostTile(flip: true, cool: true) {
-                        TileText(key: "Then", value: Num.value("25", unit: " min", dim: t.dim), note: "focus")
-                    }
-                }
                 HStack(spacing: 8) {
-                    Button {} label: { Text("End Break Early") }.themedButton(.primary(glow))
-                    Button {} label: { Text("Skip Break") }.themedButton(.glass)
+                    Button {} label: { Text("End Break Early") }.themedButton(.glass)
+                    Button {} label: { Text("Hide") }.themedButton(.chargeKey(glow))
                 }
-                Text("Esc hides this screen · break keeps running in the menu bar")
+                Text("Esc hides this screen. The break keeps running in the menu bar.")
                     .font(.system(size: 12)).foregroundStyle(t.muted)
             }
-            .padding(.horizontal, 18).padding(.top, 26).padding(.bottom, 18)
-            .frame(width: 520)
+            .padding(.horizontal, 22).padding(.top, 28).padding(.bottom, 22)
+            .frame(width: 500)
             .themeCard(glow: glow)
         }
         .frame(width: size.width, height: size.height)
@@ -443,9 +476,15 @@ private struct SettingsSample: View {
     var body: some View {
         let t = Theme.make(id, dark: dark, timer: nil)
         let shape = RoundedRectangle(cornerRadius: min(22, t.radius), style: .continuous)
+        let standardThemes = ThemeID.allCases.filter { $0 != .highContrast }
         VStack(spacing: 0) {
             WindowTitleHeader(title: "Settings")
             Rectangle().fill(t.rim2.opacity(0.65)).frame(height: 1)
+
+            ChipPicker(selection: .constant(SettingsTab.look),
+                       options: SettingsTab.allCases.map { ($0, $0.title) })
+                .padding(.top, 12)
+                .padding(.bottom, 4)
 
             Color.clear
                 .overlay(alignment: .top) {
@@ -455,10 +494,13 @@ private struct SettingsSample: View {
                             WellRow(divider: false) {
                                 VStack(alignment: .leading, spacing: 10) {
                                     Text("Theme")
-                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                                        ForEach(ThemeID.allCases, id: \.self) { tid in
-                                            ThemeSwatch(id: tid, selected: tid == id) {}
+                                    VStack(spacing: 6) {
+                                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
+                                            ForEach(standardThemes, id: \.self) { tid in
+                                                ThemeSwatch(id: tid, selected: tid == id) {}
+                                            }
                                         }
+                                        ThemeSwatch(id: .highContrast, selected: id == .highContrast, trailingNote: "Accessibility") {}
                                     }
                                 }
                             }
@@ -473,59 +515,38 @@ private struct SettingsSample: View {
                             WellRow {
                                 VStack(alignment: .leading, spacing: 10) {
                                     HStack {
-                                        Text("Timer style")
+                                        Text("Timer font")
                                         Spacer()
-                                        Text(id.defaultTimer.title).foregroundStyle(t.muted)
+                                        Text("Theme default").foregroundStyle(t.muted)
                                     }
-                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], spacing: 6) {
-                                        styleChip("Default", selected: true, t: t)
-                                        ForEach(TimerStyle.allCases, id: \.self) { s in
-                                            styleChip(s.title, selected: false, t: t)
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                                        ClockFontSwatch(title: "Default", font: nil, selected: true) {}
+                                        ForEach(ClockFont.allCases, id: \.self) { f in
+                                            ClockFontSwatch(title: f.title, font: f, selected: false) {}
                                         }
                                     }
                                 }
                             }
                         }
 
-                        GroupHeading(text: "Intervals")
-                        Well {
-                            stepRow("Focus", 25, 5...60, 5, "min", first: true)
-                            stepRow("Short break", 5, 1...15, 1, "min")
-                            stepRow("Long break", 15, 5...40, 5, "min")
-                            stepRow("Long break after", 4, 2...8, 1, "focus")
-                        }
-                        Text("Changes apply to the next interval, not the one that's running.")
-                            .font(.system(size: 12)).foregroundStyle(t.muted).padding(.horizontal, 8)
-
-                        GroupHeading(text: "Breaks")
+                        GroupHeading(text: "Dock & app icon")
                         Well {
                             WellRow(divider: false) {
-                                HStack {
-                                    Text("Break alert")
-                                    Spacer()
-                                    ChipPicker(selection: .constant(BreakAlert.fullScreen),
-                                               options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                                    ForEach(AppIconStyle.allCases, id: \.self) { iconStyle in
+                                        AppIconChoiceButton(style: iconStyle, selected: iconStyle == .glassDial) {}
+                                    }
                                 }
                             }
                         }
                     }
                     .font(.system(size: 14))
                     .foregroundStyle(t.fg)
-                    .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 18)
-                }
-                .overlay(alignment: .topTrailing) {
-                    // Subtle glassy overlay scrollbar thumb matching GlassScroller
-                    Capsule()
-                        .fill(LinearGradient(colors: [Color.white.opacity(0.24), Color.white.opacity(0.13)],
-                                             startPoint: .top, endPoint: .bottom))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.3), lineWidth: 0.75))
-                        .frame(width: 5.5, height: 180)
-                        .padding(.trailing, 4)
-                        .padding(.top, 8)
+                    .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 18)
                 }
                 .clipped()
         }
-        .frame(width: 580, height: 768)
+        .frame(width: 580, height: 720)
         .themeCard(glow: t.focus, radius: 22, glowY: 0.3, shadow: false)
         .background(GlassWallpaperUnderlay(dark: dark, radius: 22, theme: t))
         .overlay(alignment: .topLeading) { TrafficLightsOverlay(minimizable: false, dark: dark) }
@@ -600,7 +621,7 @@ private struct HistorySample: View {
                     monthContent(days: allDays, stats: monthStats, t: t)
                 }
 
-                Text("Off · on this Mac · A paused interval counts the time that ran.")
+                Text("Sync off · on this Mac · A paused interval counts the time that ran.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(t.muted)
                     .multilineTextAlignment(.center)

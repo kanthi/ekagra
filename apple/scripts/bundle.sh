@@ -8,14 +8,14 @@
 #   PROFILE=path/to/Ekagra.provisionprofile bundle.sh
 #                                   Developer ID signed with the iCloud entitlements, ready for notarize.sh
 #
-# VERSION (default from ../VERSION, currently 0.1.8) and BUILD (default 8) set the bundle versions.
+# VERSION (default from ../VERSION, currently 0.1.10) and BUILD (default 10) set the bundle versions.
 # ENABLE_TEST_HOOKS=1 (for VM test builds only, refused with SIGN_IDENTITY) compiles in the ekagra://
 # test hooks and registers the URL scheme in Info.plist.
 set -e
 cd "$(dirname "$0")/.."
-DEFAULT_VERSION="$(tr -d '[:space:]' < ../VERSION 2>/dev/null || echo 0.1.8)"
+DEFAULT_VERSION="$(tr -d '[:space:]' < ../VERSION 2>/dev/null || echo 0.1.10)"
 VERSION="${VERSION:-$DEFAULT_VERSION}"
-BUILD="${BUILD:-8}"
+BUILD="${BUILD:-10}"
 MIN_OS=14.0
 
 case "$VERSION" in *[!0-9A-Za-z._-]*|"") echo "Invalid VERSION: $VERSION" >&2; exit 1 ;; esac

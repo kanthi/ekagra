@@ -13,8 +13,8 @@ android {
         applicationId = "com.king.ekagra"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.1.8"
+        versionCode = 10
+        versionName = "0.1.10"
     }
 
     buildTypes {

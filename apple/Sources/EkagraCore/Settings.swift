@@ -15,12 +15,12 @@ public enum MenuBarDisplay: String, Codable, CaseIterable, Sendable {
 
 /// The look of every Ekagra surface. See docs/product.md "Look" and design/themes.html.
 public enum ThemeID: String, Codable, CaseIterable, Sendable {
-    case aurora, appleGlass, ink, midnight, forest, porcelain, highContrast
+    case aurora, glass, ink, midnight, forest, porcelain, highContrast
 
     public var title: String {
         switch self {
         case .aurora: return "Aurora Glass"
-        case .appleGlass: return "Apple Glass"
+        case .glass: return "Glass"
         case .ink: return "Ink"
         case .midnight: return "Midnight"
         case .forest: return "Forest"
@@ -33,7 +33,7 @@ public enum ThemeID: String, Codable, CaseIterable, Sendable {
     public var defaultTimer: TimerStyle {
         switch self {
         case .aurora: return .dots
-        case .appleGlass: return .ring
+        case .glass: return .ring
         case .ink: return .bar
         case .midnight: return .quietDots
         case .forest: return .leaves
@@ -44,6 +44,21 @@ public enum ThemeID: String, Codable, CaseIterable, Sendable {
 
     /// Midnight is always dark; every other theme follows the appearance setting.
     public var pinnedDark: Bool { self == .midnight }
+
+    /// Maps current `"glass"` and legacy `"appleGlass"` identifiers.
+    public static func parse(_ raw: String) -> ThemeID? {
+        if raw == "appleGlass" { return .glass }
+        return ThemeID(rawValue: raw)
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        let raw = try c.decode(String.self)
+        guard let parsed = Self.parse(raw) else {
+            throw DecodingError.dataCorruptedError(in: c, debugDescription: "Unknown theme \(raw)")
+        }
+        self = parsed
+    }
 }
 
 /// Light, dark, or whatever macOS is set to.
@@ -63,17 +78,53 @@ public enum AppearanceChoice: String, Codable, CaseIterable, Sendable {
 
 /// How the remaining time is drawn.
 public enum TimerStyle: String, Codable, CaseIterable, Sendable {
-    case dots, ring, bar, quietDots, leaves, dial, blocks
+    case dots, ring, halo, syncRing, hourglass, spheres, bar, quietDots, leaves, dial, blocks
 
     public var title: String {
         switch self {
         case .dots: return "Dots"
         case .ring: return "Ring"
+        case .halo: return "Halo dial"
+        case .syncRing: return "Sync ring"
+        case .hourglass: return "Hourglass"
+        case .spheres: return "3D spheres"
         case .bar: return "Bar"
         case .quietDots: return "Quiet dots"
         case .leaves: return "Leaves"
         case .dial: return "Dial"
         case .blocks: return "Blocks"
+        }
+    }
+}
+
+/// Optional clock numeral typeface override chosen in Settings.
+public enum ClockFont: String, Codable, CaseIterable, Sendable {
+    case system, condensed, serif, mono, rounded, ultraLight
+
+    public var title: String {
+        switch self {
+        case .system: return "SF Display"
+        case .condensed: return "Condensed"
+        case .serif: return "Editorial"
+        case .mono: return "Braun Mono"
+        case .rounded: return "Rounded"
+        case .ultraLight: return "Air"
+        }
+    }
+}
+
+/// Selectable macOS Dock & App icon style.
+public enum AppIconStyle: String, Codable, CaseIterable, Sendable {
+    case glassDial, meadow, prismHourglass, studioSteel, bindu, porcelainBead
+
+    public var title: String {
+        switch self {
+        case .glassDial: return "Glass Dial"
+        case .meadow: return "Meadow"
+        case .prismHourglass: return "Prism"
+        case .studioSteel: return "Studio"
+        case .bindu: return "Bindu"
+        case .porcelainBead: return "Porcelain"
         }
     }
 }
@@ -154,6 +205,10 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
     public var appearance: AppearanceChoice = .system
     /// nil uses the theme's own timer style.
     public var timerStyle: TimerStyle?
+    /// nil uses the theme's own numeral typeface.
+    public var clockFont: ClockFont?
+    /// Selectable Dock / app icon style.
+    public var appIcon: AppIconStyle = .glassDial
 
     /// The timer style in effect.
     public var effectiveTimer: TimerStyle { timerStyle ?? theme.defaultTimer }
@@ -213,5 +268,7 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
         theme = (try? c.decodeIfPresent(ThemeID.self, forKey: .theme)) ?? d.theme
         appearance = (try? c.decodeIfPresent(AppearanceChoice.self, forKey: .appearance)) ?? d.appearance
         timerStyle = (try? c.decodeIfPresent(TimerStyle.self, forKey: .timerStyle)) ?? nil
+        clockFont = (try? c.decodeIfPresent(ClockFont.self, forKey: .clockFont)) ?? nil
+        appIcon = (try? c.decodeIfPresent(AppIconStyle.self, forKey: .appIcon)) ?? d.appIcon
     }
 }

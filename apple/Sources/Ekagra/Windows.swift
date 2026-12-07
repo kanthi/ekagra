@@ -3,7 +3,7 @@ import Combine
 import EkagraCore
 import SwiftUI
 
-/// Settings and History. Every theme — including Apple Glass — uses the same unified card layout
+/// Settings and History. Every theme — including Glass — uses the same unified card layout
 /// so switching themes restyles live in place without closing or changing windows.
 @MainActor
 final class WindowManager {
@@ -23,7 +23,7 @@ final class WindowManager {
     func showSettings() {
         settingsWindow = settingsWindow ?? makeCustom(title: "Settings",
                                                       view: SettingsView(model: model),
-                                                      size: NSSize(width: 580, height: 680),
+                                                      size: NSSize(width: 580, height: 720),
                                                       minSize: NSSize(width: 540, height: 480),
                                                       maxSize: NSSize(width: 640, height: 1000),
                                                       minimizable: false,
@@ -148,11 +148,37 @@ private final class UnifiedToolbarDelegate: NSObject, NSToolbarDelegate {
 
 // MARK: - Settings
 
+enum SettingsTab: String, CaseIterable {
+    case look, timer, shortcuts, sync
+
+    var title: String {
+        switch self {
+        case .look: return "Look"
+        case .timer: return "Timer"
+        case .shortcuts: return "Shortcuts"
+        case .sync: return "Sync"
+        }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var hotKeys = HotKeys.shared
     @ObservedObject private var login = LoginItem.shared
+    @AppStorage("ekagra.settings.tab") private var tabRaw = SettingsTab.look.rawValue
+    @State private var confirmReset = false
     @Environment(\.theme) private var t
+
+    private var tab: SettingsTab { SettingsTab(rawValue: tabRaw) ?? .look }
+    private var tabBinding: Binding<SettingsTab> {
+        Binding(get: { tab }, set: { tabRaw = $0.rawValue })
+    }
+
+    private var hasCustomSettings: Bool {
+        var current = model.settings
+        current.syncMethod = EkagraSettings().syncMethod
+        return current != EkagraSettings()
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -161,146 +187,23 @@ struct SettingsView: View {
             WindowTitleHeader(title: "Settings")
             Rectangle().fill(t.rim2.opacity(0.65)).frame(height: 1)
 
+            ChipPicker(selection: tabBinding,
+                       options: SettingsTab.allCases.map { ($0, $0.title) })
+                .padding(.top, 12)
+                .padding(.bottom, 4)
+
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    GroupHeading(text: "Look")
-                    Well {
-                        WellRow(divider: false) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Text("Theme")
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                                    ForEach(ThemeID.allCases, id: \.self) { id in
-                                        ThemeSwatch(id: id, selected: model.settings.theme == id) { model.settings.theme = id }
-                                    }
-                                }
-                            }
-                        }
-                        WellRow {
-                            HStack {
-                                Text("Appearance")
-                                Spacer()
-                                if model.settings.theme.pinnedDark {
-                                    Text("Always dark").foregroundStyle(t.muted)
-                                } else {
-                                    ChipPicker(selection: $model.settings.appearance,
-                                               options: [(AppearanceChoice.system, "System"), (.light, "Light"), (.dark, "Dark")])
-                                }
-                            }
-                        }
-                        WellRow {
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Text("Timer style")
-                                    Spacer()
-                                    Text(model.settings.effectiveTimer.title).foregroundStyle(t.muted)
-                                }
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], spacing: 6) {
-                                    chip("Default", selected: model.settings.timerStyle == nil) { model.settings.timerStyle = nil }
-                                    ForEach(TimerStyle.allCases, id: \.self) { s in
-                                        chip(s.title, selected: model.settings.timerStyle == s) { model.settings.timerStyle = s }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    GroupHeading(text: "Intervals")
-                    Well {
-                        stepRow("Focus", $model.settings.focusMinutes, 5...60, 5, "min", first: true)
-                        stepRow("Short break", $model.settings.shortBreakMinutes, 1...15, 1, "min")
-                        stepRow("Long break", $model.settings.longBreakMinutes, 5...40, 5, "min")
-                        stepRow("Long break after", $model.settings.roundsBeforeLongBreak, 2...8, 1, "focus")
-                    }
-                    note("Changes apply to the next interval, not the one that's running.")
-
-                    GroupHeading(text: "Breaks")
-                    Well {
-                        WellRow(divider: false) {
-                            HStack {
-                                Text("Break alert")
-                                Spacer()
-                                ChipPicker(selection: $model.settings.breakAlert,
-                                           options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
-                            }
-                        }
-                        toggleRow("Heads-up 10 seconds before", "A small card that closes itself after 3 seconds.", $model.settings.headsUp)
-                        toggleRow("Start breaks automatically",
-                                  model.settings.breakAlert == .fullScreen ? "When off, the full screen waits for Start Break." : "When off, the break waits until you start it.",
-                                  $model.settings.autoStartBreaks)
-                        toggleRow("Start focus automatically", "After a 5-second countdown you can cancel.", $model.settings.autoStartFocus)
-                        toggleRow("Play a sound", nil, $model.settings.playSound)
-                        if model.settings.playSound {
-                            WellRow {
-                                HStack {
-                                    Text("Sound")
-                                    Spacer()
-                                    SoundPicker(selection: $model.settings.soundName)
-                                }
-                            }
-                        }
-                    }
-
-                    GroupHeading(text: "Menu bar")
-                    Well {
-                        WellRow(divider: false) {
-                            HStack {
-                                Text("Show")
-                                Spacer()
-                                ChipPicker(selection: $model.settings.menuBarDisplay,
-                                           options: [(MenuBarDisplay.glyphAndTime, "Icon and time"), (.glyphOnly, "Icon"), (.timeOnly, "Time")])
-                            }
-                        }
-                        toggleRow("Open at login",
-                                  login.needsApproval ? "Allow Ekagra in System Settings → General → Login Items." : "You can also turn this off in System Settings → Login Items.",
-                                  login.binding)
-                        if login.needsApproval {
-                            WellRow {
-                                HStack {
-                                    Text("Needs your approval in Login Items").font(.system(size: 12)).foregroundStyle(t.muted)
-                                    Spacer()
-                                    Button("Open Login Items…") { login.openSystemSettings() }
-                                        .buttonStyle(.themed(.glass, height: 28, fill: false)).fixedSize()
-                                }
-                            }
-                        }
-                    }
-
-                    GroupHeading(text: "Keyboard shortcuts")
-                    Well {
-                        ForEach(Array(ShortcutAction.allCases.enumerated()), id: \.offset) { i, action in
-                            WellRow(divider: i > 0) {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(action.title)
-                                        if hotKeys.taken.contains(action) {
-                                            Text("Another app already uses this shortcut").font(.system(size: 12)).foregroundStyle(t.focus)
-                                        }
-                                    }
-                                    Spacer(minLength: 12)
-                                    ShortcutRecorder(combo: model.shortcutBinding(action), label: action.title)
-                                }
-                            }
-                        }
-                    }
-                    note("These work in any app. While recording, Esc cancels and Delete removes the shortcut.")
-
-                    GroupHeading(text: "Sync and backup")
-                    ThemedSyncRows(model: model, sync: model.sync)
-                    note(SyncController.footnote)
-
-                    if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
-                        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
-                        let text = build.map { "Ekagra \(version) (\($0))" } ?? "Ekagra \(version)"
-                        Text(text)
-                            .font(.system(size: 11))
-                            .foregroundStyle(t.dim)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 8)
+                    switch tab {
+                    case .look: lookTab
+                    case .timer: timerTab
+                    case .shortcuts: shortcutsTab
+                    case .sync: syncTab
                     }
                 }
                 .font(.system(size: 14))
                 .foregroundStyle(t.fg)
-                .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 22)
+                .padding(.horizontal, 24).padding(.top, 10).padding(.bottom, 22)
                 .background(GlassScrollConfigurator(lightText: t.lightText))
             }
             .noTopScrollEdgeEffect()
@@ -310,6 +213,212 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .themeCard(glow: t.focus, radius: 22, glowY: 0.3, shadow: false)
         .ignoresSafeArea()
+        .alert("Reset settings to defaults?", isPresented: $confirmReset) {
+            Button("Cancel", role: .cancel) {}
+            Button("Reset", role: .destructive) { model.resetSettings() }
+        } message: {
+            Text("Restores theme, intervals, break alerts, and keyboard shortcuts to their defaults. Your focus history and sync folder will be kept.")
+        }
+    }
+
+    @ViewBuilder private var lookTab: some View {
+        let standardThemes = ThemeID.allCases.filter { $0 != .highContrast }
+
+        GroupHeading(text: "Look")
+        Well {
+            WellRow(divider: false) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Theme")
+                    VStack(spacing: 6) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
+                            ForEach(standardThemes, id: \.self) { id in
+                                ThemeSwatch(id: id, selected: model.settings.theme == id) { model.settings.theme = id }
+                            }
+                        }
+                        ThemeSwatch(id: .highContrast, selected: model.settings.theme == .highContrast, trailingNote: "Accessibility") {
+                            model.settings.theme = .highContrast
+                        }
+                    }
+                }
+            }
+            WellRow {
+                HStack {
+                    Text("Appearance")
+                    Spacer()
+                    if model.settings.theme.pinnedDark {
+                        Text("Always dark").foregroundStyle(t.muted)
+                    } else {
+                        ChipPicker(selection: $model.settings.appearance,
+                                   options: [(AppearanceChoice.system, "System"), (.light, "Light"), (.dark, "Dark")])
+                    }
+                }
+            }
+            WellRow {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Timer font")
+                        Spacer()
+                        Text(model.settings.clockFont?.title ?? "Theme default").foregroundStyle(t.muted)
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                        ClockFontSwatch(title: "Default", font: nil, selected: model.settings.clockFont == nil) {
+                            model.settings.clockFont = nil
+                        }
+                        ForEach(ClockFont.allCases, id: \.self) { f in
+                            ClockFontSwatch(title: f.title, font: f, selected: model.settings.clockFont == f) {
+                                model.settings.clockFont = f
+                            }
+                        }
+                    }
+                }
+            }
+            WellRow {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Timer style")
+                        Spacer()
+                        Text(model.settings.effectiveTimer.title).foregroundStyle(t.muted)
+                    }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 6)], spacing: 6) {
+                        chip("Default", selected: model.settings.timerStyle == nil) { model.settings.timerStyle = nil }
+                        ForEach(TimerStyle.allCases, id: \.self) { s in
+                            chip(s.title, selected: model.settings.timerStyle == s) { model.settings.timerStyle = s }
+                        }
+                    }
+                }
+            }
+        }
+
+        GroupHeading(text: "Dock & app icon")
+        Well {
+            WellRow(divider: false) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                    ForEach(AppIconStyle.allCases, id: \.self) { iconStyle in
+                        AppIconChoiceButton(style: iconStyle, selected: model.settings.appIcon == iconStyle) {
+                            model.settings.appIcon = iconStyle
+                        }
+                    }
+                }
+            }
+        }
+
+        GroupHeading(text: "Menu bar")
+        Well {
+            WellRow(divider: false) {
+                HStack {
+                    Text("Show")
+                    Spacer()
+                    ChipPicker(selection: $model.settings.menuBarDisplay,
+                               options: [(MenuBarDisplay.glyphAndTime, "Icon and time"), (.glyphOnly, "Icon"), (.timeOnly, "Time")])
+                }
+            }
+            toggleRow("Open at login",
+                      login.needsApproval ? "Allow Ekagra in System Settings → General → Login Items." : "You can also turn this off in System Settings → Login Items.",
+                      login.binding)
+            if login.needsApproval {
+                WellRow {
+                    HStack {
+                        Text("Needs your approval in Login Items").font(.system(size: 12)).foregroundStyle(t.muted)
+                        Spacer()
+                        Button("Open Login Items…") { login.openSystemSettings() }
+                            .buttonStyle(.themed(.glass, height: 28, fill: false)).fixedSize()
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var timerTab: some View {
+        GroupHeading(text: "Intervals")
+        Well {
+            stepRow("Focus", $model.settings.focusMinutes, 5...60, 5, "min", first: true)
+            stepRow("Short break", $model.settings.shortBreakMinutes, 1...15, 1, "min")
+            stepRow("Long break", $model.settings.longBreakMinutes, 5...40, 5, "min")
+            stepRow("Long break after", $model.settings.roundsBeforeLongBreak, 2...8, 1, "focus")
+        }
+        note("Changes apply to the next interval, not the one that's running.")
+
+        GroupHeading(text: "Breaks")
+        Well {
+            WellRow(divider: false) {
+                HStack {
+                    Text("Break alert")
+                    Spacer()
+                    ChipPicker(selection: $model.settings.breakAlert,
+                               options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
+                }
+            }
+            toggleRow("Heads-up 10 seconds before", "A small card that closes itself after 3 seconds.", $model.settings.headsUp)
+            toggleRow("Start breaks automatically",
+                      model.settings.breakAlert == .fullScreen ? "When off, the full screen waits for Start Break." : "When off, the break waits until you start it.",
+                      $model.settings.autoStartBreaks)
+            toggleRow("Start focus automatically", "After a 5-second countdown you can cancel.", $model.settings.autoStartFocus)
+            toggleRow("Play a sound", nil, $model.settings.playSound)
+            if model.settings.playSound {
+                WellRow {
+                    HStack {
+                        Text("Sound")
+                        Spacer()
+                        SoundPicker(selection: $model.settings.soundName)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var shortcutsTab: some View {
+        GroupHeading(text: "Keyboard shortcuts")
+        Well {
+            ForEach(Array(ShortcutAction.allCases.enumerated()), id: \.offset) { i, action in
+                WellRow(divider: i > 0) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(action.title)
+                            if hotKeys.taken.contains(action) {
+                                Text("Another app already uses this shortcut").font(.system(size: 12)).foregroundStyle(t.focus)
+                            }
+                        }
+                        Spacer(minLength: 12)
+                        ShortcutRecorder(combo: model.shortcutBinding(action), label: action.title)
+                    }
+                }
+            }
+        }
+        note("These work in any app. While recording, Esc cancels and Delete removes the shortcut.")
+    }
+
+    @ViewBuilder private var syncTab: some View {
+        GroupHeading(text: "Sync and backup")
+        ThemedSyncRows(model: model, sync: model.sync)
+        note(SyncController.footnote)
+
+        GroupHeading(text: "Defaults")
+        Well {
+            WellRow(divider: false) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Reset settings")
+                        Text("Restore theme, intervals, breaks, and shortcuts")
+                            .font(.system(size: 12)).foregroundStyle(t.muted)
+                    }
+                    Spacer(minLength: 12)
+                    Button("Reset…") { confirmReset = true }
+                        .buttonStyle(.themed(.glass, height: 28, fill: false))
+                        .fixedSize()
+                        .disabled(!hasCustomSettings)
+                }
+            }
+        }
+
+        if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+            let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+            let text = build.map { "Ekagra \(version) (\($0))" } ?? "Ekagra \(version)"
+            Text(text)
+                .font(.system(size: 11))
+                .foregroundStyle(t.dim)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 8)
+        }
     }
 
     private func chip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -327,11 +436,7 @@ struct SettingsView: View {
 
     private func stepRow(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>, _ step: Int, _ unit: String, first: Bool = false) -> some View {
         WellRow(divider: !first) {
-            HStack {
-                Text(title)
-                Spacer(minLength: 12)
-                DotStepper(value: value, range: range, step: step, unit: unit).accessibilityLabel(title)
-            }
+            KosmaSlider(title: title, value: value, range: range, step: step, unit: unit)
         }
     }
 
@@ -356,6 +461,7 @@ struct SettingsView: View {
 struct ThemeSwatch: View {
     var id: ThemeID
     var selected: Bool
+    var trailingNote: String?
     var action: () -> Void
     @Environment(\.theme) private var t
 
@@ -374,6 +480,11 @@ struct ThemeSwatch: View {
                 .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(s.rim2, lineWidth: 1))
                 Text(id.title).font(.system(size: 12, weight: selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
+                if let trailingNote {
+                    Text(trailingNote)
+                        .font(.system(size: 11))
+                        .foregroundStyle(t.muted)
+                }
             }
             .padding(6)
             .foregroundStyle(t.fg)
@@ -392,6 +503,88 @@ struct ThemeSwatch: View {
         case .solid(let colors): return colors.first ?? .black
         case .system: return s.dark ? Color(hex: 0x3A3A3E) : Color(hex: 0xE9E9EC)
         }
+    }
+}
+
+/// Live numeral preview chip for Settings → Look → Timer font.
+struct ClockFontSwatch: View {
+    var title: String
+    var font: ClockFont?
+    var selected: Bool
+    var action: () -> Void
+    @Environment(\.theme) private var t
+
+    private var previewFont: Font {
+        guard let font else { return t.num(19) }
+        switch font {
+        case .system: return .system(size: 19, weight: .medium)
+        case .condensed: return .system(size: 21, weight: .medium).width(.condensed)
+        case .serif: return .system(size: 19, weight: .regular, design: .serif)
+        case .mono: return .system(size: 16.5, weight: .regular, design: .monospaced)
+        case .rounded: return .system(size: 18, weight: .semibold, design: .rounded)
+        case .ultraLight: return .system(size: 20, weight: .ultraLight)
+        }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                (Text("18") + (font == .serif ? Text(":42").foregroundColor(t.dim).italic() : Text(":42").foregroundColor(t.dim)))
+                    .font(previewFont)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .frame(height: 24)
+                Text(title)
+                    .font(.system(size: 10.5, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? t.fg : t.muted)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .padding(.horizontal, 4)
+            .foregroundStyle(t.fg)
+            .background(selected ? t.row.opacity(t.rowFg == nil ? 1 : 0.16) : t.glass,
+                        in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(selected ? t.controlColor : t.rim2, lineWidth: selected ? 1.5 : 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Visual macOS squircle picker tile for Settings → Look → Dock & app icon.
+struct AppIconChoiceButton: View {
+    var style: AppIconStyle
+    var selected: Bool
+    var action: () -> Void
+    @Environment(\.theme) private var t
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                AppIconArtwork(style: style)
+                    .frame(width: 48, height: 48)
+                    .shadow(color: .black.opacity(t.dark ? 0.42 : 0.16), radius: 5, y: 3)
+                Text(style.title)
+                    .font(.system(size: 10.5, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? t.fg : t.muted)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 2)
+            .background(selected ? t.row.opacity(t.rowFg == nil ? 1 : 0.16) : .clear,
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(selected ? t.controlColor : .clear, lineWidth: 1.5))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(style.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

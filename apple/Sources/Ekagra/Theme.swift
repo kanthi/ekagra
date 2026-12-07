@@ -17,11 +17,12 @@ struct Theme {
         case system
     }
     enum Chart { case dots, bars }
-    enum Numerals { case system(Font.Weight), mono(Font.Weight), custom(String) }
+    enum Numerals { case system(Font.Weight), condensed(Font.Weight), serif(Font.Weight), mono(Font.Weight), rounded(Font.Weight), custom(String) }
 
     var id: ThemeID = .aurora
     var dark = true
     var timer: TimerStyle = .dots
+    var clockFont: ClockFont?
     var surface: Surface = .solid([.black])
 
     var fg = Color.white
@@ -68,6 +69,9 @@ struct Theme {
     var chart: Chart = .dots
     /// True when text is light, so system controls should use their dark look.
     var lightText = true
+    /// Glass theme's optical studio look: smoked translucent panes, diagonal studio sheen,
+    /// directional specular white hairline rims, frosted pill highlights, and pure pill CTAs.
+    var studioGlass = false
     /// Porcelain's materials: raised milky surfaces with glossy double rims, inset grooves,
     /// pastel glass orbs and a silver primary button. Components check this flag.
     var porcelain = false
@@ -82,24 +86,50 @@ struct Theme {
     func num(_ size: CGFloat) -> Font {
         switch numerals {
         case .system(let w): return .system(size: size, weight: w)
+        case .condensed(let w): return .system(size: size, weight: w).width(.condensed)
+        case .serif(let w): return .system(size: size, weight: w, design: .serif)
         case .mono(let w): return .system(size: size, weight: w, design: .monospaced)
+        case .rounded(let w): return .system(size: size, weight: w, design: .rounded)
         case .custom(let name): return .custom(name, size: size)
         }
     }
 
-    static func make(_ id: ThemeID, dark: Bool, timer: TimerStyle?) -> Theme {
+    static func make(_ id: ThemeID, dark: Bool, timer: TimerStyle?, clockFont: ClockFont? = nil) -> Theme {
         var t = Theme()
         t.id = id
         t.dark = id.pinnedDark || dark
         t.timer = timer ?? id.defaultTimer
+        t.clockFont = clockFont
         switch id {
         case .aurora: aurora(&t)
-        case .appleGlass: appleGlass(&t)
+        case .glass: glass(&t)
         case .ink: ink(&t)
         case .midnight: midnight(&t)
         case .forest: forest(&t)
         case .porcelain: porcelain(&t)
         case .highContrast: highContrast(&t)
+        }
+        if let f = clockFont {
+            switch f {
+            case .system:
+                t.numerals = .system(.medium)
+                t.numeralTracking = -0.04
+            case .condensed:
+                t.numerals = .condensed(.medium)
+                t.numeralTracking = -0.01
+            case .serif:
+                t.numerals = .serif(.regular)
+                t.numeralTracking = -0.025
+            case .mono:
+                t.numerals = .mono(.regular)
+                t.numeralTracking = -0.05
+            case .rounded:
+                t.numerals = .rounded(.semibold)
+                t.numeralTracking = -0.035
+            case .ultraLight:
+                t.numerals = .system(.ultraLight)
+                t.numeralTracking = -0.02
+            }
         }
         return t
     }
@@ -112,40 +142,67 @@ struct Theme {
     /// Frosted navy glass lit from inside; coral for focus, cyan for breaks. Light text in both modes.
     private static func aurora(_ t: inout Theme) {
         let d = t.dark
-        t.surface = .glass(tint: Color(hex: 0x090F21), opacity: d ? 0.46 : 0.34, sheen: d ? 0.09 : 0.2)
-        t.fg = Color(hex: 0xEEF3FB); t.muted = Color(hex: 0xDCE3F5, 0.74); t.dim = w(d ? 0.45 : 0.5)
+        t.surface = .glass(tint: Color(hex: 0x090F21), opacity: d ? 0.46 : 0.42, sheen: d ? 0.09 : 0.16)
+        t.fg = Color(hex: 0xEEF3FB); t.muted = Color(hex: d ? 0xDCE3F5 : 0xEDF2FC, d ? 0.74 : 0.84); t.dim = w(d ? 0.45 : 0.54)
         t.focus = Color(hex: 0xFF6A4A); t.brk = Color(hex: 0x48B4DC)
-        t.track = w(d ? 0.13 : 0.18)
-        t.tile = w(d ? 0.1 : 0.12); t.tileA = Color(hex: 0x48B4DC); t.tileB = Color(hex: 0xF0707A); t.tileC = Color(hex: 0xA397D6)
-        t.blob = d ? 0.6 : 0.48
-        t.rim = w(d ? 0.3 : 0.6); t.rim2 = w(d ? 0.16 : 0.36); t.highlight = w(d ? 0.2 : 0.45)
-        t.well = d ? b(0.22) : w(0.08); t.glass = w(d ? 0.1 : 0.16)
+        t.track = w(d ? 0.13 : 0.2)
+        t.tile = d ? w(0.1) : Color(hex: 0x091124, 0.15); t.tileA = Color(hex: 0x48B4DC); t.tileB = Color(hex: 0xF0707A); t.tileC = Color(hex: 0xA397D6)
+        t.blob = d ? 0.26 : 0.22
+        t.rim = w(d ? 0.3 : 0.56); t.rim2 = w(d ? 0.16 : 0.34); t.highlight = w(d ? 0.2 : 0.42)
+        t.well = d ? b(0.22) : Color(hex: 0x091124, 0.14); t.glass = d ? w(0.1) : Color(hex: 0x091124, 0.14)
         t.buttonTop = .white; t.buttonBottom = Color(hex: 0xDFE8F5); t.buttonFg = Color(hex: 0x0B1020); t.buttonGlow = true
-        t.row = w(d ? 0.14 : 0.16)
-        t.glow = d ? 0.36 : 0.3; t.shadow = d ? 0.5 : 0.3
+        t.row = w(d ? 0.14 : 0.24)
+        t.glow = d ? 0.36 : 0.28; t.shadow = d ? 0.5 : 0.3
         t.numeralShadow = d ? nil : Color(hex: 0x0A1230, 0.35)
-        t.veil = Color(hex: 0x090F21, d ? 0.34 : 0.18)
+        t.veil = Color(hex: 0x090F21, d ? 0.34 : 0.22)
         t.chart = .dots; t.lightText = true
     }
 
-    /// macOS's own glass, your accent colour, SF Pro; system orange for focus and mint for breaks.
-    private static func appleGlass(_ t: inout Theme) {
+    /// Studio smoked glass: frosted translucent lens with diagonal studio sheen, directional
+    /// specular hairline rims, frosted pill highlights, cobalt accent, and crisp pill CTAs.
+    private static func glass(_ t: inout Theme) {
         let d = t.dark
-        t.surface = .system
-        t.fg = d ? w(0.88) : b(0.86); t.muted = d ? w(0.55) : b(0.5); t.dim = d ? w(0.38) : b(0.36)
-        t.focus = Color(nsColor: .systemOrange); t.brk = Color(nsColor: .systemMint); t.control = .accentColor
-        t.track = d ? w(0.12) : b(0.08)
-        t.tile = d ? w(0.05) : b(0.04); t.blob = 0
-        t.rim = d ? w(0.2) : w(0.75); t.rimWidth = 0.5; t.rim2 = d ? w(0.1) : b(0.08); t.highlight = d ? w(0.18) : w(0.9)
-        t.well = t.tile; t.glass = d ? w(0.1) : b(0.06)
-        t.buttonTop = .accentColor; t.buttonBottom = .accentColor; t.buttonFg = .white
-        t.row = .accentColor; t.rowFg = .white
-        t.glow = 0; t.shadow = d ? 0.45 : 0.2
-        // Liquid Glass shapes: big continuous corners, capsule controls.
-        t.radius = 30; t.tileRadius = 18
-        t.numerals = .system(.light); t.numeralTracking = -0.02
-        t.veil = d ? b(0.3) : w(0.15)
-        t.chart = .bars; t.lightText = d
+        t.studioGlass = true
+        t.surface = .glass(tint: Color(hex: d ? 0x1A1D22 : 0xF5F7FA),
+                           opacity: d ? 0.48 : 0.48,
+                           sheen: d ? 0.11 : 0.30)
+        t.fg = d ? w(0.95) : Color(hex: 0x13161C)
+        t.muted = d ? w(0.62) : Color(hex: 0x13161C, 0.56)
+        t.dim = d ? w(0.36) : Color(hex: 0x13161C, 0.34)
+        t.focus = Color(hex: d ? 0x5C9BFF : 0x2F6FED)
+        t.brk = Color(hex: d ? 0x5CE0C8 : 0x169E85)
+        t.control = Color(hex: d ? 0x4C8DFF : 0x2F6FED)
+        t.track = d ? w(0.14) : b(0.08)
+        t.metal = d ? w(0.75) : Color(hex: 0x4E5766)
+        t.tile = d ? w(0.07) : w(0.46)
+        t.blob = 0
+        t.rim = d ? w(0.28) : w(0.86)
+        t.rimWidth = 1
+        t.rim2 = d ? w(0.15) : b(0.09)
+        t.highlight = d ? w(0.48) : .white
+        t.well = d ? b(0.26) : w(0.42)
+        t.glass = d ? w(0.11) : w(0.58)
+        if d {
+            t.buttonTop = .white
+            t.buttonBottom = Color(hex: 0xE8EEF5)
+            t.buttonFg = Color(hex: 0x12151B)
+        } else {
+            t.buttonTop = Color(hex: 0x181C24)
+            t.buttonBottom = Color(hex: 0x2A313E)
+            t.buttonFg = .white
+        }
+        t.buttonGlow = true
+        t.row = d ? w(0.18) : w(0.78)
+        t.rowFg = t.fg
+        t.glow = d ? 0.14 : 0.10
+        t.shadow = d ? 0.55 : 0.22
+        t.radius = 30
+        t.tileRadius = 22
+        t.numerals = .system(.medium)
+        t.numeralTracking = -0.03
+        t.veil = d ? b(0.36) : w(0.18)
+        t.chart = .bars
+        t.lightText = d
     }
 
     /// Paper and ink: no glow, no blur, only the numbers move.
@@ -275,6 +332,7 @@ final class LookStore: ObservableObject {
     @Published private(set) var theme: ThemeID = .aurora
     @Published private(set) var appearance: AppearanceChoice = .system
     @Published private(set) var timer: TimerStyle?
+    @Published private(set) var clockFont: ClockFont?
     /// System Settings → Accessibility → Display → Increase contrast.
     @Published private(set) var increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
     private var contrastObserver: NSObjectProtocol?
@@ -290,11 +348,10 @@ final class LookStore: ObservableObject {
         }
     }
 
-    /// The theme drawn on screen. With Increase Contrast on, the custom themes give way to High Contrast;
-    /// Apple Glass already uses system materials and colours, which adapt by themselves. The saved choice
-    /// doesn't change, so turning the setting off brings the chosen theme back.
+    /// The theme drawn on screen. With Increase Contrast on, themes switch to High Contrast while
+    /// preserving the saved theme choice for when the setting is turned back off.
     var effectiveTheme: ThemeID {
-        increaseContrast && theme != .appleGlass ? .highContrast : theme
+        increaseContrast ? .highContrast : theme
     }
     /// The timer style keeps following the chosen theme, not the contrast stand-in.
     var effectiveTimer: TimerStyle { timer ?? theme.defaultTimer }
@@ -303,6 +360,7 @@ final class LookStore: ObservableObject {
         if theme != s.theme { theme = s.theme }
         if appearance != s.appearance { appearance = s.appearance }
         if timer != s.timerStyle { timer = s.timerStyle }
+        if clockFont != s.clockFont { clockFont = s.clockFont }
     }
 
     /// The resolved mode, for AppKit code outside SwiftUI (window chrome, the break screen's blur).
@@ -311,7 +369,7 @@ final class LookStore: ObservableObject {
         return appearance.isDark(systemDark: system, theme: effectiveTheme)
     }
 
-    var current: Theme { Theme.make(effectiveTheme, dark: isDark, timer: effectiveTimer) }
+    var current: Theme { Theme.make(effectiveTheme, dark: isDark, timer: effectiveTimer, clockFont: clockFont) }
 }
 
 private struct ThemeKey: EnvironmentKey {
