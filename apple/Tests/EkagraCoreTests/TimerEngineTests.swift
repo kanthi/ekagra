@@ -169,6 +169,45 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(e.phase, .ready)
         XCTAssertFalse(e.canResetCycle)
     }
+
+    func testOvertimeModeCountsUpAndLogsFullDuration() {
+        let e = engine { $0.overtimeMode = true; $0.headsUp = true }
+        e.start(at: t0)
+        // Heads-up is suppressed in overtime mode because focus won't auto-interrupt.
+        XCTAssertEqual(e.tick(at: t0.addingTimeInterval(1490)), [])
+        // Crossing 00:00 enters .overtime instead of jumping to break.
+        let hitZero = e.tick(at: t0.addingTimeInterval(1500))
+        XCTAssertEqual(hitZero, [.focusOvertimeStarted])
+        XCTAssertTrue(e.isOvertime)
+        XCTAssertTrue(e.isRunning)
+        XCTAssertFalse(e.canDelay)
+        XCTAssertEqual(e.remaining(at: t0.addingTimeInterval(1634)), 0)
+        XCTAssertEqual(e.overtimeElapsed(at: t0.addingTimeInterval(1634)), 134)
+        // Additional ticks stay in overtime without re-emitting.
+        XCTAssertEqual(e.tick(at: t0.addingTimeInterval(1634)), [])
+
+        // Finishing via togglePause logs full focus + overtime duration and enters break.
+        let done = e.togglePause(at: t0.addingTimeInterval(1634))
+        XCTAssertEqual(done.count, 2)
+        guard case .focusCompleted(let rec) = done[0] else { return XCTFail("missing completed focus") }
+        XCTAssertEqual(rec.seconds, 1634)
+        XCTAssertTrue(rec.countsAsInterval)
+        XCTAssertEqual(done[1], .breakReady(.shortBreak))
+        XCTAssertEqual(e.kind, .shortBreak)
+        XCTAssertFalse(e.isOvertime)
+    }
+
+    func testOvertimeSkipSavesEarnedDurationAndClampsHugeOvertime() {
+        let e = engine { $0.overtimeMode = true }
+        e.start(at: t0)
+        _ = e.tick(at: t0.addingTimeInterval(1500))
+        XCTAssertTrue(e.isOvertime)
+        // Skipping during overtime saves the session (clamped to HistoryRecord.maxSeconds).
+        let done = e.skip(at: t0.addingTimeInterval(1500 + 200_000))
+        guard case .focusCompleted(let rec) = done.first else { return XCTFail("expected completed focus") }
+        XCTAssertEqual(rec.seconds, HistoryRecord.maxSeconds)
+        XCTAssertEqual(done.last, .breakReady(.shortBreak))
+    }
 }
 
 final class HistoryMathTests: XCTestCase {

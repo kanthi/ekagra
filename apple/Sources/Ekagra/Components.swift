@@ -20,8 +20,8 @@ extension EnvironmentValues {
 
 extension View {
     /// Aura Prism Bento glass slab: translucent behind-window blur, subtle ambient glow, and crisp specular rim.
-    func themeCard(glow: Color, radius: CGFloat = 32, glowY: CGFloat = 0.48, shadow: Bool = true) -> some View {
-        modifier(ThemeCard(glow: glow, radius: radius, glowY: glowY, shadow: shadow))
+    func themeCard(glow: Color, radius: CGFloat = 32, glowY: CGFloat = 0.48, shadow: Bool = true, activeBlur: Bool = true) -> some View {
+        modifier(ThemeCard(glow: glow, radius: radius, glowY: glowY, shadow: shadow, activeBlur: activeBlur))
     }
 }
 
@@ -30,6 +30,7 @@ struct ThemeCard: ViewModifier {
     var radius: CGFloat
     var glowY: CGFloat
     var shadow: Bool
+    var activeBlur: Bool = true
     @Environment(\.theme) private var t
     @Environment(\.accessibilityReduceTransparency) private var reduce
     @Environment(\.liveWindowBlur) private var windowBlur
@@ -43,7 +44,11 @@ struct ThemeCard: ViewModifier {
                         t.shellTop
                     } else {
                         if windowBlur {
-                            BehindWindowBlur(dark: t.dark, material: t.dark ? .hudWindow : .fullScreenUI)
+                            BehindWindowBlur(
+                                dark: t.dark,
+                                material: t.dark ? .hudWindow : .fullScreenUI,
+                                state: activeBlur ? .active : .followsWindowActiveState
+                            )
                         }
                         LinearGradient(colors: [t.shellTop, t.shellBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
                         EllipticalGradient(
@@ -108,15 +113,16 @@ struct PrismBentoSurface<S: InsettableShape>: View {
 struct BehindWindowBlur: NSViewRepresentable {
     var dark: Bool
     var material: NSVisualEffectView.Material?
+    var state: NSVisualEffectView.State = .active
     func makeNSView(context: Context) -> NSVisualEffectView {
         let v = NSVisualEffectView()
         v.blendingMode = .behindWindow
-        v.state = .active
         updateNSView(v, context: context)
         return v
     }
     func updateNSView(_ v: NSVisualEffectView, context: Context) {
         v.material = material ?? (dark ? .hudWindow : .fullScreenUI)
+        v.state = state
         v.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
     }
 }
@@ -147,10 +153,12 @@ struct ClockText: View {
     var seconds: TimeInterval
     var size: CGFloat
     var accent: Color
+    var prefix: String?
     var suffix: String?
     @Environment(\.theme) private var t
     var body: some View {
         var text = Num.clock(seconds, dim: t.dim)
+        if let prefix { text = Text(prefix).foregroundColor(accent) + text }
         if let suffix { text = text + Text(suffix).font(.system(size: size * 0.42, weight: .regular)).foregroundColor(t.dim) }
         return text
             .font(t.num(size)).tracking(size * t.numeralTracking).monospacedDigit()
@@ -533,16 +541,14 @@ struct DotStepper: View {
     var range: ClosedRange<Int>
     var step: Int
     var unit: String
-    @FocusState private var isFocused: Bool
     @Environment(\.theme) private var t
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.liveWindowBlur) private var liveWindowBlur
 
     private var count: Int { (range.upperBound - range.lowerBound) / step + 1 }
     private var index: Int { (value - range.lowerBound) / step }
 
     var body: some View {
-        let focused = isFocused
-        HStack(spacing: 0) {
+        let content = HStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { i in
                 let cur = i == index
                 Circle().fill(cur ? t.controlColor : (i < index ? t.fg.opacity(0.75) : t.track))
@@ -556,32 +562,6 @@ struct DotStepper: View {
                 .font(.system(size: 14, weight: .medium)).monospacedDigit()
                 .frame(minWidth: 66, alignment: .trailing)
         }
-        .background {
-            if focused {
-                Capsule()
-                    .fill(t.controlColor.opacity(t.dark ? 0.13 : 0.09))
-                    .overlay(
-                        Capsule()
-                            .fill(Color.white.opacity(t.dark ? 0.03 : 0.16))
-                    )
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(
-                                t.highContrast ? t.fg.opacity(0.6) : .clear,
-                                lineWidth: t.highContrast ? 1.5 : 0
-                            )
-                    )
-                    .shadow(color: t.glow > 0 ? t.controlColor.opacity(t.dark ? 0.34 : 0.24) : .clear, radius: 9)
-                    .padding(.horizontal, -9)
-                    .padding(.vertical, -3)
-                    .transition(.opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.18)))
-            }
-        }
-        .focusable()
-        .focused($isFocused)
-        .focusEffectDisabled()
-        .onKeyPress(keys: [.leftArrow, .downArrow]) { _ in value = max(range.lowerBound, value - step); return .handled }
-        .onKeyPress(keys: [.rightArrow, .upArrow]) { _ in value = min(range.upperBound, value + step); return .handled }
         .help("Click a dot or press Left/Right arrow keys to adjust")
         .accessibilityElement(children: .ignore)
         .accessibilityValue("\(value) \(unit)")
@@ -592,6 +572,55 @@ struct DotStepper: View {
             default: break
             }
         }
+
+        if liveWindowBlur {
+            content
+                .modifier(DotStepperFocusModifier(
+                    onDecrement: { value = max(range.lowerBound, value - step) },
+                    onIncrement: { value = min(range.upperBound, value + step) }
+                ))
+        } else {
+            content
+        }
+    }
+}
+
+private struct DotStepperFocusModifier: ViewModifier {
+    var onDecrement: () -> Void
+    var onIncrement: () -> Void
+    @FocusState private var isFocused: Bool
+    @Environment(\.theme) private var t
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let focused = isFocused
+        content
+            .background {
+                if focused {
+                    Capsule()
+                        .fill(t.controlColor.opacity(t.dark ? 0.13 : 0.09))
+                        .overlay(
+                            Capsule()
+                                .fill(Color.white.opacity(t.dark ? 0.03 : 0.16))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(
+                                    t.highContrast ? t.fg.opacity(0.6) : .clear,
+                                    lineWidth: t.highContrast ? 1.5 : 0
+                                )
+                        )
+                        .shadow(color: t.glow > 0 ? t.controlColor.opacity(t.dark ? 0.34 : 0.24) : .clear, radius: 9)
+                        .padding(.horizontal, -9)
+                        .padding(.vertical, -3)
+                        .transition(.opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.18)))
+                }
+            }
+            .focusable()
+            .focused($isFocused)
+            .focusEffectDisabled()
+            .onKeyPress(keys: [.leftArrow, .downArrow]) { _ in onDecrement(); return .handled }
+            .onKeyPress(keys: [.rightArrow, .upArrow]) { _ in onIncrement(); return .handled }
     }
 }
 

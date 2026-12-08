@@ -93,7 +93,15 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
     public var autoStartBreaks: Bool = false
     public var autoStartFocus: Bool = false
     public var playSound: Bool = true
-    public var soundName: String = "Glass"
+    public var soundName: String = "Aura Bowl"
+    /// Chime volume (0.1...1.0), independent of macOS system alert volume.
+    public var soundVolume: Double = 0.7
+    /// When on, focus counts up past 00:00 (Flowtime) instead of interrupting immediately.
+    public var overtimeMode: Bool = false
+    /// When on, full-screen breaks wait while a microphone or camera is active (calls/meetings).
+    public var smartPauseOnCall: Bool = true
+    /// Auto-pause a running focus interval after this many minutes of input inactivity (0 = off).
+    public var idlePauseMinutes: Int = 0
 
     public var menuBarDisplay: MenuBarDisplay = .glyphAndTime
     /// How this Mac syncs. Never taken from another Mac's settings.
@@ -144,13 +152,23 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
         }
     }
 
-    /// Keeps values inside the ranges the Settings sliders allow.
+    /// Keeps values inside the ranges the Settings sliders allow and bounds untrusted strings/collections.
     public func clamped() -> EkagraSettings {
         var s = self
         s.focusMinutes = min(max(s.focusMinutes, 1), 120)
         s.shortBreakMinutes = min(max(s.shortBreakMinutes, 1), 30)
         s.longBreakMinutes = min(max(s.longBreakMinutes, 1), 60)
         s.roundsBeforeLongBreak = min(max(s.roundsBeforeLongBreak, 2), 8)
+        s.idlePauseMinutes = min(max(s.idlePauseMinutes, 0), 30)
+        s.soundVolume = s.soundVolume.isFinite ? min(max(s.soundVolume, 0.1), 1.0) : 0.7
+        if s.soundName.count > 64 { s.soundName = String(s.soundName.prefix(64)) }
+        let validActions = Set(ShortcutAction.allCases.map(\.rawValue))
+        var cleanShortcuts: [String: KeyCombo] = [:]
+        for (k, var v) in s.shortcuts where validActions.contains(k) {
+            if v.display.count > 32 { v.display = String(v.display.prefix(32)) }
+            cleanShortcuts[k] = v
+        }
+        s.shortcuts = cleanShortcuts
         return s
     }
 
@@ -170,6 +188,10 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
         autoStartFocus = try c.decodeIfPresent(Bool.self, forKey: .autoStartFocus) ?? d.autoStartFocus
         playSound = try c.decodeIfPresent(Bool.self, forKey: .playSound) ?? d.playSound
         soundName = try c.decodeIfPresent(String.self, forKey: .soundName) ?? d.soundName
+        soundVolume = (try? c.decodeIfPresent(Double.self, forKey: .soundVolume)) ?? d.soundVolume
+        overtimeMode = (try? c.decodeIfPresent(Bool.self, forKey: .overtimeMode)) ?? d.overtimeMode
+        smartPauseOnCall = (try? c.decodeIfPresent(Bool.self, forKey: .smartPauseOnCall)) ?? d.smartPauseOnCall
+        idlePauseMinutes = (try? c.decodeIfPresent(Int.self, forKey: .idlePauseMinutes)) ?? d.idlePauseMinutes
         menuBarDisplay = try c.decodeIfPresent(MenuBarDisplay.self, forKey: .menuBarDisplay) ?? d.menuBarDisplay
         if let m = try? c.decodeIfPresent(SyncMethod.self, forKey: .syncMethod) {
             syncMethod = m

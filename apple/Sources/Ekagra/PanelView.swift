@@ -7,6 +7,12 @@ struct PanelView: View {
     var openHistory: () -> Void
     var openSettings: () -> Void
     @Environment(\.theme) private var t
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var waveStart: Date?
+    @State private var waveKind: BreakWaveKind = .breakFinish
+    @State private var waveActive = false
+    @State private var waveStopWork: DispatchWorkItem?
 
     private var isBreak: Bool { model.kind.isBreak }
     private var accent: Color { t.accent(isBreak) }
@@ -21,121 +27,200 @@ struct PanelView: View {
         return "Restart"
     }
 
-    var body: some View {
-        VStack(spacing: 12) {
-            HStack {
-                Pill(
-                    text: "\(model.kind.title) · \(model.roundText)" + (model.engine.isPaused ? " · paused" : ""),
-                    dot: accent
-                )
-                Spacer(minLength: 8)
-                Text("Space")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(t.muted)
-            }
-
-            if isBreak {
-                Text("Look away. Stand up. Get some water.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(t.muted)
-                    .frame(height: 26)
-            }
-
-            // Hero Prism Bento container with Spectral Dual-Ring Halo Circle
-            Ticking(clock: model.clock) {
-                TimerBlock(
-                    fraction: model.fractionLeft,
-                    accent: accent,
-                    seconds: model.remaining,
-                    clockSize: 56
-                )
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(HistoryMath.clock(model.remaining)) left")
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background {
-                PrismBentoSurface(
-                    shape: RoundedRectangle(cornerRadius: 24, style: .continuous),
-                    isBreak: isBreak
-                )
-            }
-
-            // Controls: Spherical lens Reset + Glass-Glow Primary CTA + Spherical lens Skip
-            HStack(spacing: 8) {
-                Button { performReset() } label: {
-                    Image(systemName: "arrow.counterclockwise")
-                        .font(.system(size: 13.5, weight: .medium))
-                }
-                .themedButton(.glass, height: 42, fill: false, iconOnly: true)
-                .disabled(!model.engine.canResetCycle)
-                .help(resetHelp)
-                .accessibilityLabel(model.engine.canRestart ? "Restart interval" : "Reset cycle")
-
-                Button { model.toggle() } label: {
-                    HStack(spacing: 8) {
-                        ZStack {
-                            Circle()
-                                .fill(accent.opacity(t.dark ? 0.28 : 0.22))
-                                .overlay(Circle().strokeBorder(accent, lineWidth: 1))
-                            Image(systemName: model.engine.isRunning ? "pause.fill" : "play.fill")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(t.ctaInk(for: accent))
-                        }
-                        .frame(width: 21, height: 21)
-
-                        Text(model.primaryTitle)
-
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .opacity(0.55)
-                    }
-                }
-                .themedButton(.orbGlass(accent), height: 42)
-                .keyboardShortcut(.space, modifiers: [])
-
-                Button { model.skip() } label: {
-                    Image(systemName: "forward.fill")
-                        .font(.system(size: 13.5, weight: .medium))
-                }
-                .themedButton(.glass, height: 42, fill: false, iconOnly: true)
-                .help(isBreak ? "Skip the break" : "Skip to the break")
-                .accessibilityLabel(isBreak ? "Skip the break" : "Skip to the break")
-            }
-
-            // Footer: +5m lens pill + hint + History / Settings lens circles
-            HStack(spacing: 8) {
-                if model.engine.canDelay && !isBreak {
-                    PanelDelayPill(left: TimerEngine.maxDelaysPerBreak - model.engine.delaysThisBreak) {
-                        model.delay()
-                    }
-                }
-                Text("Space pauses")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(t.muted)
-                Spacer()
-                Button(action: openHistory) {
-                    Image(systemName: "chart.bar.fill")
-                        .font(.system(size: 11.5, weight: .medium))
-                }
-                .themedButton(.glass, height: 28, fill: false, iconOnly: true)
-                .help("History")
-                .accessibilityLabel("History")
-
-                Button(action: openSettings) {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 11.5, weight: .medium))
-                }
-                .themedButton(.glass, height: 28, fill: false, iconOnly: true)
-                .help("Settings")
-                .accessibilityLabel("Settings")
-            }
-            .padding(.horizontal, 2)
+    private var spaceHint: String {
+        switch model.engine.phase {
+        case .ready: return "Space starts"
+        case .running: return "Space pauses"
+        case .paused: return "Space resumes"
+        case .overtime: return "Space takes break"
         }
-        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
-        .frame(width: 344)
-        .themeCard(glow: accent, radius: 32)
-        .padding(36)
+    }
+
+    private var statusPillText: String {
+        let base = "\(model.kind.title) · \(model.roundText)"
+        if model.isOvertime { return base + " · overtime" }
+        if model.breakDeferredForCall { return base + " · call active" }
+        if model.pausedForIdle { return base + " · away" }
+        if model.engine.isPaused { return base + " · paused" }
+        return base
+    }
+
+    private var primarySymbol: String {
+        if model.isOvertime { return "cup.and.saucer.fill" }
+        return model.engine.isRunning ? "pause.fill" : "play.fill"
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: min(32, t.radius), style: .continuous)
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !waveActive)) { timeline in
+            let progress = currentProgress(at: timeline.date)
+            let pal = BreakWave.palette(for: waveKind)
+            let elastic = progress.map { BreakWave.cardElastic(at: $0) } ?? BreakWave.CardElastic.identity
+
+            VStack(spacing: 12) {
+                HStack {
+                    Pill(
+                        text: statusPillText,
+                        dot: accent
+                    )
+                    Spacer(minLength: 8)
+                }
+                .swellTier(yPosition: 0.12, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.45)
+
+                if isBreak {
+                    Text("Look away. Stand up. Get some water.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(t.muted)
+                        .frame(height: 26)
+                        .swellTier(yPosition: 0.24, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.45)
+                }
+
+                // Hero Prism Bento container with Spectral Dual-Ring Halo Circle
+                Ticking(clock: model.clock) {
+                    let over = model.isOvertime
+                    TimerBlock(
+                        fraction: over ? 1.0 : model.fractionLeft,
+                        accent: accent,
+                        seconds: over ? model.overtimeElapsed : model.remaining,
+                        clockSize: 56,
+                        prefix: over ? "+" : nil,
+                        subtitle: over ? "Overtime" : nil
+                    )
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(over
+                        ? "Overtime \(HistoryMath.clock(model.overtimeElapsed))"
+                        : "\(HistoryMath.clock(model.remaining)) left")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background {
+                    PrismBentoSurface(
+                        shape: RoundedRectangle(cornerRadius: 24, style: .continuous),
+                        isBreak: isBreak
+                    )
+                }
+                .swellTier(yPosition: 0.50, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.55)
+
+                // Controls: Spherical lens Reset + Glass-Glow Primary CTA + Spherical lens Skip
+                HStack(spacing: 8) {
+                    Button {
+                        performReset()
+                        triggerWave(isBreak: model.kind.isBreak)
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 13.5, weight: .medium))
+                    }
+                    .themedButton(.glass, height: 42, fill: false, iconOnly: true)
+                    .disabled(!model.engine.canResetCycle)
+                    .help(resetHelp)
+                    .accessibilityLabel(model.engine.canRestart ? "Restart interval" : "Reset cycle")
+
+                    Button {
+                        model.toggle()
+                        triggerWave(isBreak: model.kind.isBreak)
+                    } label: {
+                        HStack(spacing: 8) {
+                            ZStack {
+                                Circle()
+                                    .fill(accent.opacity(t.dark ? 0.28 : 0.22))
+                                    .overlay(Circle().strokeBorder(accent, lineWidth: 1))
+                                Image(systemName: primarySymbol)
+                                    .font(.system(size: 9, weight: .bold))
+                                    .foregroundStyle(t.ctaInk(for: accent))
+                            }
+                            .frame(width: 21, height: 21)
+
+                            Text(model.primaryTitle)
+
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .opacity(0.55)
+                        }
+                    }
+                    .themedButton(.orbGlass(accent), height: 42)
+                    .keyboardShortcut(.space, modifiers: [])
+
+                    Button {
+                        model.skip()
+                        triggerWave(isBreak: model.kind.isBreak)
+                    } label: {
+                        Image(systemName: "forward.fill")
+                            .font(.system(size: 13.5, weight: .medium))
+                    }
+                    .themedButton(.glass, height: 42, fill: false, iconOnly: true)
+                    .help(isBreak ? "Skip the break" : "Skip to the break")
+                    .accessibilityLabel(isBreak ? "Skip the break" : "Skip to the break")
+                }
+                .swellTier(yPosition: 0.78, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.45)
+
+                // Footer: +5m lens pill + hint + History / Settings lens circles
+                HStack(spacing: 8) {
+                    if model.engine.canDelay && !isBreak {
+                        PanelDelayPill(left: TimerEngine.maxDelaysPerBreak - model.engine.delaysThisBreak) {
+                            model.delay()
+                            triggerWave(isBreak: false)
+                        }
+                    }
+                    Text(spaceHint)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(t.muted)
+                    Spacer()
+                    Button(action: openHistory) {
+                        Image(systemName: "chart.bar.fill")
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .themedButton(.glass, height: 28, fill: false, iconOnly: true)
+                    .help("History")
+                    .accessibilityLabel("History")
+
+                    Button(action: openSettings) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .themedButton(.glass, height: 28, fill: false, iconOnly: true)
+                    .help("Settings")
+                    .accessibilityLabel("Settings")
+                }
+                .padding(.horizontal, 2)
+                .swellTier(yPosition: 0.92, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.35)
+            }
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
+            .frame(width: 344)
+            .themeCard(glow: accent, radius: 32)
+            .overlay {
+                if let p = progress {
+                    BreakWaveCardEffect(progress: p, kind: waveKind, shape: shape, lightMode: !t.dark)
+                }
+            }
+            .scaleEffect(x: 1 + (elastic.scaleX - 1) * 0.45, y: 1 + (elastic.scaleY - 1) * 0.45, anchor: .bottom)
+            .offset(y: elastic.offsetY * 0.45)
+            .padding(36)
+        }
+        .onDisappear {
+            waveStopWork?.cancel()
+            waveStopWork = nil
+            waveActive = false
+        }
+    }
+
+    private func currentProgress(at date: Date) -> Double? {
+        guard waveActive, let start = waveStart else { return nil }
+        let p = date.timeIntervalSince(start) / BreakWave.panelDuration
+        guard p >= 0, p <= 1 else { return nil }
+        return p
+    }
+
+    private func triggerWave(isBreak: Bool) {
+        guard !reduceMotion && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        waveStopWork?.cancel()
+        waveKind = isBreak ? .breakStart : .breakFinish
+        waveStart = Date()
+        waveActive = true
+        let work = DispatchWorkItem {
+            MainActor.assumeIsolated { waveActive = false }
+        }
+        waveStopWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + BreakWave.panelDuration + 0.08, execute: work)
     }
 
     private func performReset() {
@@ -214,12 +299,16 @@ struct MenuView: View {
                             .foregroundStyle(t.muted)
                     }
                     Ticking(clock: model.clock) {
-                        ClockText(seconds: model.remaining, size: 26, accent: accent, suffix: " left")
+                        if model.isOvertime {
+                            ClockText(seconds: model.overtimeElapsed, size: 26, accent: accent, prefix: "+", suffix: " over")
+                        } else {
+                            ClockText(seconds: model.remaining, size: 26, accent: accent, suffix: " left")
+                        }
                     }
                 }
                 Spacer(minLength: 4)
                 Ticking(clock: model.clock) {
-                    HaloCircle(fraction: model.fractionLeft, accent: accent, compact: true)
+                    HaloCircle(fraction: model.isOvertime ? 1.0 : model.fractionLeft, accent: accent, compact: true, dark: t.dark, highContrast: t.highContrast)
                         .equatable()
                         .frame(width: 44, height: 44)
                 }

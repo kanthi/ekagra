@@ -207,15 +207,33 @@ struct SettingsView: View {
                                   model.settings.breakAlert == .fullScreen ? "When off, the full screen waits for Start Break." : "When off, the break waits until you start it.",
                                   $model.settings.autoStartBreaks)
                         toggleRow("Start focus automatically", "After a 5-second countdown you can cancel.", $model.settings.autoStartFocus)
+                        toggleRow("Overtime (Flowtime)", "Count up past 00:00 so focus ends when you're ready.", $model.settings.overtimeMode)
+                        toggleRow("Pause breaks during calls", "Wait until your microphone or camera turns off.", $model.settings.smartPauseOnCall)
+                        WellRow {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Auto-pause when idle")
+                                    Text("Pause focus after inactivity.")
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(t.muted)
+                                }
+                                Spacer(minLength: 12)
+                                ChipPicker(
+                                    selection: $model.settings.idlePauseMinutes,
+                                    options: [(0, "Off"), (5, "5 min"), (10, "10 min")]
+                                )
+                            }
+                        }
                         toggleRow("Play a sound", nil, $model.settings.playSound)
                         if model.settings.playSound {
                             WellRow {
                                 HStack {
                                     Text("Sound")
                                     Spacer()
-                                    SoundPicker(selection: $model.settings.soundName)
+                                    SoundPicker(selection: $model.settings.soundName, volume: model.settings.soundVolume)
                                 }
                             }
+                            stepRow("Volume", volumePercentBinding, 10...100, 10, "%")
                         }
                     }
 
@@ -301,8 +319,22 @@ struct SettingsView: View {
             Text("Intervals, break behavior, and shortcuts will return to their defaults. Your focus history and sync folder are kept.")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .themeCard(glow: t.focus, radius: 22, glowY: 0.3, shadow: false)
+        .themeCard(glow: t.focus, radius: 22, glowY: 0.3, shadow: false, activeBlur: false)
         .ignoresSafeArea()
+    }
+
+    private var volumePercentBinding: Binding<Int> {
+        Binding(
+            get: { Int((model.settings.soundVolume * 100).rounded() / 10) * 10 },
+            set: { newPct in
+                let clamped = min(max(newPct, 10), 100)
+                let next = Double(clamped) / 100.0
+                if abs(model.settings.soundVolume - next) > 0.001 {
+                    model.settings.soundVolume = next
+                    SoundPlayer.play(name: model.settings.soundName, volume: next)
+                }
+            }
+        )
     }
 
     private func stepRow(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>, _ step: Int, _ unit: String, first: Bool = false) -> some View {
@@ -332,15 +364,24 @@ struct SettingsView: View {
     }
 }
 
-/// The alert sound, played when chosen.
+/// The alert sound, played when chosen at the configured chime volume.
 struct SoundPicker: View {
     @Binding var selection: String
+    var volume: Double
+    private var safeSelection: Binding<String> {
+        Binding(
+            get: { SoundPlayer.allSounds.contains(selection) ? selection : SoundPlayer.auraChimes[0] },
+            set: { selection = $0 }
+        )
+    }
     var body: some View {
-        Picker("Sound", selection: $selection) {
-            ForEach(["Glass", "Purr", "Tink", "Pop", "Hero", "Submarine", "Ping", "Blow", "Bottle", "Morse"], id: \.self) { Text($0).tag($0) }
+        Picker("Sound", selection: safeSelection) {
+            ForEach(SoundPlayer.auraChimes, id: \.self) { Text($0).tag($0) }
+            Divider()
+            ForEach(SoundPlayer.systemSounds, id: \.self) { Text($0).tag($0) }
         }
         .labelsHidden().pickerStyle(.menu).fixedSize()
-        .onChange(of: selection) { _, n in NSSound(named: NSSound.Name(n))?.play() }
+        .onChange(of: selection) { _, n in SoundPlayer.play(name: n, volume: volume) }
     }
 }
 
@@ -432,9 +473,20 @@ struct HistoryView: View {
             .noTopScrollEdgeEffect()
             .clipped()
         }
-        .onAppear { model.reloadDetailedHistory() }
+        .background {
+            Group {
+                Button("") { rangeRaw = HistoryRange.today.rawValue }.keyboardShortcut("1", modifiers: .command)
+                Button("") { rangeRaw = HistoryRange.week.rawValue }.keyboardShortcut("2", modifiers: .command)
+                Button("") { rangeRaw = HistoryRange.month.rawValue }.keyboardShortcut("3", modifiers: .command)
+                Button("") { rangeRaw = HistoryRange.all.rawValue }.keyboardShortcut("4", modifiers: .command)
+            }
+            .labelsHidden()
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .accessibilityHidden(true)
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .themeCard(glow: t.focus, radius: 22, glowY: 0.45, shadow: false)
+        .themeCard(glow: t.focus, radius: 22, glowY: 0.45, shadow: false, activeBlur: false)
         .ignoresSafeArea()
     }
 
@@ -790,7 +842,7 @@ struct ThemedSyncRows: View {
                     Text(sync.statusText(model.settings.syncMethod, iCloud: model.store.status))
                         .foregroundStyle(t.muted).multilineTextAlignment(.trailing)
                     if folder {
-                        Button("Sync Now") { sync.syncNow() }.buttonStyle(.themed(.glass, height: 28, fill: false)).fixedSize()
+                        Button("Sync Now") { sync.syncNow(forceWrite: true) }.buttonStyle(.themed(.glass, height: 28, fill: false)).fixedSize()
                     }
                 }
             }

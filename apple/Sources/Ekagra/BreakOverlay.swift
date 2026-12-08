@@ -8,13 +8,16 @@ import SwiftUI
 final class BreakOverlayController {
     private let model: AppModel
     private var windows: [OverlayWindow] = []
+    private var exitingWindows: [OverlayWindow] = []
+    private var exitWork: DispatchWorkItem?
     private var bag = Set<AnyCancellable>()
 
     init(model: AppModel) {
         self.model = model
-        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.rebuild() }
-        }
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.rebuild() }
+            .store(in: &bag)
         LookStore.shared.objectWillChange
             .sink { [weak self] in
                 DispatchQueue.main.async { self?.updateAppearances() }
@@ -25,18 +28,19 @@ final class BreakOverlayController {
     private func updateAppearances() {
         let a = NSAppearance(named: LookStore.shared.isDark ? .darkAqua : .aqua)
         for w in windows { w.blurView.appearance = a }
+        for w in exitingWindows { w.blurView.appearance = a }
     }
 
     func sync() {
         if model.overlayVisible {
             if windows.isEmpty { rebuild() }
-        } else {
-            tearDown()
+        } else if !windows.isEmpty {
+            tearDown(animatedWave: true)
         }
     }
 
     private func rebuild() {
-        tearDown()
+        tearDown(animatedWave: false)
         guard model.overlayVisible else { return }
         let fadeIn: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.22
         for (i, screen) in NSScreen.screens.enumerated() {
@@ -51,26 +55,73 @@ final class BreakOverlayController {
         windows.first?.makeKey()
     }
 
-    private func tearDown() {
+    private func closeExitingImmediately() {
+        exitWork?.cancel()
+        exitWork = nil
+        let stale = exitingWindows
+        exitingWindows = []
+        for w in stale { w.close() }
+    }
+
+    private func tearDown(animatedWave: Bool) {
+        closeExitingImmediately()
         let old = windows
         windows = []
-        let fadeOut: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.25
-        for w in old {
-            NSAnimationContext.runAnimationGroup({ $0.duration = fadeOut; w.animator().alphaValue = 0 }, completionHandler: {
-                MainActor.assumeIsolated { w.close() }
-            })
+        guard !old.isEmpty else { return }
+
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if animatedWave && !reduceMotion {
+            let exitKind: BreakWaveKind = model.engine.kind.isBreak ? .breakStart : .breakFinish
+            exitingWindows = old
+            for w in old {
+                w.ignoresMouseEvents = true
+                w.exitSignal.exitKind = exitKind
+            }
+            let fadeDelay: TimeInterval = 0.30
+            let fadeOut: TimeInterval = 0.54
+            let work = DispatchWorkItem { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    for w in old {
+                        NSAnimationContext.runAnimationGroup({ $0.duration = fadeOut; w.animator().alphaValue = 0 }, completionHandler: {
+                            MainActor.assumeIsolated {
+                                w.close()
+                                self.exitingWindows.removeAll { $0 === w }
+                            }
+                        })
+                    }
+                }
+            }
+            exitWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + fadeDelay, execute: work)
+        } else {
+            let fadeOut: TimeInterval = reduceMotion ? 0.05 : 0.25
+            for w in old {
+                w.ignoresMouseEvents = true
+                NSAnimationContext.runAnimationGroup({ $0.duration = fadeOut; w.animator().alphaValue = 0 }, completionHandler: {
+                    MainActor.assumeIsolated { w.close() }
+                })
+            }
         }
     }
+}
+
+@MainActor
+final class BreakOverlayExitSignal: ObservableObject {
+    @Published var exitKind: BreakWaveKind?
 }
 
 final class OverlayWindow: NSWindow {
     var onEscape: (() -> Void)?
     let blurView: NSVisualEffectView
+    let exitSignal: BreakOverlayExitSignal
 
     @MainActor
     init(screen: NSScreen, primary: Bool, model: AppModel) {
         let blur = NSVisualEffectView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        let signal = BreakOverlayExitSignal()
         self.blurView = blur
+        self.exitSignal = signal
         super.init(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         setFrame(screen.frame, display: false)
         isOpaque = false
@@ -84,7 +135,7 @@ final class OverlayWindow: NSWindow {
         blur.blendingMode = .behindWindow
         blur.state = .active
         blur.autoresizingMask = [.width, .height]
-        let host = NSHostingView(rootView: ThemeRoot { BreakView(model: model, showControls: primary) })
+        let host = NSHostingView(rootView: ThemeRoot { BreakView(model: model, showControls: primary, exitSignal: signal) })
         host.frame = blur.bounds
         host.autoresizingMask = [.width, .height]
         blur.addSubview(host)
@@ -101,13 +152,16 @@ final class OverlayWindow: NSWindow {
 struct BreakView: View {
     @ObservedObject var model: AppModel
     var showControls: Bool
+    @ObservedObject var exitSignal: BreakOverlayExitSignal
     @Environment(\.theme) private var t
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var waveStart: Date?
     @State private var waveKind: BreakWaveKind = .breakStart
+    @State private var waveDuration: TimeInterval = BreakWave.duration
     @State private var waveActive = false
     @State private var lastState: AppModel.OverlayState?
+    @State private var frozenState: AppModel.OverlayState?
     @State private var waveStopWork: DispatchWorkItem?
     @State private var guidanceIndex = 0
 
@@ -119,7 +173,7 @@ struct BreakView: View {
         "Step back from your desk and let your mind wander.",
     ]
 
-    private var state: AppModel.OverlayState { model.overlayState }
+    private var state: AppModel.OverlayState { frozenState ?? model.overlayState }
     private var isOver: Bool { state == .over }
     private var glow: Color { isOver ? t.focus : t.brk }
 
@@ -129,7 +183,7 @@ struct BreakView: View {
             ZStack {
                 t.veil.ignoresSafeArea()
                 if let p = waveProgress {
-                    BreakBackdropPulse(progress: p, kind: waveKind, accent: glow)
+                    BreakBackdropPulse(progress: p, kind: waveKind, accent: waveKind == .breakFinish ? t.focus : t.brk)
                         .ignoresSafeArea()
                         .allowsHitTesting(false)
                 }
@@ -148,8 +202,8 @@ struct BreakView: View {
             guidanceIndex = abs(model.roundsDone) % Self.breakPrompts.count
             triggerWave(for: state)
         }
-        .onChange(of: state) { _, next in
-            guard next != lastState else { return }
+        .onChange(of: model.overlayState) { _, next in
+            guard frozenState == nil, next != lastState else { return }
             if case .waiting = next {
                 guidanceIndex = (guidanceIndex + 1) % Self.breakPrompts.count
             } else if case .running = next, case .waiting = lastState {
@@ -159,6 +213,16 @@ struct BreakView: View {
             }
             lastState = next
             if next != .hidden { triggerWave(for: next) }
+        }
+        .onChange(of: exitSignal.exitKind) { _, kind in
+            guard let kind else { return }
+            if frozenState == nil { frozenState = lastState ?? model.overlayState }
+            triggerWave(kind: kind, duration: BreakWave.exitDuration)
+        }
+        .onDisappear {
+            waveStopWork?.cancel()
+            waveStopWork = nil
+            waveActive = false
         }
     }
 
@@ -233,24 +297,29 @@ struct BreakView: View {
     }
 
     private func currentProgress(at date: Date) -> Double? {
-        guard waveActive, let start = waveStart else { return nil }
-        let p = date.timeIntervalSince(start) / BreakWave.duration
+        guard waveActive, let start = waveStart, waveDuration > 0 else { return nil }
+        let p = date.timeIntervalSince(start) / waveDuration
         guard p >= 0, p <= 1 else { return nil }
         return p
     }
 
     private func triggerWave(for next: AppModel.OverlayState) {
         guard next != .hidden else { return }
+        triggerWave(kind: (next == .over) ? .breakFinish : .breakStart, duration: BreakWave.duration)
+    }
+
+    private func triggerWave(kind: BreakWaveKind, duration: TimeInterval) {
         guard !reduceMotion && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         waveStopWork?.cancel()
-        waveKind = (next == .over) ? .breakFinish : .breakStart
+        waveKind = kind
+        waveDuration = duration
         waveStart = Date()
         waveActive = true
         let work = DispatchWorkItem {
             MainActor.assumeIsolated { waveActive = false }
         }
         waveStopWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + BreakWave.duration + 0.1, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.1, execute: work)
     }
 
     private var eyebrow: String {
@@ -378,15 +447,17 @@ struct BreakView: View {
     }
 }
 
-// MARK: - Swell Wave Transition (1.75 s elastic wave in Pastel Green / Pastel Tomato Red)
+// MARK: - Swell Wave Transition (elastic wave in Pastel Green / Pastel Tomato Red)
 
-private enum BreakWaveKind {
+enum BreakWaveKind: Equatable {
     case breakStart
     case breakFinish
 }
 
-private enum BreakWave {
+enum BreakWave {
     static let duration: TimeInterval = 1.75
+    static let exitDuration: TimeInterval = 0.88
+    static let panelDuration: TimeInterval = 0.90
 
     struct Palette {
         var primary: Color
@@ -435,7 +506,7 @@ private enum BreakWave {
     }
 }
 
-private struct SwellTierModifier: ViewModifier {
+struct SwellTierModifier: ViewModifier {
     var yPosition: Double
     var progress: Double?
     var palette: BreakWave.Palette
@@ -486,7 +557,7 @@ private struct SwellTierModifier: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func swellTier(yPosition: Double, progress: Double?, palette: BreakWave.Palette,
                    lightMode: Bool, stretchWeight: Double = 1.0) -> some View {
         modifier(SwellTierModifier(yPosition: yPosition, progress: progress,
@@ -494,7 +565,7 @@ private extension View {
     }
 }
 
-private struct BreakWaveCardEffect: View {
+struct BreakWaveCardEffect: View {
     var progress: Double
     var kind: BreakWaveKind
     var shape: RoundedRectangle
@@ -577,16 +648,26 @@ private struct BreakBackdropPulse: View {
         let alpha = sin(p * .pi)
         let pal = BreakWave.palette(for: kind)
 
-        Canvas { ctx, size in
-            guard alpha > 0.01 else { return }
-            let center = CGPoint(x: size.width * 0.5, y: size.height * 0.56)
-            let maxR = hypot(size.width * 0.5, size.height * 0.5) * 1.12
-            let r = max(40, maxR * eased)
-            let ring = Path(ellipseIn: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
-            ctx.drawLayer { l in
-                l.addFilter(.blur(radius: 48))
-                l.stroke(ring, with: .color(pal.primary.opacity(0.24 * alpha)), lineWidth: 100)
-                l.stroke(ring, with: .color(accent.opacity(0.16 * alpha)), lineWidth: 48)
+        GeometryReader { geo in
+            if alpha > 0.01 {
+                let size = geo.size
+                let maxR = hypot(size.width * 0.5, size.height * 0.5) * 1.12
+                let r = max(40, maxR * eased)
+                let spread: CGFloat = 140
+                let inner = max(0, r - spread)
+                let outer = r + spread
+                RadialGradient(
+                    gradient: Gradient(stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: accent.opacity(0.14 * alpha), location: 0.34),
+                        .init(color: pal.primary.opacity(0.24 * alpha), location: 0.50),
+                        .init(color: pal.secondary.opacity(0.12 * alpha), location: 0.68),
+                        .init(color: .clear, location: 1.0),
+                    ]),
+                    center: UnitPoint(x: 0.5, y: 0.56),
+                    startRadius: inner,
+                    endRadius: outer
+                )
             }
         }
     }

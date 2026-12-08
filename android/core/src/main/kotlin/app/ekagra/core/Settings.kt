@@ -47,6 +47,7 @@ data class EkagraSettings(
     val autoStartBreaks: Boolean = false,
     val autoStartFocus: Boolean = false,
     val playSound: Boolean = true,
+    val overtimeMode: Boolean = false,
     /** How this device syncs. Never taken from another device's settings. */
     val syncMethod: SyncMethod = SyncMethod.OFF,
     val theme: ThemeId = ThemeId.AURA,

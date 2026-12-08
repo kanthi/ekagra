@@ -181,6 +181,9 @@ extension EkagraSettings {
         s.menuBarDisplay = menuBarDisplay
         s.breakAlert = breakAlert
         s.soundName = soundName
+        s.soundVolume = soundVolume
+        s.smartPauseOnCall = smartPauseOnCall
+        s.idlePauseMinutes = idlePauseMinutes
         return s.clamped()
     }
 }

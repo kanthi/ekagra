@@ -46,17 +46,25 @@ final class AppModel: ObservableObject {
     @Published private(set) var autoFocusCountdown: Int?
     /// Set from the heads-up card: when focus ends, skip the break and keep going.
     @Published var skipNextBreak = false
+    /// True when a full-screen break is waiting for an active call (mic/camera) to end.
+    @Published private(set) var breakDeferredForCall = false
+    /// True when focus was automatically paused due to keyboard/mouse inactivity.
+    @Published private(set) var pausedForIdle = false
 
     var onEvent: ((UIEvent) -> Void)?
     var onOverlayChange: (() -> Void)?
     var onShortcutsChange: (() -> Void)?
 
     private var timer: Timer?
-    private var dayObserver: AnyCancellable?
+    private var callCheckTimer: Timer?
+    private var observers = Set<AnyCancellable>()
+    private var displaysAsleep = false
+    private var liveClockConsumers = 0
     /// True while settings arrive from another Mac, so they don't count as an edit here.
     private var applyingSynced = false
     private(set) lazy var sync = SyncController(model: self)
     private var lastOverlay: OverlayState = .hidden
+    private var lastOverlayVisible = false
     private static let settingsKey = "ekagra.settings.v1"
     private static let settingsEncoder = JSONEncoder()
 
@@ -69,28 +77,105 @@ final class AppModel: ObservableObject {
         LookStore.shared.update(from: s)
         store.configure(sync: s.syncMethod == .iCloud)
         reloadHistory()
-        dayObserver = NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+        NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.reloadHistory()
                 self?.refresh()
             }
+            .store(in: &observers)
+        let ws = NSWorkspace.shared.notificationCenter
+        ws.publisher(for: NSWorkspace.screensDidSleepNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.displaysAsleep = true
+                self?.retime()
+            }
+            .store(in: &observers)
+        ws.publisher(for: NSWorkspace.screensDidWakeNotification)
+            .merge(with: ws.publisher(for: NSWorkspace.didWakeNotification))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.displaysAsleep = false
+                self?.tick()
+            }
+            .store(in: &observers)
         retime()
     }
 
-    /// While an interval runs, ticks once a second, just after the moment the shown time changes (the clock
-    /// rounds up, so that is when the remaining time crosses a whole second). The display is never late and
-    /// there are no wasted wake-ups in between. The auto-start countdown ticks every second. Paused or idle,
-    /// no timer runs at all; `NSCalendarDayChanged` rolls Today over at midnight.
+    /// Call while a transient UI surface showing live seconds (Panel, Menu, Heads-Up) is on screen.
+    func beginLiveClock() {
+        liveClockConsumers += 1
+        if liveClockConsumers == 1 {
+            now = Date()
+            retime()
+        }
+    }
+
+    func endLiveClock() {
+        liveClockConsumers = max(0, liveClockConsumers - 1)
+        if liveClockConsumers == 0 {
+            retime()
+        }
+    }
+
+    /// Adaptive timer scheduling for low battery usage:
+    /// - 1 Hz aligned to whole-second boundaries when a clock is visible (Panel, Menu, Heads-Up, Break, or menu-bar time).
+    /// - Sleeps cleanly until heads-up, idle check, or interval end when `menuBarDisplay == .glyphOnly` (full circle + dot) or displays are asleep.
+    /// - Zero timer wake-ups when idle or paused.
     private func retime() {
         let delay: TimeInterval
+        let tolerance: TimeInterval
         if autoFocusCountdown != nil {
             delay = 1
+            tolerance = 0.05
+        } else if engine.isOvertime {
+            let activeVisibleClock = !displaysAsleep && (liveClockConsumers > 0 || settings.menuBarDisplay != .glyphOnly)
+            if activeVisibleClock {
+                let e = engine.overtimeElapsed(at: Date())
+                var d = 1 - (e - e.rounded(.down)) + 0.005
+                if d < 0.05 { d += 1 }
+                delay = d
+                tolerance = liveClockConsumers > 0 ? 0.05 : 0.15
+            } else {
+                timer?.invalidate()
+                timer = nil
+                return
+            }
         } else if engine.isRunning {
             let r = engine.remaining(at: Date())
-            var d = r - r.rounded(.down) + 0.005
-            if d < 0.05 { d += 1 }
-            delay = d
+            let activeVisibleClock = !displaysAsleep && (liveClockConsumers > 0 || overlayVisible)
+            let nearHeadsUp = engine.kind == .focus && settings.headsUp && !settings.overtimeMode && r <= TimerEngine.headsUpSeconds + 1
+            let needsOneSecondTick = activeVisibleClock || (!displaysAsleep && (settings.menuBarDisplay != .glyphOnly || nearHeadsUp))
+            if needsOneSecondTick {
+                var d = r - r.rounded(.down) + 0.005
+                if d < 0.05 { d += 1 }
+                delay = d
+                tolerance = activeVisibleClock ? 0.05 : 0.15
+            } else {
+                var nextDelay = max(0.05, r + 0.02)
+                if engine.kind == .focus, settings.headsUp, !settings.overtimeMode, r > TimerEngine.headsUpSeconds {
+                    nextDelay = min(nextDelay, max(0.05, r - TimerEngine.headsUpSeconds + 0.05))
+                }
+                if engine.kind == .focus, settings.idlePauseMinutes > 0 {
+                    let threshold = TimeInterval(settings.idlePauseMinutes * 60)
+                    let remainingIdle = max(2.0, threshold - SmartAwareness.idleSeconds() + 0.5)
+                    nextDelay = min(nextDelay, remainingIdle)
+                }
+                if !displaysAsleep, engine.total > 0 {
+                    let steps = Double(Glyph.dotSteps)
+                    let f = min(1, max(0, r / engine.total))
+                    let curStep = Int((f * steps).rounded())
+                    if curStep > 0 {
+                        let nextFrac = max(0, (Double(curStep) - 0.5) / steps)
+                        let nextRemaining = nextFrac * engine.total
+                        let glyphStepDelay = max(1.0, r - nextRemaining + 0.05)
+                        nextDelay = min(nextDelay, glyphStepDelay)
+                    }
+                }
+                delay = nextDelay
+                tolerance = min(1.0, max(0.15, delay * 0.08))
+            }
         } else {
             timer?.invalidate()
             timer = nil
@@ -98,12 +183,14 @@ final class AppModel: ObservableObject {
         }
         let fire = Date(timeIntervalSinceNow: delay)
         // already set for about the same moment (refresh() calls this often)
-        if let t = timer, t.isValid, abs(t.fireDate.timeIntervalSince(fire)) < 0.02 { return }
+        if let t = timer, t.isValid,
+           abs(t.fireDate.timeIntervalSince(fire)) < 0.02,
+           abs(t.tolerance - tolerance) < 0.02 { return }
         timer?.invalidate()
         let t = Timer(fire: fire, interval: 0, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
-        t.tolerance = 0.05
+        t.tolerance = tolerance
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -111,6 +198,8 @@ final class AppModel: ObservableObject {
     // MARK: - Derived state
 
     var remaining: TimeInterval { engine.remaining(at: now) }
+    var overtimeElapsed: TimeInterval { engine.overtimeElapsed(at: now) }
+    var isOvertime: Bool { engine.isOvertime }
     var fractionLeft: Double { engine.fractionLeft(at: now) }
     var kind: IntervalKind { engine.kind }
 
@@ -125,13 +214,14 @@ final class AppModel: ObservableObject {
         return .hidden
     }
 
-    var overlayVisible: Bool { overlayState != .hidden && !overlayDismissed }
+    var overlayVisible: Bool { overlayState != .hidden && !overlayDismissed && !breakDeferredForCall }
 
     var primaryTitle: String {
         switch engine.phase {
         case .ready: return engine.kind.isBreak ? "Start Break" : "Start"
         case .running: return "Pause"
         case .paused: return "Resume"
+        case .overtime: return "Take Break"
         }
     }
 
@@ -140,13 +230,28 @@ final class AppModel: ObservableObject {
 
     // MARK: - Actions
 
-    func toggle() { apply(engine.togglePause(at: Date())) }
-    func skip() { apply(engine.skip(at: Date())) }
-    func restart() { engine.restart(); refresh() }
+    func toggle() {
+        pausedForIdle = false
+        clearCallDeferral(resumeDeferredBreak: false)
+        apply(engine.togglePause(at: Date()))
+    }
+    func skip() {
+        pausedForIdle = false
+        clearCallDeferral(resumeDeferredBreak: false)
+        apply(engine.skip(at: Date()))
+    }
+    func restart() {
+        pausedForIdle = false
+        clearCallDeferral(resumeDeferredBreak: false)
+        engine.restart()
+        refresh()
+    }
     func resetCycle() {
         skipNextBreak = false
         autoFocusCountdown = nil
         overlayDismissed = false
+        pausedForIdle = false
+        clearCallDeferral(resumeDeferredBreak: false)
         engine.resetCycle()
         refresh()
     }
@@ -156,12 +261,37 @@ final class AppModel: ObservableObject {
         fresh.syncMethod = syncMethod
         settings = fresh
     }
-    func delay() { if engine.delay(at: Date()) { overlayDismissed = false }; refresh() }
-    func endBreakEarly() { apply(engine.endBreakEarly(at: Date())) }
-    func startBreak() { if engine.kind.isBreak { apply(engine.start(at: Date()), userStartedBreak: true) } }
-    func startFocus() { autoFocusCountdown = nil; if engine.kind == .focus, engine.phase == .ready { apply(engine.start(at: Date())) } }
+    func delay() {
+        pausedForIdle = false
+        clearCallDeferral(resumeDeferredBreak: false)
+        if engine.delay(at: Date()) { overlayDismissed = false }
+        refresh()
+    }
+    func endBreakEarly() {
+        clearCallDeferral(resumeDeferredBreak: false)
+        apply(engine.endBreakEarly(at: Date()))
+    }
+    func startBreak() {
+        pausedForIdle = false
+        clearCallDeferral(resumeDeferredBreak: false)
+        if engine.kind.isBreak {
+            if engine.isPaused {
+                engine.resume(at: Date())
+                overlayDismissed = false
+                refresh()
+            } else {
+                apply(engine.start(at: Date()), userStartedBreak: true)
+            }
+        }
+    }
+    func startFocus() {
+        autoFocusCountdown = nil
+        pausedForIdle = false
+        clearCallDeferral(resumeDeferredBreak: false)
+        if engine.kind == .focus, engine.phase == .ready { apply(engine.start(at: Date())) }
+    }
     func cancelAutoFocus() { autoFocusCountdown = nil; refresh() }
-    func hideOverlay() { overlayDismissed = true; onOverlayChange?() }
+    func hideOverlay() { overlayDismissed = true; onOverlayChange?(); retime() }
 
     // MARK: - Engine plumbing
 
@@ -169,6 +299,15 @@ final class AppModel: ObservableObject {
 
     private func tick() {
         now = Date()
+        if settings.idlePauseMinutes > 0,
+           engine.kind == .focus,
+           case .running = engine.phase,
+           SmartAwareness.idleSeconds() >= TimeInterval(settings.idlePauseMinutes * 60) {
+            engine.pause(at: now)
+            pausedForIdle = true
+            refresh()
+            return
+        }
         apply(engine.tick(at: now), refreshOnly: true)
         if let c = autoFocusCountdown, let t = autoFocusTick, now.timeIntervalSince(t) >= 1 {
             autoFocusTick = now
@@ -178,40 +317,91 @@ final class AppModel: ObservableObject {
     }
 
     private func apply(_ events: [TimerEvent], refreshOnly: Bool = false, userStartedBreak: Bool = false) {
+        let callActive = settings.smartPauseOnCall && SmartAwareness.isCallActive()
         for e in events {
             switch e {
             case .headsUp:
-                onEvent?(.headsUp)
+                if !callActive { onEvent?(.headsUp) }
+            case .focusOvertimeStarted:
+                if !callActive { playSound() }
             case .focusCompleted(let rec):
                 store.add(rec)
                 reloadHistory()
                 sync.historyAdded()
-                playSound()
+                if !(callActive && settings.breakAlert == .fullScreen) {
+                    playSound()
+                }
             case .breakReady, .breakStarted:
                 if skipNextBreak {
                     skipNextBreak = false
                     apply(engine.skip(at: Date()))
                     return
                 }
-                if !userStartedBreak { onEvent?(.breakDue) }
+                if !userStartedBreak, callActive, settings.breakAlert == .fullScreen {
+                    if case .breakStarted = e { engine.pause(at: Date()) }
+                    deferBreakForCall()
+                } else if !userStartedBreak {
+                    onEvent?(.breakDue)
+                }
             case .breakOver:
-                playSound()
+                if !callActive { playSound() }
                 if settings.autoStartFocus { autoFocusCountdown = 5; autoFocusTick = Date() }
                 onEvent?(.breakOver)
             case .focusStarted:
                 autoFocusCountdown = nil
+                pausedForIdle = false
             }
         }
         if !events.isEmpty || !refreshOnly { refresh() }
     }
 
+    /// Holds the full-screen Break while a microphone or camera is active, checking every 5 s until clear.
+    private func deferBreakForCall() {
+        breakDeferredForCall = true
+        guard callCheckTimer == nil else { return }
+        let t = Timer(timeInterval: 5.0, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkCallEnded() }
+        }
+        t.tolerance = 1.0
+        RunLoop.main.add(t, forMode: .common)
+        callCheckTimer = t
+    }
+
+    private func checkCallEnded() {
+        guard breakDeferredForCall else {
+            callCheckTimer?.invalidate()
+            callCheckTimer = nil
+            return
+        }
+        guard !settings.smartPauseOnCall || !SmartAwareness.isCallActive() else { return }
+        clearCallDeferral(resumeDeferredBreak: true)
+        if engine.kind.isBreak {
+            playSound()
+            overlayDismissed = false
+            onEvent?(.breakDue)
+        }
+        refresh()
+    }
+
+    private func clearCallDeferral(resumeDeferredBreak: Bool) {
+        callCheckTimer?.invalidate()
+        callCheckTimer = nil
+        let wasDeferred = breakDeferredForCall
+        breakDeferredForCall = false
+        if wasDeferred, resumeDeferredBreak, engine.kind.isBreak, engine.isPaused {
+            engine.resume(at: Date())
+        }
+    }
+
     private func refresh() {
         now = Date()
         let state = overlayState
-        if state != lastOverlay {
+        let visible = overlayVisible
+        if state != lastOverlay || visible != lastOverlayVisible {
             // a new break state always shows the full screen again
-            if !(state == .hidden) { overlayDismissed = false }
+            if state != lastOverlay, state != .hidden { overlayDismissed = false }
             lastOverlay = state
+            lastOverlayVisible = overlayVisible
             onOverlayChange?()
         }
         objectWillChange.send()
@@ -225,6 +415,12 @@ final class AppModel: ObservableObject {
         engine.apply(s)
         LookStore.shared.update(from: s)
         if s.shortcuts != old.shortcuts { onShortcutsChange?() }
+        if !s.smartPauseOnCall && breakDeferredForCall {
+            clearCallDeferral(resumeDeferredBreak: true)
+            overlayDismissed = false
+            onOverlayChange?()
+        }
+        if s.idlePauseMinutes == 0 && pausedForIdle { pausedForIdle = false }
         if let data = try? Self.settingsEncoder.encode(s) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
         if s.syncMethod != old.syncMethod {
             store.configure(sync: s.syncMethod == .iCloud)
@@ -275,6 +471,6 @@ final class AppModel: ObservableObject {
 
     private func playSound() {
         guard settings.playSound else { return }
-        NSSound(named: NSSound.Name(settings.soundName))?.play()
+        SoundPlayer.play(name: settings.soundName, volume: settings.soundVolume)
     }
 }

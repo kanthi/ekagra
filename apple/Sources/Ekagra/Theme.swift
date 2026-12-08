@@ -81,7 +81,21 @@ struct Theme {
         .system(size: size, weight: numeralsFontWeight)
     }
 
+    private static let cachedLight = build(dark: false, highContrast: false)
+    private static let cachedDark = build(dark: true, highContrast: false)
+    private static let cachedLightHC = build(dark: false, highContrast: true)
+    private static let cachedDarkHC = build(dark: true, highContrast: true)
+
     static func make(dark: Bool, highContrast: Bool = false) -> Theme {
+        switch (dark, highContrast) {
+        case (false, false): return cachedLight
+        case (true, false): return cachedDark
+        case (false, true): return cachedLightHC
+        case (true, true): return cachedDarkHC
+        }
+    }
+
+    private static func build(dark: Bool, highContrast: Bool) -> Theme {
         var t = Theme()
         t.dark = dark
         t.highContrast = highContrast

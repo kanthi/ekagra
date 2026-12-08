@@ -51,7 +51,6 @@ private struct AuraBoard: View {
             HStack {
                 Pill(text: "Focus · 2 of 4", dot: t.focus)
                 Spacer()
-                Text("Space").font(.system(size: 11, weight: .medium)).foregroundStyle(t.muted)
             }
             TimerBlock(fraction: 0.74, accent: t.focus, seconds: 18 * 60 + 42, clockSize: 56)
                 .frame(maxWidth: .infinity)
@@ -105,7 +104,7 @@ private struct AuraBoard: View {
         VStack(spacing: 12) {
             HStack(spacing: 14) {
                 ZStack {
-                    HaloCircle(fraction: 0.8, accent: t.focus, compact: true).frame(width: 58, height: 58)
+                    HaloCircle(fraction: 0.8, accent: t.focus, compact: true, dark: t.dark, highContrast: t.highContrast).frame(width: 58, height: 58)
                     (Text("0") + Text(":08").foregroundColor(t.dim))
                         .font(t.num(12.5)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: 36).foregroundStyle(t.fg)
                 }

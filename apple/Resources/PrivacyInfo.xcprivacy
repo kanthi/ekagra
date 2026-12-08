@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Privacy manifest. Ekagra collects nothing and does not track. The only "required reason" API it
-     uses is UserDefaults, for its own settings (reason CA92.1: data read and written by the app itself). -->
+<!-- Privacy manifest. Ekagra collects nothing and does not track. Required-reason APIs:
+     - UserDefaults (CA92.1): stores the app's own settings.
+     - File timestamps (C617.1): checks peer archive modification times in user-selected sync folders.
+     - System boot time (35F9.1): measures short click-debounce intervals inside the menu bar item. -->
 <plist version="1.0">
 <dict>
     <key>NSPrivacyTracking</key><false/>
@@ -12,6 +14,14 @@
         <dict>
             <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string>
             <key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array>
+        </dict>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key><array><string>C617.1</string></array>
+        </dict>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key><array><string>35F9.1</string></array>
         </dict>
     </array>
 </dict>

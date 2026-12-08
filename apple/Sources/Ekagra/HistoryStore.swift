@@ -51,7 +51,9 @@ final class HistoryStore {
         let raw = TestHooks.env("EKAGRA_SUPPORT_DIR").map { URL(fileURLWithPath: $0).lastPathComponent }
         let name: String
         if let raw, !raw.isEmpty, raw != ".", raw != "..", !raw.contains("/") { name = raw } else { name = "Ekagra" }
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(name, isDirectory: true)
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
+        let base = appSupport.appendingPathComponent(name, isDirectory: true)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         return base.appendingPathComponent("History.store")
     }

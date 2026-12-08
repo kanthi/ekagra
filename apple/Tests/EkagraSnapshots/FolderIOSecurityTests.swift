@@ -81,10 +81,35 @@ final class FolderIOSecurityTests: XCTestCase {
     func testGlyphTemplateAndColoredStates() {
         XCTAssertTrue(Glyph.image(.idle).isTemplate)
         XCTAssertTrue(Glyph.image(.paused).isTemplate)
-        XCTAssertTrue(Glyph.image(.done).isTemplate)
-        XCTAssertFalse(Glyph.image(.focus(0.75)).isTemplate)
-        XCTAssertFalse(Glyph.image(.rest).isTemplate)
-        XCTAssertFalse(Glyph.image(.arc(0.5, isBreak: false)).isTemplate)
-        XCTAssertFalse(Glyph.image(.arc(0.5, isBreak: true)).isTemplate)
+        XCTAssertFalse(Glyph.image(.focus(fraction: 1.0)).isTemplate)
+        XCTAssertFalse(Glyph.image(.focus(fraction: 0.5)).isTemplate)
+        XCTAssertFalse(Glyph.image(.rest(fraction: 1.0)).isTemplate)
+        XCTAssertFalse(Glyph.image(.rest(fraction: 0.25)).isTemplate)
+        XCTAssertTrue(Glyph.image(.focus(fraction: 0.75)) === Glyph.image(.focus(fraction: 0.75)))
+        XCTAssertFalse(Glyph.image(.focus(fraction: 1.0)) === Glyph.image(.focus(fraction: 0.5)))
+        XCTAssertFalse(Glyph.image(.focus(fraction: 1.0)) === Glyph.image(.rest(fraction: 1.0)))
+    }
+
+    func testReadFileSafelyRejectsDirectory() {
+        XCTAssertThrowsError(try FolderIO.readFileSafely(at: tmpDir, maxBytes: 1024, allowSymlink: false))
+    }
+
+    func testSafeDisplayNameStripsControlNewlinesAndBidiOverrides() {
+        let spoofed = "Mac\u{202E}evil\nline2\r\t\u{0007}  "
+        let clean = SyncController.safeDisplayName(spoofed)
+        XCTAssertEqual(clean, "Macevilline2")
+        XCTAssertEqual(SyncController.safeDisplayName("   \n\u{202E}  "), "another device")
+        XCTAssertEqual(SyncController.safeDisplayName(String(repeating: "A", count: 120)).count, 64)
+    }
+
+    @MainActor
+    func testOfflineSynthesizedChimesProduceValidWAV() {
+        for name in SoundPlayer.auraChimes {
+            let wav = SoundPlayer.synthesizedWAV(for: name)
+            XCTAssertGreaterThan(wav.count, 44, name)
+            XCTAssertEqual(String(data: wav.prefix(4), encoding: .ascii), "RIFF", name)
+            XCTAssertEqual(String(data: wav.subdata(in: 8..<12), encoding: .ascii), "WAVE", name)
+            XCTAssertNotNil(NSSound(data: wav), "NSSound failed to load \(name)")
+        }
     }
 }

@@ -1,4 +1,6 @@
 import AppKit
+import Combine
+import Darwin
 import EkagraCore
 import UniformTypeIdentifiers
 
@@ -32,8 +34,14 @@ final class SyncController: ObservableObject {
     private var pending: DispatchWorkItem?
     private var syncTask: Task<Void, Never>?
     private var syncGeneration: UInt64 = 0
+    private var localMutationVersion: UInt64 = 1
+    private var lastWrittenVersion: UInt64 = 0
     private var peerCache: [URL: FolderIO.CachedPeer] = [:]
     private var running = false
+    private var isImporting = false
+    private var displaysAsleep = false
+    private var lastSyncAt: Date?
+    private var observers = Set<AnyCancellable>()
 
     private static let bookmarkKey = "ekagra.sync.folderBookmark"
     private static let deviceKey = "ekagra.sync.deviceID"
@@ -48,7 +56,26 @@ final class SyncController: ObservableObject {
     init(model: AppModel) {
         self.model = model
         folderURL = Self.resolveBookmark()
+        let ws = NSWorkspace.shared.notificationCenter
+        ws.publisher(for: NSWorkspace.screensDidSleepNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.displaysAsleep = true }
+            .store(in: &observers)
+        ws.publisher(for: NSWorkspace.screensDidWakeNotification)
+            .merge(with: ws.publisher(for: NSWorkspace.didWakeNotification))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.displaysAsleep = false
+                guard self.method == .folder, self.folderURL != nil else { return }
+                let stale = self.lastSyncAt.map { Date().timeIntervalSince($0) >= 300 } ?? true
+                if self.hasLocalChanges || stale { self.syncNow() }
+            }
+            .store(in: &observers)
     }
+
+    private var hasLocalChanges: Bool { localMutationVersion != lastWrittenVersion }
+    private func markLocalDirty() { localMutationVersion &+= 1 }
 
     // MARK: This Mac
 
@@ -95,10 +122,14 @@ final class SyncController: ObservableObject {
 
     func settingsEdited() {
         settingsChangedAt = Date()
+        markLocalDirty()
         scheduleSync()
     }
 
-    func historyAdded() { scheduleSync() }
+    func historyAdded() {
+        markLocalDirty()
+        scheduleSync()
+    }
 
     private var method: SyncMethod { model?.settings.syncMethod ?? .off }
 
@@ -117,7 +148,10 @@ final class SyncController: ObservableObject {
         guard method == .folder, folderURL != nil else { return }
         syncNow()
         let t = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncNow() }
+            MainActor.assumeIsolated {
+                guard let self, !self.displaysAsleep else { return }
+                self.syncNow()
+            }
         }
         t.tolerance = 30
         timer = t
@@ -149,6 +183,7 @@ final class SyncController: ObservableObject {
             UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
             cancelSync()
             peerCache = [:]
+            markLocalDirty()
             folderURL = url
             if method != .folder { model?.settings.syncMethod = .folder } else { restart() }
         } catch {
@@ -166,7 +201,15 @@ final class SyncController: ObservableObject {
         return url
     }
 
-    func syncNow() {
+    private static func peerMetadataChanged(old: [URL: FolderIO.CachedPeer], new: [URL: FolderIO.CachedPeer]) -> Bool {
+        guard old.count == new.count else { return true }
+        for (url, entry) in new {
+            guard let prev = old[url], prev.size == entry.size, prev.modified == entry.modified else { return true }
+        }
+        return false
+    }
+
+    func syncNow(forceWrite: Bool = false) {
         guard method == .folder, !running, let model else { return }
         guard model.store.isAvailable else { state = .failed("History database is unavailable."); return }
         guard let folder = folderURL else { state = .failed("Choose a folder to sync with."); return }
@@ -175,6 +218,8 @@ final class SyncController: ObservableObject {
         let me = device
         let gen = syncGeneration
         let cacheSnapshot = peerCache
+        let mutationVersionAtStart = localMutationVersion
+        let dirtyAtStart = hasLocalChanges || forceWrite
         syncTask = Task {
             defer {
                 if self.syncGeneration == gen {
@@ -188,27 +233,45 @@ final class SyncController: ObservableObject {
                     try FolderIO.readOthers(in: folder, except: me, cache: cacheSnapshot)
                 }.value
                 guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
+                let peersChanged = Self.peerMetadataChanged(old: cacheSnapshot, new: updatedCache)
                 self.peerCache = updatedCache
 
-                // 2. Merge them in with a single SwiftData fetch.
+                let otherCount = Set(others.map(\.device.id)).count
+
+                // Fast path: nothing changed locally or on peers — avoid SwiftData fetch, JSON encoding & disk I/O.
+                if !peersChanged && !dirtyAtStart {
+                    let now = Date()
+                    self.lastSyncAt = now
+                    state = .synced(now, otherMacs: otherCount)
+                    return
+                }
+
+                // 2. Merge peer records (single SwiftData fetch).
                 let (added, allRecords) = model.store.insertAndFetchAll(others.flatMap(\.history))
                 if added > 0 { model.reloadHistory() }
+                var adoptedSettings = false
                 if let (s, at) = ArchiveMerge.newerSettings(than: settingsChangedAt, in: others) {
                     settingsChangedAt = at
                     model.applySynced(s)
+                    adoptedSettings = true
                 }
 
-                // 3. Encode and write this Mac's file off the main thread.
-                let snap = EkagraArchive(savedAt: Date(), device: me, settings: model.settings,
-                                         settingsChangedAt: settingsChangedAt, history: allRecords)
-                try await Task.detached {
-                    try Task.checkCancellation()
-                    let data = try snap.encoded()
-                    try Task.checkCancellation()
-                    try FolderIO.write(data, in: folder, device: me)
-                }.value
-                guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
-                state = .synced(Date(), otherMacs: Set(others.map(\.device.id)).count)
+                // 3. Only write this Mac's archive when local data changed or merged peer updates arrived.
+                if dirtyAtStart || added > 0 || adoptedSettings {
+                    let snap = EkagraArchive(savedAt: Date(), device: me, settings: model.settings,
+                                             settingsChangedAt: settingsChangedAt, history: allRecords)
+                    try await Task.detached {
+                        try Task.checkCancellation()
+                        let data = try snap.encoded()
+                        try Task.checkCancellation()
+                        try FolderIO.write(data, in: folder, device: me)
+                    }.value
+                    guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
+                    self.lastWrittenVersion = mutationVersionAtStart
+                }
+                let now = Date()
+                self.lastSyncAt = now
+                state = .synced(now, otherMacs: otherCount)
             } catch is CancellationError {
                 return
             } catch {
@@ -296,7 +359,21 @@ final class SyncController: ObservableObject {
         }
     }
 
+    /// Strips control characters, newlines, and Unicode bidirectional overrides from untrusted backup device names.
+    nonisolated static func safeDisplayName(_ raw: String) -> String {
+        let filtered = raw.unicodeScalars.filter { s in
+            if CharacterSet.controlCharacters.contains(s) || CharacterSet.newlines.contains(s) { return false }
+            let v = s.value
+            // Block Unicode bidi embedding/override/isolate formatting characters (Trojan Source / dialog spoofing).
+            if (0x202A...0x202E).contains(v) || (0x2066...0x2069).contains(v) || v == 0x200E || v == 0x200F { return false }
+            return true
+        }
+        let clean = String(String.UnicodeScalarView(filtered)).trimmingCharacters(in: .whitespaces)
+        return clean.isEmpty ? "another device" : String(clean.prefix(64))
+    }
+
     func importBackup() {
+        guard !isImporting else { return }
         guard let model, model.store.isAvailable else {
             inform("Couldn't import", "History database is unavailable.", style: .warning)
             return
@@ -307,7 +384,9 @@ final class SyncController: ObservableObject {
         p.message = "Choose an Ekagra backup file."
         NSApp.activate(ignoringOtherApps: true)
         guard p.runModal() == .OK, let url = p.url else { return }
-        Task {
+        isImporting = true
+        Task { [weak self] in
+            defer { self?.isImporting = false }
             let a: EkagraArchive
             do {
                 a = try await Task.detached {
@@ -315,12 +394,14 @@ final class SyncController: ObservableObject {
                     return try EkagraArchive.decode(data)
                 }.value
             } catch {
-                inform("Couldn't import", error.localizedDescription, style: .warning)
+                self?.inform("Couldn't import", error.localizedDescription, style: .warning)
                 return
             }
+            guard let self, let model = self.model else { return }
+            let deviceLabel = Self.safeDisplayName(a.device.name)
             let fresh = ArchiveMerge.newRecords(a.history, existingKeys: Set(model.store.allRecords().map(\.key)))
             let alert = NSAlert()
-            alert.messageText = "Import from “\(a.device.name)”?"
+            alert.messageText = "Import from “\(deviceLabel)”?"
             alert.informativeText = "Saved \(a.savedAt.formatted(date: .abbreviated, time: .shortened)). \(fresh.count) of \(a.history.count) focus records are new here; the rest are already on this Mac."
             alert.addButton(withTitle: a.settings == nil ? "Import History" : "Import History and Settings")
             if a.settings != nil { alert.addButton(withTitle: "History Only") }
@@ -334,8 +415,8 @@ final class SyncController: ObservableObject {
             if withSettings, let s = a.settings {
                 model.settings = model.settings.adopting(s) // counts as an edit, so it syncs on
             }
-            historyAdded()
-            backupNote = "Imported \(added) new focus record\(added == 1 ? "" : "s")" + (withSettings ? " and the settings" : "") + " from “\(a.device.name)”."
+            self.historyAdded()
+            self.backupNote = "Imported \(added) new focus record\(added == 1 ? "" : "s")" + (withSettings ? " and the settings" : "") + " from “\(deviceLabel)”."
         }
     }
 
@@ -352,6 +433,8 @@ final class SyncController: ObservableObject {
 enum FolderIO {
     /// Hard cap on any sync or backup file read into memory (25 MB holds >100,000 focus records).
     static let maxFileBytes = 25 * 1024 * 1024
+    /// Maximum distinct peer files processed in a single sync folder to prevent memory DoS.
+    static let maxPeerFiles = 64
 
     struct CachedPeer: Sendable {
         var modified: Date?
@@ -382,15 +465,34 @@ enum FolderIO {
         return "\(safeName.isEmpty ? "Mac" : String(safeName.prefix(64)))-\(idPart)\(SyncController.fileSuffix)"
     }
 
+    /// Opens and reads a regular file without symlink TOCTOU races (`O_NOFOLLOW` + `fstat` on the open fd)
+    /// and without blocking on named pipes (`O_NONBLOCK` + `S_IFREG`).
     static func readFileSafely(at url: URL, maxBytes: Int = maxFileBytes, allowSymlink: Bool = false) throws -> Data {
-        let rawVals = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey])
-        if !allowSymlink, rawVals.isSymbolicLink == true { throw Failure.unsupportedFile }
-        let target = allowSymlink ? url.resolvingSymlinksInPath() : url
-        let vals = allowSymlink ? try target.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]) : rawVals
-        guard vals.isRegularFile == true else { throw Failure.unsupportedFile }
-        if let size = vals.fileSize, size > maxBytes { throw Failure.fileTooLarge }
-        let handle = try FileHandle(forReadingFrom: target)
-        defer { try? handle.close() }
+        let flags: Int32 = O_RDONLY | O_NONBLOCK | (allowSymlink ? 0 : O_NOFOLLOW)
+        let fd = url.withUnsafeFileSystemRepresentation { ptr -> Int32 in
+            guard let ptr else { errno = EINVAL; return -1 }
+            return Darwin.open(ptr, flags)
+        }
+        if fd < 0 {
+            let err = errno
+            if err == ELOOP { throw Failure.unsupportedFile }
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
+        }
+        var st = stat()
+        guard fstat(fd, &st) == 0 else {
+            let err = errno
+            Darwin.close(fd)
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(err))
+        }
+        guard (st.st_mode & S_IFMT) == S_IFREG else {
+            Darwin.close(fd)
+            throw Failure.unsupportedFile
+        }
+        if st.st_size > Int64(maxBytes) {
+            Darwin.close(fd)
+            throw Failure.fileTooLarge
+        }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         let data = try handle.read(upToCount: maxBytes + 1) ?? Data()
         if data.count > maxBytes { throw Failure.fileTooLarge }
         return data
@@ -421,6 +523,8 @@ enum FolderIO {
             let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
             let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: keys)
                 .filter { $0.lastPathComponent.hasSuffix(SyncController.fileSuffix) && $0.lastPathComponent != ownName }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+                .prefix(maxPeerFiles)
             var out: [EkagraArchive] = []
             var nextCache: [URL: CachedPeer] = [:]
             for f in files {

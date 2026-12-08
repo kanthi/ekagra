@@ -129,4 +129,38 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(HistoryMath.clock(-5), "00:00")
         XCTAssertFalse(HistoryMath.clock(1e30).isEmpty)
     }
+
+    func testNewSettingsClampingAndDeviceLocalAdoption() throws {
+        // Older payloads without new fields decode safely to defaults.
+        let legacy = try JSONDecoder().decode(EkagraSettings.self, from: Data(#"{"focusMinutes":25}"#.utf8))
+        XCTAssertEqual(legacy.overtimeMode, false)
+        XCTAssertEqual(legacy.smartPauseOnCall, true)
+        XCTAssertEqual(legacy.idlePauseMinutes, 0)
+        XCTAssertEqual(legacy.soundVolume, 0.7)
+
+        // Out-of-range values, NaN volume, unknown shortcut keys, and oversized strings are sanitized.
+        var bad = EkagraSettings()
+        bad.soundVolume = .nan
+        bad.idlePauseMinutes = 999
+        bad.soundName = String(repeating: "x", count: 200)
+        bad.shortcuts["evil"] = KeyCombo(keyCode: 1, modifiers: 256, display: "⌘S")
+        bad.shortcuts[ShortcutAction.toggle.rawValue] = KeyCombo(keyCode: 49, modifiers: 256, display: String(repeating: "A", count: 80))
+        let clean = bad.clamped()
+        XCTAssertEqual(clean.soundVolume, 0.7)
+        XCTAssertEqual(clean.idlePauseMinutes, 30)
+        XCTAssertEqual(clean.soundName.count, 64)
+        XCTAssertNil(clean.shortcuts["evil"])
+        XCTAssertEqual(clean.shortcuts[ShortcutAction.toggle.rawValue]?.display.count, 32)
+
+        // Adopting remote settings keeps Mac-local controls while adopting shared workflow flags.
+        var mine = EkagraSettings()
+        mine.soundVolume = 0.4; mine.smartPauseOnCall = false; mine.idlePauseMinutes = 5; mine.overtimeMode = false
+        var theirs = EkagraSettings()
+        theirs.soundVolume = 1.0; theirs.smartPauseOnCall = true; theirs.idlePauseMinutes = 10; theirs.overtimeMode = true
+        let merged = mine.adopting(theirs)
+        XCTAssertEqual(merged.soundVolume, 0.4)
+        XCTAssertEqual(merged.smartPauseOnCall, false)
+        XCTAssertEqual(merged.idlePauseMinutes, 5)
+        XCTAssertEqual(merged.overtimeMode, true)
+    }
 }

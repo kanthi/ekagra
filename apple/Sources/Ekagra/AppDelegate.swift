@@ -4,6 +4,7 @@ import SwiftUI
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    static weak var shared: AppDelegate?
     private(set) var model: AppModel!
     private var statusItem: StatusItemController!
     private var headsUp: HeadsUpController!
@@ -20,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Self.shared = self
         let store = HistoryStore()
         model = AppModel(store: store)
         windows = WindowManager(model: model)
@@ -119,6 +121,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         overlay.sync()
         statusItem.refresh()
+    }
+
+    func performIntentAction(_ action: (AppModel) -> String) -> String {
+        guard let model else { return "Ekagra is starting up." }
+        let message = action(model)
+        overlay?.sync()
+        statusItem?.refresh()
+        return message
     }
 
     private func handle(_ event: AppModel.UIEvent) {

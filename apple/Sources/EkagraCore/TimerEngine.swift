@@ -21,6 +21,8 @@ public enum Phase: Equatable, Sendable {
     case ready
     case running(endsAt: Date)
     case paused(remaining: TimeInterval)
+    /// Focus reached 00:00 with overtime (Flowtime) enabled and counts up from `since`.
+    case overtime(since: Date)
 }
 
 /// A finished stretch of focus, ready to be saved to history.
@@ -40,6 +42,8 @@ public struct CompletedFocus: Equatable, Sendable {
 public enum TimerEvent: Equatable, Sendable {
     /// Focus ends in `secondsLeft` seconds. Fired once per focus stretch.
     case headsUp(secondsLeft: Int)
+    /// Focus hit 00:00 with overtime mode enabled; counting up until the user finishes.
+    case focusOvertimeStarted
     case focusCompleted(CompletedFocus)
     /// A break is due and waits for the user (auto-start off). The app shows the full screen or a notification.
     case breakReady(IntervalKind)
@@ -82,8 +86,14 @@ public final class TimerEngine {
 
     // MARK: - Reading
 
-    public var isRunning: Bool { if case .running = phase { return true } else { return false } }
+    public var isRunning: Bool {
+        switch phase {
+        case .running, .overtime: return true
+        case .ready, .paused: return false
+        }
+    }
     public var isPaused: Bool { if case .paused = phase { return true } else { return false } }
+    public var isOvertime: Bool { if case .overtime = phase { return true } else { return false } }
     public var canRestart: Bool { phase != .ready || pendingBreak != nil }
     public var canResetCycle: Bool { round > 1 || kind != .focus || justFinished != nil || phase != .ready || pendingBreak != nil }
 
@@ -92,7 +102,14 @@ public final class TimerEngine {
         case .ready: return total
         case .paused(let r): return r
         case .running(let end): return max(0, end.timeIntervalSince(now))
+        case .overtime: return 0
         }
+    }
+
+    /// Elapsed seconds past 00:00 while in `.overtime`, otherwise 0.
+    public func overtimeElapsed(at now: Date) -> TimeInterval {
+        guard case .overtime(let since) = phase else { return 0 }
+        return max(0, now.timeIntervalSince(since))
     }
 
     /// 1 when the interval is full, 0 when it has run out.
@@ -102,7 +119,7 @@ public final class TimerEngine {
 
     public var canDelay: Bool {
         guard delaysThisBreak < Self.maxDelaysPerBreak else { return false }
-        if kind == .focus, isRunning { return true }
+        if kind == .focus, case .running = phase { return true }
         if kind.isBreak, phase == .ready, justFinished == .focus { return true }
         return false
     }
@@ -141,7 +158,27 @@ public final class TimerEngine {
         case .ready: return start(at: now)
         case .running: pause(at: now); return []
         case .paused: resume(at: now); return []
+        case .overtime: return finishOvertime(at: now)
         }
+    }
+
+    /// Ends an active focus overtime stretch, records the full uninterrupted duration, and moves to Break.
+    @discardableResult
+    public func finishOvertime(at now: Date) -> [TimerEvent] {
+        guard kind == .focus, case .overtime(let since) = phase else { return [] }
+        let isExtension = pendingBreak != nil
+        let extra = max(0, now.timeIntervalSince(since))
+        let totalSeconds = min(HistoryRecord.maxSeconds, total + extra)
+        let record = CompletedFocus(
+            start: startedAt ?? since.addingTimeInterval(-total),
+            end: now,
+            seconds: totalSeconds,
+            label: label,
+            countsAsInterval: !isExtension
+        )
+        let next = nextBreakKind
+        pendingBreak = nil
+        return [.focusCompleted(record)] + moveToBreak(next, at: now)
     }
 
     /// Puts the current interval back to its full length, not running.
@@ -166,6 +203,9 @@ public final class TimerEngine {
     @discardableResult
     public func skip(at now: Date) -> [TimerEvent] {
         if kind == .focus {
+            if case .overtime = phase {
+                return finishOvertime(at: now)
+            }
             let wasExtension = pendingBreak != nil
             let next = nextBreakKind
             pendingBreak = nil
@@ -213,12 +253,17 @@ public final class TimerEngine {
         guard case .running(let end) = phase else { return [] }
         let left = end.timeIntervalSince(now)
         var events: [TimerEvent] = []
-        if kind == .focus, settings.headsUp, !headsUpFired, left > 0, left <= Self.headsUpSeconds {
+        if kind == .focus, settings.headsUp, !settings.overtimeMode, !headsUpFired, left > 0, left <= Self.headsUpSeconds {
             headsUpFired = true
             events.append(.headsUp(secondsLeft: Int(left.rounded(.up))))
         }
         if left <= 0 {
-            events += kind == .focus ? finishFocus(at: now) : finishBreak(at: now)
+            if kind == .focus, settings.overtimeMode {
+                phase = .overtime(since: end)
+                events.append(.focusOvertimeStarted)
+            } else {
+                events += kind == .focus ? finishFocus(at: now) : finishBreak(at: now)
+            }
         }
         return events
     }

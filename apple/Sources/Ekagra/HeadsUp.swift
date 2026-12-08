@@ -10,6 +10,7 @@ final class HeadsUpController {
     private var panel: NSPanel?
     private var hideWork: DispatchWorkItem?
     private var clockBag: AnyCancellable?
+    private var liveClockActive = false
     static let defaultVisibleSeconds: TimeInterval = 8
     static let autoDismissRemainingSeconds: TimeInterval = 2
 
@@ -19,6 +20,10 @@ final class HeadsUpController {
         let p = panel ?? makePanel()
         panel = p
         guard let screen = NSScreen.main else { return }
+        if !liveClockActive {
+            liveClockActive = true
+            model.beginLiveClock()
+        }
         p.contentView?.layoutSubtreeIfNeeded()
         var size = p.contentView?.fittingSize ?? .zero
         if size.width < 50 || size.height < 30 { size = NSSize(width: 448, height: 210) }
@@ -69,6 +74,10 @@ final class HeadsUpController {
         hideWork?.cancel()
         hideWork = nil
         clockBag = nil
+        if liveClockActive {
+            liveClockActive = false
+            model.endLiveClock()
+        }
         guard let p = panel else { return }
         let fadeOut: TimeInterval = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.05 : 0.3
         NSAnimationContext.runAnimationGroup({ $0.duration = fadeOut; p.animator().alphaValue = 0 }, completionHandler: { [weak self] in
@@ -122,7 +131,7 @@ struct HeadsUpView: View {
             HStack(spacing: 14) {
                 // Compact Halo Circle enclosing 0:08 countdown
                 ZStack {
-                    HaloCircle(fraction: fraction, accent: t.focus, compact: true)
+                    HaloCircle(fraction: fraction, accent: t.focus, compact: true, dark: t.dark, highContrast: t.highContrast)
                         .equatable()
                         .frame(width: 58, height: 58)
                     (Text("0") + Text(String(format: ":%02d", min(99, secondsLeft))).foregroundColor(t.dim))

@@ -8,17 +8,18 @@ struct TimerBlock: View {
     var seconds: TimeInterval
     var clockSize: CGFloat
     var scale: CGFloat = 1
+    var prefix: String?
     var subtitle: String?
     @Environment(\.theme) private var t
 
     var body: some View {
         let size = 192 * scale
         ZStack {
-            HaloCircle(fraction: fraction, accent: accent)
+            HaloCircle(fraction: fraction, accent: accent, dark: t.dark, highContrast: t.highContrast)
                 .equatable()
                 .frame(width: size, height: size)
             VStack(spacing: 3) {
-                ClockText(seconds: seconds, size: clockSize * 0.68, accent: accent)
+                ClockText(seconds: seconds, size: clockSize * 0.68, accent: accent, prefix: prefix)
                     .frame(maxWidth: size * 0.62)
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
@@ -37,13 +38,19 @@ struct HaloCircle: View, Equatable {
     var fraction: Double
     var accent: Color
     var compact = false
+    var dark = false
+    var highContrast = false
     @Environment(\.theme) private var t
 
     private var clampedFraction: Double { min(1, max(0, fraction.isFinite ? fraction : 0)) }
     private var quantizedStep: Int { Int((clampedFraction * 360).rounded()) }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.compact == rhs.compact && lhs.accent == rhs.accent && lhs.quantizedStep == rhs.quantizedStep
+        lhs.compact == rhs.compact
+            && lhs.dark == rhs.dark
+            && lhs.highContrast == rhs.highContrast
+            && lhs.accent == rhs.accent
+            && lhs.quantizedStep == rhs.quantizedStep
     }
 
     var body: some View {
@@ -261,17 +268,20 @@ struct MonthHeatmap: View {
     @Binding var hoveredDay: DayStat?
     @Environment(\.theme) private var t
 
-    private var maxMinutes: Int { max(60, days.map(\.minutes).max() ?? 0) }
-
-    private var leadingBlanks: Int {
-        guard let first = days.first?.day else { return 0 }
-        let weekday = Calendar.current.component(.weekday, from: first)
-        return (weekday + 5) % 7
-    }
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter()
+        f.setLocalizedDateFormatFromTemplate("MMMd")
+        return f
+    }()
 
     var body: some View {
         let headers = ["M", "T", "W", "T", "F", "S", "S"]
-        let blanks = leadingBlanks
+        let cal = Calendar.current
+        let maxMins = max(60, days.map(\.minutes).max() ?? 0)
+        let blanks: Int = {
+            guard let first = days.first?.day else { return 0 }
+            return (cal.component(.weekday, from: first) + 5) % 7
+        }()
         let totalSlots = blanks + days.count
         VStack(spacing: 5) {
             HStack(spacing: 5) {
@@ -290,7 +300,8 @@ struct MonthHeatmap: View {
                         let d = days[slot - blanks]
                         let isToday = slot == totalSlots - 1
                         let isHovered = hoveredDay?.day == d.day
-                        cell(for: d, isToday: isToday, isHovered: isHovered)
+                        let dayNum = cal.component(.day, from: d.day)
+                        cell(for: d, dayNum: dayNum, maxMinutes: maxMins, isToday: isToday, isHovered: isHovered)
                             .onHover { inside in
                                 if inside { hoveredDay = d } else if hoveredDay?.day == d.day { hoveredDay = nil }
                             }
@@ -313,7 +324,7 @@ struct MonthHeatmap: View {
         }
     }
 
-    private func intensity(for minutes: Int) -> Double {
+    private func intensity(for minutes: Int, maxMinutes: Int) -> Double {
         guard minutes > 0 else { return 0 }
         let ratio = Double(minutes) / Double(maxMinutes)
         if ratio < 0.25 { return 0.3 }
@@ -327,10 +338,9 @@ struct MonthHeatmap: View {
         return t.focus.opacity(0.18 + 0.60 * intensity)
     }
 
-    private func cell(for d: DayStat, isToday: Bool, isHovered: Bool) -> some View {
-        let level = intensity(for: d.minutes)
+    private func cell(for d: DayStat, dayNum: Int, maxMinutes: Int, isToday: Bool, isHovered: Bool) -> some View {
+        let level = intensity(for: d.minutes, maxMinutes: maxMinutes)
         let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
-        let dayNum = Calendar.current.component(.day, from: d.day)
         return ZStack {
             shape.fill(cellFill(intensity: level))
                 .overlay(
@@ -348,7 +358,7 @@ struct MonthHeatmap: View {
                 .foregroundStyle(level > 0 ? t.fg : t.muted)
         }
         .frame(height: 24)
-        .accessibilityLabel("\(d.day.formatted(.dateTime.month(.abbreviated).day())): \(d.minutes) minutes, \(d.focusCount) focus")
+        .accessibilityLabel("\(Self.dayFormatter.string(from: d.day)): \(d.minutes) minutes, \(d.focusCount) focus")
     }
 }
 
