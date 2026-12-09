@@ -37,12 +37,14 @@ final class StatusItemController: NSObject {
         let now = now ?? model.now
         let engine = model.engine
         let isOvertime = engine.isOvertime
-        let dotFraction = isOvertime ? 1.0 : engine.fractionLeft(at: now)
+        let dotFraction = engine.fractionLeft(at: now)
         let glyph: Glyph.State
         if engine.isPaused {
             glyph = .paused
         } else if !engine.isRunning {
             glyph = .idle
+        } else if isOvertime {
+            glyph = .overtime
         } else if engine.kind.isBreak {
             glyph = .rest(fraction: dotFraction)
         } else {

@@ -1,113 +1,130 @@
-# Ekagra
-
-*Ekagra* (Sanskrit, from *ekagrata*): one-pointed focus. Pronounced "AY-kuh-gruh". Formerly called Focus.
-
-A Pomodoro timer for the Mac menu bar. It runs one interval at a time, keeps the remaining time in view, and gets you to actually take the break. Your history stays on your devices: no account, no server.
-
 <p align="center">
-  <img src="docs/screenshots/aura-light-panel.jpg" width="340" alt="The panel in Aura Liquid Glass, light">
-  &nbsp;
-  <img src="docs/screenshots/aura-dark-panel.jpg" width="340" alt="The panel in Aura Liquid Glass, dark">
+  <img src="apple/Resources/AppIcon-1024.png" width="104" alt="Ekagra Dark Obsidian Liquid Glass app icon">
 </p>
 
-Status: `0.1.8` (`wip`). The macOS app runs end to end on macOS 14+ (universal Apple silicon and Intel).
+<h1 align="center">Ekagra</h1>
 
-## What it does
+<p align="center">
+  <em>Ekagra</em> (Sanskrit, from <em>ekagrata</em>): one-pointed focus. Pronounced "AY-kuh-gruh".<br>
+  A calm, native Liquid Glass Pomodoro timer for the Mac menu bar — zero account, zero server, zero clutter.
+</p>
 
-- **Menu-bar timer & dot icon.** The menu-bar icon always shows a full outer ring with a vivid tomato-red center dot for Focus and emerald-mint green for Breaks — optionally alongside the time left (`18:42`). Left-click toggles the glass panel open and closed (start/pause, skip, History, Settings); right-click opens the quick menu.
-- **Focus and breaks.** Focus 25 min, short break 5 min, long break 15 min after four focus intervals. All adjustable. Changes apply from the next interval.
-- **Breaks you take — smartly.** Ten seconds before focus ends, a heads-up card offers **+5 min** or **Skip Break** (auto-dismissing 2 seconds before the break). Then a full-screen Liquid Glass break rises with an elastic swell wave across every display. Esc hides it, and it never locks you out. Full-screen breaks automatically wait while a microphone or camera is active (calls/meetings), and focus can auto-pause after 5 or 10 minutes of inactivity — all inside the App Sandbox with zero extra macOS permissions.
-- **Overtime (Flowtime) & calm chimes.** Optional **Overtime** lets focus count up past `00:00` (`+02:14`) so you never break flow mid-thought, logging your full uninterrupted stretch when you tap **Take Break**. Choose from three offline synthesized acoustic chimes (**Aura Bowl**, **Soft Bell**, **Warm Marimba**) or macOS system sounds with an independent chime volume slider.
-- **Auto-start & Apple Shortcuts.** Breaks, and focus after a break, can start by themselves (focus waits through a cancellable 5-second countdown). Native **Apple Shortcuts** actions (*Start Focus*, *Pause or Resume*, *Start Break*, *Skip Interval*, *Get Status*) run silently so you can chain macOS Focus Mode, Slack, or music.
-- **Detailed history.** Explore **Today** (24-hour activity chart and session log), **Week** (7-day breakdown and trend), **Month** (30-day calendar heatmap), and **All** (6-month trend, lifetime totals, and streaks) — styled natively in Aura Prism Bento cards. Skipped intervals don't count; paused ones count the time that ran.
-- **Global shortcuts.** ⌃⌥Space start/pause, ⌃⌥E panel, ⌃⌥S skip. They can be changed, and need no Accessibility permission.
-- **Sync without an account.** Off by default. Folder sync works through any folder you choose (Google Drive, Dropbox, OneDrive, iCloud Drive…), and Export/Import makes a single backup file. iCloud is planned for the App Store build.
-- **Single Aura Liquid Glass aesthetic.** Prism Bento glass cards with System / Light / Dark modes, spectral **Halo Circle** countdown everywhere, glassy overlay scrollbars, pastel tomato red for focus, and pastel green for breaks.
+<p align="center">
+  <img src="docs/screenshots/ekagra-demo.gif" width="760" alt="Ekagra 0.2.0 animated demo — Focus Panel, M2 Menu Bar Icon, Crystal Glass Break, 1A Dot-Matrix History and Settings">
+</p>
 
-The full behaviour is in [docs/product.md](docs/product.md).
+<p align="center">
+  <strong>Version <code>0.2.0</code> (build 9)</strong> · macOS 14+ universal (Apple silicon &amp; Intel) · App Sandbox ·
+  <a href="demo/ekagra-demo.mp4">Watch 1080p demo (MP4)</a>
+</p>
+
+---
+
+## Highlights in `0.2.0`
+
+- **M2 7-Dot Hexagonal Menu-Bar Icon.** Always shows a full outer ring: monochrome clock-dot at idle/completion (no checkmark), crisp white **2×3 dot-matrix pause bars** when paused, a **7-dot hexagonal OLED cluster** in vivid coral (Focus) or emerald (Break) that sheds outer dots clockwise as time drains, and 6 coral outer dots around an emerald core in Overtime.
+- **6 Timer Fonts (Aura Dot Matrix default).** Switch live between **Aura Dot Matrix** (Nothing OS 5×7 circular LED grid), **Geometric Hairline**, **SF Rounded**, **SF Ultra-Light**, **SF Mono**, and **New York Serif** in Settings — applied consistently across the Start Panel, Break screen, Heads-Up card, History hero totals, and live Settings cadence readout.
+- **Direction B1 Crystal Glass Break & Start Panel.** A single ultra-translucent crystal glass slab over the full-screen blurred desktop with an enlarged spectral **Halo Circle** dial and elastic **Swell Wave** entry/exit transitions. Controls rest subtly faded and bloom smoothly to full clarity on hover. `Esc` always hides the break screen — it never locks you out.
+- **1A Precision OLED Dot-Matrix History.** Compact crystal-glass instrument across **Today** (hourly dot-pulse + session strip), **Week** (7-day dot columns + average rhythm guide), **Month** (30-day graduated dot constellation linked by a glowing emerald streak thread), and **All** (6-month dot matrix + lifetime stats), paired with a 3-column whispered stat strip.
+- **1A Precision OLED Settings.** Live dot-matrix cadence hero (`25:00`), coral & emerald OLED `DotStepper` sliders with outer Halo rings, matte-flat OLED toggles, and crisp micro-dot section headers.
+- **Smart Breaks, Overtime & Offline Acoustic Chimes.** Full-screen breaks automatically defer while your microphone or camera is active (calls/meetings), focus can auto-pause after 5 or 10 minutes of inactivity, optional **Overtime (Flowtime)** counts up past `00:00` (`+02:14`) so you never break flow mid-thought, and three offline synthesized chimes (**Aura Bowl**, **Soft Bell**, **Warm Marimba**) play at an independent volume — all inside the App Sandbox with zero extra macOS permissions.
+- **Apple Shortcuts & Global Hotkeys.** Native **AppIntents** (*Start Focus*, *Pause or Resume*, *Start Break*, *Skip Interval*, *Get Status*) plus customizable global shortcuts (`⌃⌥Space` start/pause, `⌃⌥E` panel, `⌃⌥S` skip) needing no Accessibility permission.
+- **Dark Obsidian & Light Pearl Liquid Glass App Icon.** Native Xcode Icon Composer `.icon` stack with macOS Default, Dark, Clear Light/Dark, and Tinted Light/Dark appearances.
+- **Local-First Sync without an Account.** Off by default. Sync across Macs through any folder you choose (iCloud Drive, Dropbox, Google Drive, OneDrive) or export/import a single backup file.
+
+The full product specification is in [docs/product.md](docs/product.md).
+
+---
+
+## M2 Menu-Bar Icon States
+
+<p align="center">
+  <img src="docs/screenshots/aura-menubar-m2.jpg" width="760" alt="Ekagra M2 7-dot hexagonal menu-bar icon across Dark and Light macOS menu bars">
+</p>
+
+---
 
 ## Screens
 
-Shown in the **Aura** (Prism Bento) design in Light and Dark mode.
+All views rendered natively in **Aura Liquid Glass** (Light and Dark mode).
 
-| | Light | Dark |
+| Surface | Light | Dark |
 |---|---|---|
-| **Panel** under the menu-bar item | <img src="docs/screenshots/aura-light-panel.jpg" width="300"> | <img src="docs/screenshots/aura-dark-panel.jpg" width="300"> |
-| **Right-click menu** | <img src="docs/screenshots/aura-light-menu.jpg" width="280"> | <img src="docs/screenshots/aura-dark-menu.jpg" width="280"> |
-| **Heads-up**, 10 s before the break | <img src="docs/screenshots/aura-light-headsup.jpg" width="340"> | <img src="docs/screenshots/aura-dark-headsup.jpg" width="340"> |
-| **Full-screen break** (card over the blurred desktop) | <img src="docs/screenshots/aura-light-break.jpg" width="320"> | <img src="docs/screenshots/aura-dark-break.jpg" width="320"> |
-| **Settings** | <img src="docs/screenshots/aura-light-settings.jpg" width="340"> | <img src="docs/screenshots/aura-dark-settings.jpg" width="340"> |
-| **History — Week** (Today / Week / Month / All) | <img src="docs/screenshots/aura-light-history-week.jpg" width="340"> | <img src="docs/screenshots/aura-dark-history-week.jpg" width="340"> |
-| **History — Month** (30-day heatmap & streaks) | <img src="docs/screenshots/aura-light-history-month.jpg" width="340"> | <img src="docs/screenshots/aura-dark-history-month.jpg" width="340"> |
+| **Start / Focus Panel** (under menu bar) | <img src="docs/screenshots/aura-light-panel.jpg" width="300" alt="Panel light"> | <img src="docs/screenshots/aura-dark-panel.jpg" width="300" alt="Panel dark"> |
+| **Full-Screen Crystal Glass Break** | <img src="docs/screenshots/aura-light-break.jpg" width="300" alt="Break light"> | <img src="docs/screenshots/aura-dark-break.jpg" width="300" alt="Break dark"> |
+| **1A History — Week** (Today / Week / Month / All) | <img src="docs/screenshots/aura-light-history-week.jpg" width="300" alt="History week light"> | <img src="docs/screenshots/aura-dark-history-week.jpg" width="300" alt="History week dark"> |
+| **1A History — Month** (Dot constellation & streak thread) | <img src="docs/screenshots/aura-light-history-month.jpg" width="300" alt="History month light"> | <img src="docs/screenshots/aura-dark-history-month.jpg" width="300" alt="History month dark"> |
+| **1A Settings** (Live cadence hero & OLED controls) | <img src="docs/screenshots/aura-light-settings.jpg" width="300" alt="Settings light"> | <img src="docs/screenshots/aura-dark-settings.jpg" width="300" alt="Settings dark"> |
+| **Heads-Up Card** (10 s before break, auto-dismisses at 2 s) | <img src="docs/screenshots/aura-light-headsup.jpg" width="320" alt="Heads-up light"> | <img src="docs/screenshots/aura-dark-headsup.jpg" width="320" alt="Heads-up dark"> |
+| **Right-Click Quick Menu** | <img src="docs/screenshots/aura-light-menu.jpg" width="270" alt="Menu light"> | <img src="docs/screenshots/aura-dark-menu.jpg" width="270" alt="Menu dark"> |
 
-The whole break screen: [light](docs/screenshots/aura-light-break-screen.jpg), [dark](docs/screenshots/aura-dark-break-screen.jpg).
+Full-display break screen: [Light](docs/screenshots/aura-light-break-screen.jpg) · [Dark](docs/screenshots/aura-dark-break-screen.jpg).
 
-## Appearance
+### App Icon Appearances
 
-Pick **System**, **Light**, or **Dark** in Settings → Appearance. With Reduce Transparency on, glass surfaces become opaque; with Increase Contrast on, Ekagra switches automatically to its high-contrast accessibility palette. Every view renders the same **Halo Circle** ring with translucent glass-glow controls — warm pastel tomato red during Focus and calm pastel green during Breaks.
+<p align="center">
+  <img src="design/icons/appicon-appearances.png" width="760" alt="Ekagra Dark Obsidian Default and Light Pearl macOS Icon Composer appearances">
+</p>
+
+---
+
+## Appearance & Accessibility
+
+Pick **System**, **Light**, or **Dark** in Settings → Appearance. With macOS **Reduce Transparency** enabled, glass surfaces render cleanly opaque; with **Increase Contrast** enabled, Ekagra switches automatically to its high-contrast accessibility palette. Every window shares the same two-accent language: pastel tomato red (`#E87461`) for Focus and pastel emerald green (`#4EB987`) for Breaks and streaks.
+
+---
 
 ## Editions
 
 | Edition | Folder | Status |
 |---|---|---|
-| macOS | [`apple/`](apple/README.md) | Working build (`0.1.8`). **Current focus.** macOS 14 and later, universal (Apple silicon and Intel), sandboxed, no special permissions. |
-| Android | [`android/`](android/README.md) | Skeleton only: Gradle project and the shared sync format. Not being built yet. |
-| iPhone | `apple/` (later) | Not started. It will share `apple/Sources/EkagraCore` with the Mac. |
+| **macOS** | [`apple/`](apple/README.md) | **Working release (`0.2.0`).** macOS 14+, universal (Apple silicon &amp; Intel), App Sandbox, Hardened Runtime, zero extra TCC permissions. |
+| **Android** | [`android/`](android/README.md) | Core skeleton (`0.2.0`): Gradle project + shared Kotlin sync format. |
+| **iPhone** | `apple/` (planned) | Will share `apple/Sources/EkagraCore` with macOS. |
 
-All editions follow one spec and read and write the same sync file, so a Mac and a phone can share one sync folder. Phones get a notification in place of the full-screen break.
+All editions share one spec and sync file format (`shared/sync-format.md`) so a Mac and a phone can share the same sync folder.
 
-## Layout
+---
+
+## Repository Layout
 
 | Path | What |
 |---|---|
-| `VERSION` | Shared app version string read by the macOS bundle script (`0.1.8`). |
-| `apple/` | Swift package. `EkagraCore` holds the logic: timer engine, settings, history, sync format. `Ekagra` is the SwiftUI menu-bar app. Also the tests and the build, install, notarize and VM scripts. |
+| `VERSION` | Shared app version (`0.2.0`) read by `apple/scripts/bundle.sh`. |
+| `apple/` | Swift package: `EkagraCore` (timer engine, settings, history math, sync archive) and `Ekagra` (SwiftUI + AppKit macOS app), unit/snapshot tests, and build/install/notarize scripts. |
 | `android/` | Gradle project: `core` (pure Kotlin, sync format) and `app` (Compose shell). |
-| `shared/` | The sync and backup file format (`sync-format.md`) and fixtures that both editions' tests read. |
-| `docs/` | `product.md` (the spec), `release.md` (systems, entitlements, signing, notarization, App Store) and `screenshots/`. |
-| `design/` | Theme mockups, Porcelain renders, icon and menu-bar glyph sources, alternative app icon directions (`icon-options/`), and tools. |
-| `icon/` | App icon exports and variants. |
-| `demo/` | The promo video (`ekagra-demo.mp4`) and how to re-render it. |
-| `AGENT_WORKLOG.md` | Running log of what was done and why, for agents and people picking this up. |
+| `shared/` | Cross-platform sync/backup format (`sync-format.md`) and shared JSON fixtures. |
+| `docs/` | `product.md`, `release.md`, and `screenshots/` (including `ekagra-demo.gif` and `aura-menubar-m2.jpg`). |
+| `design/` | Icon Composer generator (`tools/make_icon_composer.py`), Dark Obsidian & Light Pearl icon packs, and design studies. |
+| `demo/` | 1080p promo video pipeline (`scene.html`, `render.mjs`, `ekagra-demo.mp4`). |
 
-## Build and test (macOS)
+---
 
-Needs Swift 6 (Xcode 16 or later).
+## Build, Test & Install (macOS)
+
+Requires Swift 6 (Xcode 16+ / Xcode 26+ for Icon Composer `.icon` compilation).
 
 ```bash
+# Run unit and security/glyph tests
 cd apple && swift test
-```
 
-```bash
+# Build universal apple/build/Ekagra.app (ad-hoc signed, sandboxed)
 cd apple && ./scripts/bundle.sh
-```
 
-```bash
+# Build, stop any running copy, install to ~/Applications/Ekagra.app, and launch
 cd apple && ./scripts/install.sh
 ```
 
-`bundle.sh` builds a universal `apple/build/Ekagra.app`, ad-hoc signed by default; `install.sh` builds, stops any running instance, installs to `~/Applications/Ekagra.app`, and launches it. For a Developer ID build, set `SIGN_IDENTITY` and `PROFILE` (and optionally `VERSION` and `BUILD`), then run `scripts/notarize.sh`. See [docs/release.md](docs/release.md).
-
-Off-screen renders need no app launch:
-
-```bash
-cd apple && EKAGRA_SNAPSHOT_DIR=/tmp/ekagra-shots swift test --filter ThemeBoardTests
-```
+Regenerate all README screenshots off screen without launching the app:
 
 ```bash
 cd apple && EKAGRA_README_SHOTS_DIR=../docs/screenshots swift test --filter ReadmeScreenshotsTests
 ```
 
-For isolated VM runs, the scripts in `apple/scripts/tart/` boot a [tart](https://tart.run) macOS VM, copy the build in, drive it through `ekagra://` test links and take screenshots:
+For Developer ID signing, notarization, and isolated `tart` VM test runs, see [docs/release.md](docs/release.md) and [apple/README.md](apple/README.md).
 
-```bash
-cd apple && ./scripts/tart/up.sh --window && ./scripts/tart/deploy.sh 60
-cd apple && ./scripts/tart/themes.sh aura
-cd apple && ./scripts/tart/down.sh
-```
-
-Details and the test hooks are in [apple/README.md](apple/README.md).
+---
 
 ## Privacy
 
-No account, no analytics, and no server of its own. History and settings live in the app's sandbox container. They leave the Mac only if you turn on sync to a folder you chose, or export a backup.
+No account, no analytics, no telemetry, and no backend server. History and settings stay inside the macOS App Sandbox container and leave your Mac only if you turn on folder sync or export a backup file.

@@ -1,31 +1,35 @@
-# Ekagra demo video
+# Ekagra demo video (`0.2.0`)
 
-`ekagra-demo.mp4` is a 24-second 1080p promo built from real screenshots of the app running in the tart VM. The sequence:
+`ekagra-demo.mp4` is a 16-second 1080p promo built directly from the latest screenshots in `../docs/screenshots/` and the Dark Obsidian Liquid Glass icon in `../apple/Resources/AppIcon-1024.png`. The animated GIF embedded in the root README (`../docs/screenshots/ekagra-demo.gif`) is generated from this render.
 
-1. The logo.
-2. The panel on a Mac display, then a zoom into it, with the right-click menu.
-3. The 10-second heads-up, then the full-screen break.
-4. A rail of all six themes.
-5. Settings, Look and Shortcuts.
-6. The logo again.
+The sequence:
+1. Dark Obsidian Liquid Glass icon & `Ekagra 0.2.0` title card.
+2. Focus Panel (Light & Dark) with Aura Dot Matrix numerals, Halo Circle, and the M2 7-dot hexagonal menu-bar icon strip.
+3. 10-second Heads-Up card and the Direction B1 Crystal Glass full-screen break.
+4. 1A Precision OLED Dot-Matrix History (Week & Month dot constellation) and Settings.
+5. Outro card (`On your Mac · Folder sync · No account`).
 
-- `scene.html` is the whole timeline: `window.render(t)` draws the frame at time `t` (in seconds).
-- `render.mjs` steps through it in headless Chrome and pipes the frames into ffmpeg (from the `imageio-ffmpeg` Python package).
-- `prepare-assets.py` crops the VM screenshots into `assets/`.
+## Re-rendering
+
+First regenerate the latest off-screen screenshots from the Swift package:
 
 ```bash
+cd ../apple && EKAGRA_README_SHOTS_DIR=../docs/screenshots swift test --filter ReadmeScreenshotsTests
+```
+
+Then render the 1080p MP4 (and optional storyboard stills):
+
+```bash
+cd ../demo
 npm install
 python3 -m pip install --user imageio-ffmpeg pillow
-node render.mjs ekagra-demo.mp4 30             # full video
-node render.mjs --stills 1.6,6.5,11,15,19.5    # storyboard frames into stills/
+node render.mjs ekagra-demo.mp4 30
+node render.mjs --stills 1.2,4.4,8.0,11.8
 ```
 
-**Fresh screenshots.** Take them in the VM (never on the host), then re-crop:
+To regenerate the README animated GIF from `ekagra-demo.mp4`:
 
 ```bash
-../apple/scripts/tart/themes.sh                     # every theme, light and dark
-../apple/build/vm-tools/keys-test.sh                # Settings + Shortcuts tab (local script)
-python3 prepare-assets.py ../apple/build/vm-tools/shots/themes-<time> ../apple/build/vm-tools/shots/keys-<time>
+FFMPEG="$(python3 -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')"
+"$FFMPEG" -y -i ekagra-demo.mp4 -vf "fps=10,scale=760:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=96[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3" ../docs/screenshots/ekagra-demo.gif
 ```
-
-The Shortcuts tab crop (`apple-shortcuts.png`) is taken by clicking the Shortcuts tab in the Apple Glass Settings window after `keys-test.sh`.

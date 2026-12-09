@@ -49,6 +49,8 @@ final class ReadmeScreenshotsTests: XCTestCase {
                 HistorySample(dark: dark, range: .month)
             }, width: 540, to: out.appendingPathComponent("aura-\(mode)-history-month.jpg"))
         }
+
+        try save(MenuBarGlyphBoard(), width: 960, to: out.appendingPathComponent("aura-menubar-m2.jpg"))
     }
 
     private func save<V: View>(_ view: V, width targetWidth: Int, to url: URL) throws {
@@ -620,5 +622,92 @@ private struct HistorySample: View {
                 HistoryStatItem(key: "Streak", value: "8", unit: "d", note: "best 8 days", mint: true),
             ])
         }
+    }
+}
+
+/// Renders the real M2 7-dot hexagonal menu-bar icon states across both Dark and Light macOS bars.
+private struct MenuBarGlyphBoard: View {
+    private static let states: [(label: String, state: Glyph.State)] = [
+        ("Idle / Done", .idle),
+        ("Focus 100%", .focus(fraction: 1.0)),
+        ("Focus 55%", .focus(fraction: 0.55)),
+        ("Focus 12%", .focus(fraction: 0.12)),
+        ("Paused", .paused),
+        ("Overtime", .overtime),
+        ("Break 65%", .rest(fraction: 0.65)),
+    ]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            strip(dark: true)
+            strip(dark: false)
+        }
+        .frame(width: 720, height: 224)
+    }
+
+    private func strip(dark: Bool) -> some View {
+        ZStack {
+            StudioWallpaper(dark: dark)
+            VStack(spacing: 10) {
+                HStack {
+                    Text(dark ? "DARK MENU BAR · M2 7-DOT HEX CLUSTER" : "LIGHT MENU BAR · M2 7-DOT HEX CLUSTER")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .tracking(1.0)
+                        .foregroundStyle(dark ? Color.white.opacity(0.55) : Color(hex: 0x151821, 0.55))
+                    Spacer()
+                }
+                HStack(spacing: 10) {
+                    ForEach(Self.states.indices, id: \.self) { i in
+                        let item = Self.states[i]
+                        VStack(spacing: 6) {
+                            Image(nsImage: renderGlyph(item.state, dark: dark))
+                                .interpolation(.none)
+                                .resizable()
+                                .frame(width: 32, height: 32)
+                            Text(item.label)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(dark ? Color.white.opacity(0.76) : Color(hex: 0x151821, 0.74))
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(dark ? Color.white.opacity(0.06) : Color.white.opacity(0.55))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .strokeBorder(dark ? Color.white.opacity(0.12) : Color.white.opacity(0.88), lineWidth: 1)
+                        )
+                    }
+                }
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+        }
+        .frame(height: 112)
+        .clipped()
+    }
+
+    private func renderGlyph(_ state: Glyph.State, dark: Bool) -> NSImage {
+        let src = Glyph.image(state)
+        let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let out = NSImage(size: NSSize(width: 36, height: 36))
+        out.lockFocus()
+        appearance?.performAsCurrentDrawingAppearance {
+            if src.isTemplate {
+                let tinted = NSImage(size: NSSize(width: 36, height: 36))
+                tinted.lockFocus()
+                src.draw(in: NSRect(x: 0, y: 0, width: 36, height: 36))
+                (dark ? NSColor.white.withAlphaComponent(0.92) : NSColor.black.withAlphaComponent(0.86)).setFill()
+                NSRect(x: 0, y: 0, width: 36, height: 36).fill(using: .sourceAtop)
+                tinted.unlockFocus()
+                tinted.draw(in: NSRect(x: 0, y: 0, width: 36, height: 36))
+            } else {
+                src.draw(in: NSRect(x: 0, y: 0, width: 36, height: 36))
+            }
+        }
+        out.unlockFocus()
+        return out
     }
 }

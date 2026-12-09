@@ -85,9 +85,14 @@ final class FolderIOSecurityTests: XCTestCase {
         XCTAssertFalse(Glyph.image(.focus(fraction: 0.5)).isTemplate)
         XCTAssertFalse(Glyph.image(.rest(fraction: 1.0)).isTemplate)
         XCTAssertFalse(Glyph.image(.rest(fraction: 0.25)).isTemplate)
+        XCTAssertFalse(Glyph.image(.overtime).isTemplate)
         XCTAssertTrue(Glyph.image(.focus(fraction: 0.75)) === Glyph.image(.focus(fraction: 0.75)))
         XCTAssertFalse(Glyph.image(.focus(fraction: 1.0)) === Glyph.image(.focus(fraction: 0.5)))
         XCTAssertFalse(Glyph.image(.focus(fraction: 1.0)) === Glyph.image(.rest(fraction: 1.0)))
+        XCTAssertFalse(Glyph.image(.focus(fraction: 1.0)) === Glyph.image(.overtime))
+        // Non-zero running timer always keeps at least the center dot lit (step 1).
+        XCTAssertEqual(Glyph.State.focus(fraction: 0.0), .focus(step: 1))
+        XCTAssertEqual(Glyph.State.focus(fraction: 1.0), .focus(step: 7))
     }
 
     func testReadFileSafelyRejectsDirectory() {
