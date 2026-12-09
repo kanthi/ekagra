@@ -9,12 +9,12 @@ Product spec: [../docs/product.md](../docs/product.md). Release and permissions:
 | Path | What |
 |---|---|
 | `Sources/EkagraCore/` | Timer engine (including Overtime/Flowtime), settings (`TimerFont`), history maths (dot-matrix scaling, peak hour, streaks). No UI; covered by tests. |
-| `Sources/Ekagra/` | The app: M2 7-dot menu-bar glyph, Direction B1 glass panel & full-screen break with Swell Wave, right-click menu, heads-up card, 1A OLED Dot-Matrix Settings & History, SmartAwareness (call/idle), offline synthesized chimes, AppIntents Shortcuts, SwiftData store, notifications. |
+| `Sources/Ekagra/` | The app: D5 Dock × 1A OLED Hybrid menu-bar glyph, Direction B1 glass panel & full-screen break with Swell Wave, right-click menu, heads-up card, 1A OLED Dot-Matrix Settings & History, SmartAwareness (call/idle), offline synthesized chimes, AppIntents Shortcuts, SwiftData store, notifications. |
 | `Tests/EkagraCoreTests/` | Engine and sync-format tests (`swift test`). `SharedFixtureTests` reads `../shared/fixtures/`. |
 | `Resources/AppIcon.icon` | App icon as an Icon Composer file: Liquid Glass layers with default, dark, clear and tinted appearances. `bundle.sh` compiles it with `actool`. See [App icon](#app-icon). |
 | `Resources/AppIcon.icns` | Flat fallback icon for toolchains older than Xcode 26, made by `../design/tools/make_appicon.sh`. |
 | `Resources/*.entitlements`, `Resources/PrivacyInfo.xcprivacy` | Sandbox entitlements (local and distribution) and the privacy manifest. |
-| `scripts/bundle.sh` | Builds `build/Ekagra.app`: universal, sandboxed, Hardened Runtime, ad-hoc signed (or Developer ID with `SIGN_IDENTITY`). Builds only; never launches. |
+| `scripts/bundle.sh` | Builds `build/Ekagra.app`: Apple silicon (`arm64`) by default (pass `UNIVERSAL=1` for universal `arm64 + x86_64`), sandboxed, Hardened Runtime, ad-hoc signed (or Developer ID with `SIGN_IDENTITY`). Builds only; never launches. |
 | `scripts/notarize.sh` | Notarizes and staples a Developer ID build. |
 | `scripts/tart/` | Runs and screenshots the app inside a tart macOS VM. |
 

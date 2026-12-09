@@ -163,7 +163,7 @@ final class AppModel: ObservableObject {
                     nextDelay = min(nextDelay, remainingIdle)
                 }
                 if !displaysAsleep, engine.total > 0 {
-                    let steps = Double(Glyph.dotSteps)
+                    let steps = Double(Glyph.arcSteps)
                     let f = min(1, max(0, r / engine.total))
                     let curStep = Int((f * steps).rounded())
                     if curStep > 0 {

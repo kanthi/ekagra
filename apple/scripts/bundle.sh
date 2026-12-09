@@ -1,40 +1,52 @@
 #!/bin/sh
-# Builds Ekagra and wraps it as build/Ekagra.app: a universal (Apple silicon + Intel) menu-bar app for
+# Builds Ekagra and wraps it as build/Ekagra.app: an Apple silicon (arm64) menu-bar app for
 # macOS 14 and later, with the App Sandbox, the Hardened Runtime and a privacy manifest.
+# Set UNIVERSAL=1 to also include an x86_64 slice.
 # This only builds. It never launches the app: Ekagra is run and tested inside a macOS VM (scripts/tart).
 #
-#   bundle.sh                       ad-hoc signed, sandbox only (local and VM testing; iCloud sync off)
+#   bundle.sh                       arm64, ad-hoc signed, sandbox only (local and VM testing; iCloud sync off)
+#   UNIVERSAL=1 bundle.sh           universal (arm64 + x86_64) build
 #   SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" \
 #   PROFILE=path/to/Ekagra.provisionprofile bundle.sh
 #                                   Developer ID signed with the iCloud entitlements, ready for notarize.sh
 #
-# VERSION (default from ../VERSION, currently 0.2.0) and BUILD (default 9) set the bundle versions.
+# VERSION (default from ../VERSION, currently 0.2.1) and BUILD (default 10) set the bundle versions.
 # ENABLE_TEST_HOOKS=1 (for VM test builds only, refused with SIGN_IDENTITY) compiles in the ekagra://
 # test hooks and registers the URL scheme in Info.plist.
 set -e
 cd "$(dirname "$0")/.."
-DEFAULT_VERSION="$(tr -d '[:space:]' < ../VERSION 2>/dev/null || echo 0.2.0)"
+DEFAULT_VERSION="$(tr -d '[:space:]' < ../VERSION 2>/dev/null || echo 0.2.1)"
 VERSION="${VERSION:-$DEFAULT_VERSION}"
-BUILD="${BUILD:-9}"
+BUILD="${BUILD:-10}"
 MIN_OS=14.0
 
 case "$VERSION" in *[!0-9A-Za-z._-]*|"") echo "Invalid VERSION: $VERSION" >&2; exit 1 ;; esac
 case "$BUILD" in *[!0-9A-Za-z._-]*|"") echo "Invalid BUILD: $BUILD" >&2; exit 1 ;; esac
+
+if [ "${UNIVERSAL:-0}" = "1" ]; then
+  ARCH_FLAGS="--arch arm64 --arch x86_64"
+else
+  ARCH_FLAGS="--arch arm64"
+fi
 
 if [ "${ENABLE_TEST_HOOKS:-0}" = "1" ]; then
   if [ -n "$SIGN_IDENTITY" ]; then
     echo "Refusing: ENABLE_TEST_HOOKS=1 cannot be combined with SIGN_IDENTITY" >&2
     exit 1
   fi
-  swift build -c release --arch arm64 --arch x86_64 -Xswiftc -DEKAGRA_TEST_HOOKS
-  BIN="$(swift build -c release --arch arm64 --arch x86_64 -Xswiftc -DEKAGRA_TEST_HOOKS --show-bin-path)/Ekagra"
+  # shellcheck disable=SC2086
+  swift build -c release $ARCH_FLAGS -Xswiftc -DEKAGRA_TEST_HOOKS
+  # shellcheck disable=SC2086
+  BIN="$(swift build -c release $ARCH_FLAGS -Xswiftc -DEKAGRA_TEST_HOOKS --show-bin-path)/Ekagra"
   URL_TYPES='<key>CFBundleURLTypes</key><array><dict>
   <key>CFBundleURLName</key><string>com.king.ekagra</string>
   <key>CFBundleURLSchemes</key><array><string>ekagra</string></array>
 </dict></array>'
 else
-  swift build -c release --arch arm64 --arch x86_64
-  BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/Ekagra"
+  # shellcheck disable=SC2086
+  swift build -c release $ARCH_FLAGS
+  # shellcheck disable=SC2086
+  BIN="$(swift build -c release $ARCH_FLAGS --show-bin-path)/Ekagra"
   URL_TYPES=""
 fi
 APP=build/Ekagra.app
