@@ -274,6 +274,41 @@ final class HistoryMathTests: XCTestCase {
         XCTAssertEqual(summary.bestDay?.minutes, 50)
     }
 
+    func testDotMatrixScalingPeakHourAndStreakDays() {
+        XCTAssertEqual(HistoryMath.dotStepMinutes(maxMinutes: 120, rows: 10, candidates: [15, 20, 30, 45, 60]), 15)
+        XCTAssertEqual(HistoryMath.dotStepMinutes(maxMinutes: 180, rows: 10, candidates: [15, 20, 30, 45, 60]), 20)
+        XCTAssertEqual(HistoryMath.dotStepMinutes(maxMinutes: 420, rows: 10, candidates: [15, 20, 30, 45, 60]), 45)
+        XCTAssertEqual(HistoryMath.dotStepMinutes(maxMinutes: 900, rows: 10, candidates: [15, 20, 30, 45, 60]), 90)
+
+        XCTAssertEqual(HistoryMath.dotCount(minutes: 0, stepMinutes: 15, maxRows: 10), 0)
+        XCTAssertEqual(HistoryMath.dotCount(minutes: 4, stepMinutes: 15, maxRows: 10), 1)
+        XCTAssertEqual(HistoryMath.dotCount(minutes: 75, stepMinutes: 15, maxRows: 10), 5)
+        XCTAssertEqual(HistoryMath.dotCount(minutes: 250, stepMinutes: 15, maxRows: 10), 10)
+
+        let hours = [
+            HourStat(hour: 9, focusCount: 2, minutes: 50),
+            HourStat(hour: 14, focusCount: 2, minutes: 50),
+            HourStat(hour: 16, focusCount: 1, minutes: 25),
+        ]
+        XCTAssertEqual(HistoryMath.peakHour(hours: hours)?.hour, 9)
+        XCTAssertNil(HistoryMath.peakHour(hours: [HourStat(hour: 9, focusCount: 0, minutes: 0)]))
+
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let today = cal.startOfDay(for: Date(timeIntervalSince1970: 1_800_000_000))
+        let mins = [50, 0, 25, 50, 75, 0] // yesterday ends a 3-day active streak; today is 0 so far
+        let days: [DayStat] = mins.enumerated().map { idx, m in
+            let d = cal.date(byAdding: .day, value: -(mins.count - 1 - idx), to: today)!
+            return DayStat(day: d, focusCount: m / 25, minutes: m)
+        }
+        let streakSet = HistoryMath.currentStreakDays(days: days, calendar: cal)
+        XCTAssertEqual(streakSet.count, 3)
+        XCTAssertTrue(streakSet.contains(cal.startOfDay(for: days[2].day)))
+        XCTAssertTrue(streakSet.contains(cal.startOfDay(for: days[3].day)))
+        XCTAssertTrue(streakSet.contains(cal.startOfDay(for: days[4].day)))
+        XCTAssertFalse(streakSet.contains(cal.startOfDay(for: days[0].day)))
+        XCTAssertFalse(streakSet.contains(cal.startOfDay(for: days[5].day)))
+    }
+
     // MARK: Themes
 
     func testThemeDefaultsAndTimerFallback() {

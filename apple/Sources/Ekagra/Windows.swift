@@ -23,12 +23,12 @@ final class WindowManager {
     func showSettings() {
         settingsWindow = settingsWindow ?? makeCustom(title: "Settings",
                                                       view: SettingsView(model: model),
-                                                      size: NSSize(width: 580, height: 680),
-                                                      minSize: NSSize(width: 540, height: 480),
-                                                      maxSize: NSSize(width: 640, height: 1000),
+                                                      size: NSSize(width: 488, height: 650),
+                                                      minSize: NSSize(width: 460, height: 480),
+                                                      maxSize: NSSize(width: 560, height: 960),
                                                       minimizable: false,
                                                       resizable: true,
-                                                      autosaveName: "EkagraSettingsWindow")
+                                                      autosaveName: "EkagraSettingsWindowV2")
         present(settingsWindow!)
     }
 
@@ -37,12 +37,12 @@ final class WindowManager {
         model.reloadDetailedHistory()
         historyWindow = historyWindow ?? makeCustom(title: "History",
                                                     view: HistoryView(model: model),
-                                                    size: NSSize(width: 580, height: 740),
-                                                    minSize: NSSize(width: 520, height: 520),
-                                                    maxSize: NSSize(width: 720, height: 1000),
+                                                    size: NSSize(width: 430, height: 590),
+                                                    minSize: NSSize(width: 400, height: 530),
+                                                    maxSize: NSSize(width: 520, height: 860),
                                                     minimizable: true,
                                                     resizable: true,
-                                                    autosaveName: "EkagraHistoryWindowV2")
+                                                    autosaveName: "EkagraHistoryWindowV3")
         present(historyWindow!)
     }
 
@@ -154,6 +154,7 @@ struct SettingsView: View {
     @ObservedObject private var login = LoginItem.shared
     @Environment(\.theme) private var t
     @State private var confirmReset = false
+    @State private var footerHovered = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -164,6 +165,14 @@ struct SettingsView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
+                    SettingsCadenceHeader(
+                        focusMinutes: model.settings.focusMinutes,
+                        shortBreakMinutes: model.settings.shortBreakMinutes,
+                        roundsBeforeLongBreak: model.settings.roundsBeforeLongBreak
+                    )
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 4)
+
                     GroupHeading(text: "Appearance")
                     Well {
                         WellRow(divider: false) {
@@ -171,28 +180,47 @@ struct SettingsView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Color mode")
                                     Text("Single Aura theme · Halo Circle")
-                                        .font(.system(size: 12))
+                                        .font(.system(size: 11.5))
                                         .foregroundStyle(t.muted)
                                 }
-                                Spacer(minLength: 12)
+                                Spacer(minLength: 10)
                                 ChipPicker(
                                     selection: $model.settings.appearance,
                                     options: [(AppearanceChoice.system, "System"), (.light, "Light"), (.dark, "Dark")]
                                 )
                             }
                         }
+                        WellRow {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Timer font")
+                                    Text("Applied across timer, break, and history.")
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(t.muted)
+                                }
+                                Spacer(minLength: 8)
+                                Picker("Timer font", selection: $model.settings.timerFont) {
+                                    ForEach(TimerFont.allCases, id: \.self) { f in
+                                        Text(f.title).tag(f)
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .fixedSize()
+                            }
+                        }
                     }
 
                     GroupHeading(text: "Intervals")
                     Well {
-                        stepRow("Focus", $model.settings.focusMinutes, 5...60, 5, "min", first: true)
-                        stepRow("Short break", $model.settings.shortBreakMinutes, 1...15, 1, "min")
-                        stepRow("Long break", $model.settings.longBreakMinutes, 5...40, 5, "min")
-                        stepRow("Long break after", $model.settings.roundsBeforeLongBreak, 2...8, 1, "focus")
+                        stepRow("Focus", $model.settings.focusMinutes, 5...60, 5, "min", accent: t.focus, first: true)
+                        stepRow("Short break", $model.settings.shortBreakMinutes, 1...15, 1, "min", accent: t.brk)
+                        stepRow("Long break", $model.settings.longBreakMinutes, 5...40, 5, "min", accent: t.brk)
+                        stepRow("Long break after", $model.settings.roundsBeforeLongBreak, 2...8, 1, "focus", accent: t.focus)
                     }
                     note("Changes apply to the next interval, not the one that's running.")
 
-                    GroupHeading(text: "Breaks")
+                    GroupHeading(text: "Breaks", mint: true)
                     Well {
                         WellRow(divider: false) {
                             HStack {
@@ -202,29 +230,29 @@ struct SettingsView: View {
                                            options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
                             }
                         }
-                        toggleRow("Heads-up 10 seconds before", "Closes automatically 2 seconds before the break starts.", $model.settings.headsUp)
+                        toggleRow("Heads-up 10 seconds before", "Closes automatically 2 seconds before the break starts.", $model.settings.headsUp, accent: t.brk)
                         toggleRow("Start breaks automatically",
                                   model.settings.breakAlert == .fullScreen ? "When off, the full screen waits for Start Break." : "When off, the break waits until you start it.",
-                                  $model.settings.autoStartBreaks)
-                        toggleRow("Start focus automatically", "After a 5-second countdown you can cancel.", $model.settings.autoStartFocus)
-                        toggleRow("Overtime (Flowtime)", "Count up past 00:00 so focus ends when you're ready.", $model.settings.overtimeMode)
-                        toggleRow("Pause breaks during calls", "Wait until your microphone or camera turns off.", $model.settings.smartPauseOnCall)
+                                  $model.settings.autoStartBreaks, accent: t.brk)
+                        toggleRow("Start focus automatically", "After a 5-second countdown you can cancel.", $model.settings.autoStartFocus, accent: t.focus)
+                        toggleRow("Overtime (Flowtime)", "Count up past 00:00 so focus ends when you're ready.", $model.settings.overtimeMode, accent: t.focus)
+                        toggleRow("Pause breaks during calls", "Wait until your microphone or camera turns off.", $model.settings.smartPauseOnCall, accent: t.brk)
                         WellRow {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Auto-pause when idle")
                                     Text("Pause focus after inactivity.")
-                                        .font(.system(size: 12))
+                                        .font(.system(size: 11.5))
                                         .foregroundStyle(t.muted)
                                 }
-                                Spacer(minLength: 12)
+                                Spacer(minLength: 10)
                                 ChipPicker(
                                     selection: $model.settings.idlePauseMinutes,
                                     options: [(0, "Off"), (5, "5 min"), (10, "10 min")]
                                 )
                             }
                         }
-                        toggleRow("Play a sound", nil, $model.settings.playSound)
+                        toggleRow("Play a sound", nil, $model.settings.playSound, accent: t.brk)
                         if model.settings.playSound {
                             WellRow {
                                 HStack {
@@ -233,7 +261,7 @@ struct SettingsView: View {
                                     SoundPicker(selection: $model.settings.soundName, volume: model.settings.soundVolume)
                                 }
                             }
-                            stepRow("Volume", volumePercentBinding, 10...100, 10, "%")
+                            stepRow("Volume", volumePercentBinding, 10...100, 10, "%", accent: t.brk)
                         }
                     }
 
@@ -253,7 +281,7 @@ struct SettingsView: View {
                         if login.needsApproval {
                             WellRow {
                                 HStack {
-                                    Text("Needs your approval in Login Items").font(.system(size: 12)).foregroundStyle(t.muted)
+                                    Text("Needs your approval in Login Items").font(.system(size: 11.5)).foregroundStyle(t.muted)
                                     Spacer()
                                     Button("Open Login Items…") { login.openSystemSettings() }
                                         .buttonStyle(.themed(.glass, height: 28, fill: false)).fixedSize()
@@ -270,10 +298,10 @@ struct SettingsView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(action.title)
                                         if hotKeys.taken.contains(action) {
-                                            Text("Another app already uses this shortcut").font(.system(size: 12)).foregroundStyle(t.focus)
+                                            Text("Another app already uses this shortcut").font(.system(size: 11.5)).foregroundStyle(t.focus)
                                         }
                                     }
-                                    Spacer(minLength: 12)
+                                    Spacer(minLength: 10)
                                     ShortcutRecorder(combo: model.shortcutBinding(action), label: action.title)
                                 }
                             }
@@ -281,31 +309,34 @@ struct SettingsView: View {
                     }
                     note("These work in any app. While recording, Esc cancels and Delete removes the shortcut.")
 
-                    GroupHeading(text: "Sync and backup")
+                    GroupHeading(text: "Sync and backup", mint: true)
                     ThemedSyncRows(model: model, sync: model.sync)
                     note(SyncController.footnote)
 
-                    HStack {
-                        Spacer()
+                    VStack(spacing: 8) {
                         Button("Reset Settings to Defaults…") { confirmReset = true }
                             .themedButton(.glass, height: 30, fill: false)
-                        Spacer()
-                    }
-                    .padding(.top, 8)
 
-                    if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
-                        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
-                        let text = build.map { "Ekagra \(version) (\($0))" } ?? "Ekagra \(version)"
-                        Text(text)
-                            .font(.system(size: 11))
-                            .foregroundStyle(t.dim)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 4)
+                        if let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String {
+                            let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String
+                            let text = build.map { "Ekagra \(version) (\($0))" } ?? "Ekagra \(version)"
+                            Text(text)
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(t.fg)
+                                .opacity(0.45)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 10)
+                    .compositingGroup()
+                    .opacity(footerHovered || t.highContrast ? 1.0 : 0.62)
+                    .onHover { inside in
+                        withAnimation(.easeOut(duration: 0.20)) { footerHovered = inside }
                     }
                 }
-                .font(.system(size: 14))
+                .font(.system(size: 13))
                 .foregroundStyle(t.fg)
-                .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 22)
+                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 20)
                 .background(GlassScrollConfigurator(lightText: t.lightText))
             }
             .noTopScrollEdgeEffect()
@@ -319,7 +350,7 @@ struct SettingsView: View {
             Text("Intervals, break behavior, and shortcuts will return to their defaults. Your focus history and sync folder are kept.")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .themeCard(glow: t.focus, radius: 22, glowY: 0.3, shadow: false, activeBlur: false)
+        .themeCard(glow: t.focus, radius: 28, glowY: 0.3, shadow: false, activeBlur: false)
         .ignoresSafeArea()
     }
 
@@ -337,30 +368,69 @@ struct SettingsView: View {
         )
     }
 
-    private func stepRow(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>, _ step: Int, _ unit: String, first: Bool = false) -> some View {
+    private func stepRow(_ title: String, _ value: Binding<Int>, _ range: ClosedRange<Int>, _ step: Int, _ unit: String, accent: Color? = nil, first: Bool = false) -> some View {
         WellRow(divider: !first) {
             HStack {
                 Text(title)
-                Spacer(minLength: 12)
-                DotStepper(value: value, range: range, step: step, unit: unit).accessibilityLabel(title)
+                Spacer(minLength: 8)
+                DotStepper(value: value, range: range, step: step, unit: unit, accent: accent).accessibilityLabel(title)
             }
         }
     }
 
-    private func toggleRow(_ title: String, _ hint: String?, _ isOn: Binding<Bool>, first: Bool = false) -> some View {
+    private func toggleRow(_ title: String, _ hint: String?, _ isOn: Binding<Bool>, accent: Color? = nil, first: Bool = false) -> some View {
         WellRow(divider: !first) {
             Toggle(isOn: isOn) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                    if let hint { Text(hint).font(.system(size: 12)).foregroundStyle(t.muted) }
+                    if let hint { Text(hint).font(.system(size: 11.5)).foregroundStyle(t.muted) }
                 }
             }
-            .toggleStyle(ThemeSwitch())
+            .toggleStyle(ThemeSwitch(accent: accent))
         }
     }
 
     private func note(_ s: String) -> some View {
-        Text(s).font(.system(size: 12)).foregroundStyle(t.muted).padding(.horizontal, 8)
+        Text(s).font(.system(size: 11)).foregroundStyle(t.muted).padding(.horizontal, 6)
+    }
+}
+
+/// Live 1A Dot-Matrix cadence hero at the top of Settings: reflects live Focus duration & selected TimerFont.
+struct SettingsCadenceHeader: View {
+    var focusMinutes: Int
+    var shortBreakMinutes: Int
+    var roundsBeforeLongBreak: Int
+    @Environment(\.theme) private var t
+
+    var body: some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(t.focus)
+                    .frame(width: 6, height: 6)
+                    .shadow(color: t.glow > 0 ? t.focus.opacity(0.7) : .clear, radius: 3)
+                Text("\(focusMinutes)m focus · \(shortBreakMinutes)m break · long after \(roundsBeforeLongBreak)")
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            .foregroundStyle(t.muted)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 4.5)
+            .background(
+                Capsule().fill(t.dark ? Color.white.opacity(0.042) : Color.white.opacity(0.38))
+            )
+            .overlay(
+                Capsule().strokeBorder(
+                    t.dark ? Color.white.opacity(0.14) : Color.white.opacity(0.86),
+                    lineWidth: t.highContrast ? 1.5 : 1
+                )
+            )
+
+            ClockText(seconds: TimeInterval(focusMinutes * 60), size: 42, accent: t.focus)
+                .padding(.top, 2)
+        }
+        .padding(.vertical, 2)
     }
 }
 
@@ -428,6 +498,7 @@ struct HistoryView: View {
     @State private var hoveredWeekIndex: Int?
     @State private var hoveredMonthDay: DayStat?
     @State private var hoveredSixMonthIndex: Int?
+    @State private var footerHovered = false
     @Environment(\.theme) private var t
 
     init(model: AppModel) {
@@ -449,7 +520,7 @@ struct HistoryView: View {
             Rectangle().fill(t.divider).frame(height: 1)
 
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 14) {
                     ChipPicker(selection: rangeBinding,
                                options: HistoryRange.allCases.map { ($0, $0.title) })
 
@@ -460,14 +531,18 @@ struct HistoryView: View {
                     case .all: allTimeSection
                     }
 
-                    Text("\(sync.shortStatus(model.settings.syncMethod, iCloud: model.store.status)) · A paused interval counts the time that ran.")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(t.muted)
+                    Text("\(sync.shortStatus(model.settings.syncMethod, iCloud: model.store.status)) · Skipped intervals don’t count")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(t.fg)
+                        .opacity(footerHovered ? 0.62 : 0.30)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 2)
+                        .padding(.top, 4)
+                        .onHover { inside in
+                            withAnimation(.easeOut(duration: 0.20)) { footerHovered = inside }
+                        }
                 }
-                .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 20)
+                .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 18)
                 .background(GlassScrollConfigurator(lightText: t.lightText))
             }
             .noTopScrollEdgeEffect()
@@ -486,7 +561,7 @@ struct HistoryView: View {
             .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .themeCard(glow: t.focus, radius: 22, glowY: 0.45, shadow: false, activeBlur: false)
+        .themeCard(glow: t.focus, radius: 28, glowY: 0.42, shadow: false, activeBlur: false)
         .ignoresSafeArea()
     }
 
@@ -497,82 +572,112 @@ struct HistoryView: View {
         let sessions = model.todaySessions
         let avgSession = day.focusCount > 0 ? day.minutes / day.focusCount : 0
         let currentHour = Calendar.current.component(.hour, from: Date())
+        let peak = HistoryMath.peakHour(hours: model.todayHours)
+        let hourRange = TodayHourlyChart.visibleRange(for: model.todayHours, currentHour: currentHour)
         let chartCaption: String = {
             if let h = hoveredHour, h < model.todayHours.count {
                 let s = model.todayHours[h]
                 return "\(Self.hourLabel(h)) · \(HistoryMath.duration(minutes: s.minutes)) · \(s.focusCount) focus"
             }
-            return "Activity by hour"
+            return "Hourly dot-pulse · 1 dot = \(TodayHourlyChart.stepMinutes) min"
+        }()
+        let chartRight = peak.map { "Peak · \(Self.hourLabel($0.hour))" } ?? "24 h"
+        let peakVal: (String, String, String) = {
+            if let peak {
+                let isPM = peak.hour >= 12
+                let h12 = peak.hour == 0 ? 12 : (peak.hour > 12 ? peak.hour - 12 : peak.hour)
+                return ("\(h12)", isPM ? "PM" : "AM", "\(peak.minutes) min focused")
+            }
+            return ("—", "", "no focus yet")
         }()
 
-        return VStack(spacing: 12) {
-            heroHeader(
+        return VStack(spacing: 14) {
+            HistoryHeroHeader(
                 pillText: day.focusCount == 0 ? "No focus finished yet" : "\(day.focusCount) focus interval\(day.focusCount == 1 ? "" : "s") today",
                 trend: nil,
-                subtitle: Date().formatted(.dateTime.weekday(.wide).month(.abbreviated).day()),
                 minutes: day.minutes
             )
 
-            Well {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(chartCaption).font(.system(size: 12, weight: .medium)).foregroundStyle(hoveredHour != nil ? t.fg : t.muted)
-                        Spacer()
-                        Text("24 h").font(.system(size: 11)).foregroundStyle(t.dim)
-                    }
+            HistoryVizBox(
+                caption: chartCaption,
+                captionActive: hoveredHour != nil,
+                rightText: chartRight,
+                rightMint: peak != nil
+            ) {
+                VStack(spacing: 4) {
                     TodayHourlyChart(hours: model.todayHours, currentHour: currentHour, hoveredHour: $hoveredHour)
-                        .frame(height: 104)
+                        .frame(height: 122)
                     HStack {
-                        Text("12a"); Spacer(); Text("6a"); Spacer(); Text("12p"); Spacer(); Text("6p"); Spacer(); Text("11p")
-                    }
-                    .font(.system(size: 10)).foregroundStyle(t.muted).monospacedDigit()
-                }
-                .padding(14)
-            }
-
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Focus intervals", value: Text("\(day.focusCount)"),
-                             note: avgSession > 0 ? "avg \(avgSession) min each" : "skipped ones don't count", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Current streak",
-                             value: Num.value("\(model.streaks.current)", unit: model.streaks.current == 1 ? " day" : " days", dim: t.dim),
-                             note: model.streaks.best > 0 ? "best \(model.streaks.best) day\(model.streaks.best == 1 ? "" : "s")" : "start your streak today", compact: true)
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                GroupHeading(text: "Today's sessions")
-                Well {
-                    if sessions.isEmpty {
-                        WellRow(divider: false) {
-                            Text("Completed focus stretches for today will appear here.")
-                                .font(.system(size: 13)).foregroundStyle(t.muted)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                        if hourRange.lowerBound == 0 {
+                            Text("12a"); Spacer(); Text("6a"); Spacer(); Text("12p"); Spacer(); Text("6p"); Spacer(); Text("11p")
+                        } else {
+                            Text("6a"); Spacer(); Text("10a"); Spacer(); Text("2p"); Spacer(); Text("6p"); Spacer(); Text("10p")
                         }
-                    } else {
-                        ForEach(Array(sessions.enumerated()), id: \.offset) { i, entry in
-                            let mins = max(1, Int((entry.seconds / 60).rounded()))
-                            WellRow(divider: i > 0) {
-                                HStack(spacing: 10) {
-                                    Circle().fill(entry.countsAsInterval ? t.focus : t.brk).frame(width: 7, height: 7)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text("\(entry.start.formatted(date: .omitted, time: .shortened)) – \(entry.end.formatted(date: .omitted, time: .shortened))")
-                                            .font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(t.fg)
-                                        if !entry.label.isEmpty || !entry.countsAsInterval {
-                                            Text(entry.label.isEmpty ? "+5 min extension" : entry.label)
-                                                .font(.system(size: 11.5)).foregroundStyle(t.muted).lineLimit(1)
-                                        }
-                                    }
-                                    Spacer()
-                                    Text(HistoryMath.duration(minutes: mins))
-                                        .font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(t.muted)
-                                }
+                    }
+                    .font(.system(size: 9.5)).foregroundStyle(t.muted).monospacedDigit()
+                }
+            }
+
+            HistoryStatStrip(items: [
+                HistoryStatItem(
+                    key: "Intervals",
+                    value: "\(day.focusCount)",
+                    unit: "",
+                    note: avgSession > 0 ? "avg \(avgSession)m each" : "none yet",
+                    mint: false
+                ),
+                HistoryStatItem(
+                    key: "Peak",
+                    value: peakVal.0,
+                    unit: peakVal.1,
+                    note: peakVal.2,
+                    mint: false
+                ),
+                HistoryStatItem(
+                    key: "Streak",
+                    value: "\(model.streaks.current)",
+                    unit: "d",
+                    note: model.streaks.best > 0 ? "best \(model.streaks.best) days" : "start today",
+                    mint: true
+                ),
+            ])
+
+            if !sessions.isEmpty {
+                VStack(spacing: 7) {
+                    ForEach(Array(sessions.enumerated()), id: \.offset) { _, entry in
+                        let mins = max(1, Int((entry.seconds / 60).rounded()))
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(entry.countsAsInterval ? t.focus : t.brk)
+                                .frame(width: 5.5, height: 5.5)
+                            Text("\(entry.start.formatted(date: .omitted, time: .shortened)) – \(entry.end.formatted(date: .omitted, time: .shortened))")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(t.fg)
+                            if !entry.label.isEmpty {
+                                Text(entry.label)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(t.muted)
+                                    .lineLimit(1)
                             }
+                            Spacer()
+                            Text(Self.compactDuration(mins))
+                                .font(.system(size: 11, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(t.muted)
                         }
                     }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(t.dark ? Color.white.opacity(0.042) : Color.white.opacity(0.38))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(t.dark ? Color.white.opacity(0.14) : Color.white.opacity(0.86), lineWidth: t.highContrast ? 1.5 : 1)
+                )
             }
         }
     }
@@ -583,61 +688,69 @@ struct HistoryView: View {
         let s = weekStats
         let activeDays = model.week.filter { $0.minutes > 0 }.count
         let dailyAvg = activeDays > 0 ? s.totalMinutes / activeDays : 0
+        let stepMins = WeekChart.stepMinutes(for: model.week)
         let chartCaption: String = {
             if let idx = hoveredWeekIndex, idx < model.week.count {
                 let d = model.week[idx]
                 let label = idx == model.week.count - 1 ? "Today" : d.day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
                 return "\(label) · \(HistoryMath.duration(minutes: d.minutes)) · \(d.focusCount) focus"
             }
-            return "Minutes of focus per day"
+            return "Each dot = \(stepMins) min focus"
         }()
+        let chartRight = dailyAvg > 0 ? "avg \(Self.compactDuration(dailyAvg))/d" : "7 days"
+        let bestParts = Self.splitDuration(s.best?.minutes ?? 0)
 
-        return VStack(spacing: 12) {
-            heroHeader(
+        return VStack(spacing: 14) {
+            HistoryHeroHeader(
                 pillText: s.trend.map { "\(abs($0))% vs last week" } ?? "Last 7 days",
                 trend: s.trend,
-                subtitle: "Last 7 days",
                 minutes: s.totalMinutes
             )
 
-            Well {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(chartCaption)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(hoveredWeekIndex != nil ? t.fg : t.muted)
-                    WeekChart(days: model.week, hoveredIndex: $hoveredWeekIndex).frame(height: 134)
+            HistoryVizBox(
+                caption: chartCaption,
+                captionActive: hoveredWeekIndex != nil,
+                rightText: chartRight,
+                rightMint: false
+            ) {
+                VStack(spacing: 6) {
+                    WeekChart(days: model.week, hoveredIndex: $hoveredWeekIndex).frame(height: 142)
                     HStack(spacing: 0) {
                         ForEach(Array(model.week.enumerated()), id: \.offset) { i, d in
                             let isToday = i == model.week.count - 1
+                            let isHot = hoveredWeekIndex == i
                             Text(isToday ? "Today" : d.day.formatted(.dateTime.weekday(.abbreviated)))
-                                .font(.system(size: 11, weight: isToday || hoveredWeekIndex == i ? .semibold : .regular))
-                                .foregroundStyle(isToday || hoveredWeekIndex == i ? t.fg : t.muted)
+                                .font(.system(size: 10.5, weight: isToday || isHot ? .semibold : .regular))
+                                .foregroundStyle(isToday ? (t.dark ? t.brkHi : Color(hex: 0x1F8456)) : (isHot ? t.fg : t.muted))
                                 .frame(maxWidth: .infinity)
                         }
                     }
                 }
-                .padding(14)
             }
 
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Focus intervals", value: Text("\(s.totalCount)"), note: "skipped ones don't count", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Best day", value: Num.duration(minutes: s.best?.minutes ?? 0, dim: t.dim), note: s.bestWeekdayNote, compact: true)
-                }
-            }
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Active-day average", value: Num.duration(minutes: dailyAvg, dim: t.dim),
-                             note: "\(activeDays) of 7 days active", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Current streak",
-                             value: Num.value("\(model.streaks.current)", unit: model.streaks.current == 1 ? " day" : " days", dim: t.dim),
-                             note: model.streaks.best > 0 ? "best \(model.streaks.best) day\(model.streaks.best == 1 ? "" : "s")" : "no streak yet", compact: true)
-                }
-            }
+            HistoryStatStrip(items: [
+                HistoryStatItem(
+                    key: "Intervals",
+                    value: "\(s.totalCount)",
+                    unit: "",
+                    note: "\(activeDays) of 7 active",
+                    mint: false
+                ),
+                HistoryStatItem(
+                    key: "Best day",
+                    value: bestParts.0,
+                    unit: bestParts.1,
+                    note: s.bestWeekdayNote,
+                    mint: false
+                ),
+                HistoryStatItem(
+                    key: "Streak",
+                    value: "\(model.streaks.current)",
+                    unit: "d",
+                    note: model.streaks.best > 0 ? "best \(model.streaks.best) days" : "no streak yet",
+                    mint: true
+                ),
+            ])
         }
     }
 
@@ -652,49 +765,48 @@ struct HistoryView: View {
             if let d = hoveredMonthDay {
                 return "\(d.day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) · \(HistoryMath.duration(minutes: d.minutes)) · \(d.focusCount) focus"
             }
-            return "Hover a day for details"
+            return "30-day dot constellation · size = depth"
         }()
 
-        return VStack(spacing: 12) {
-            heroHeader(
-                pillText: s.trend.map { "\(abs($0))% vs prior 30 days" } ?? "Last 30 days",
+        return VStack(spacing: 14) {
+            HistoryHeroHeader(
+                pillText: s.trend.map { "\(abs($0))% vs prior 30d" } ?? "Last 30 days",
                 trend: s.trend,
-                subtitle: "Last 30 days",
                 minutes: s.totalMinutes
             )
 
-            Well {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(caption).font(.system(size: 12, weight: .medium)).foregroundStyle(hoveredMonthDay != nil ? t.fg : t.muted)
-                        Spacer()
-                        Text("\(activeDays)/30 days").font(.system(size: 11)).foregroundStyle(t.dim).monospacedDigit()
-                    }
-                    MonthHeatmap(days: model.monthDays, hoveredDay: $hoveredMonthDay)
-                }
-                .padding(14)
+            HistoryVizBox(
+                caption: caption,
+                captionActive: hoveredMonthDay != nil,
+                rightText: "\(activeDays)/30 active",
+                rightMint: false
+            ) {
+                MonthHeatmap(days: model.monthDays, hoveredDay: $hoveredMonthDay)
             }
 
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Focus intervals", value: Text("\(s.totalCount)"),
-                             note: intervalAvg > 0 ? "avg \(intervalAvg) min each" : "skipped ones don't count", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Best day", value: Num.duration(minutes: s.best?.minutes ?? 0, dim: t.dim), note: s.bestDateNote, compact: true)
-                }
-            }
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Active days", value: Num.value("\(activeDays)", unit: " of 30", dim: t.dim),
-                             note: activeAvg > 0 ? "avg \(HistoryMath.duration(minutes: activeAvg))/day" : "no active days yet", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Current streak",
-                             value: Num.value("\(model.streaks.current)", unit: model.streaks.current == 1 ? " day" : " days", dim: t.dim),
-                             note: model.streaks.best > 0 ? "best \(model.streaks.best) day\(model.streaks.best == 1 ? "" : "s")" : "no streak yet", compact: true)
-                }
-            }
+            HistoryStatStrip(items: [
+                HistoryStatItem(
+                    key: "Active",
+                    value: "\(activeDays)",
+                    unit: "/30",
+                    note: activeAvg > 0 ? "avg \(Self.compactDuration(activeAvg))/d" : "no active days",
+                    mint: false
+                ),
+                HistoryStatItem(
+                    key: "Intervals",
+                    value: "\(s.totalCount)",
+                    unit: "",
+                    note: intervalAvg > 0 ? "avg \(intervalAvg)m each" : "none yet",
+                    mint: false
+                ),
+                HistoryStatItem(
+                    key: "Streak",
+                    value: "\(model.streaks.current)",
+                    unit: "d",
+                    note: model.streaks.best > 0 ? "best \(model.streaks.best) days" : "no streak yet",
+                    mint: true
+                ),
+            ])
         }
     }
 
@@ -702,71 +814,78 @@ struct HistoryView: View {
 
     private var allTimeSection: some View {
         let a = model.allTime
-        let avgPerActiveDay = a.activeDays > 0 ? a.totalMinutes / a.activeDays : 0
         let sinceText = a.firstDay.map { "Since \($0.formatted(.dateTime.month(.abbreviated).year()))" } ?? "All time"
+        let stepMins = SixMonthChart.stepMinutes(for: model.sixMonths)
+        let stepLabel = stepMins % 60 == 0 ? "\(stepMins / 60) h" : "\(stepMins) min"
         let chartCaption: String = {
             if let idx = hoveredSixMonthIndex, idx < model.sixMonths.count {
                 let m = model.sixMonths[idx]
                 return "\(m.month.formatted(.dateTime.month(.wide).year())) · \(HistoryMath.duration(minutes: m.minutes)) · \(m.focusCount) focus · \(m.activeDays)d"
             }
-            return "Last 6 months"
+            return "6-month dot matrix · 1 dot = \(stepLabel)"
         }()
+        let growing = model.sixMonths.count >= 2 && (model.sixMonths.last?.minutes ?? 0) > (model.sixMonths[model.sixMonths.count - 2].minutes)
+        let bestParts = Self.splitDuration(a.bestDay?.minutes ?? 0)
 
-        return VStack(spacing: 12) {
-            heroHeader(pillText: sinceText, trend: nil, subtitle: "All-time focus", minutes: a.totalMinutes)
+        return VStack(spacing: 14) {
+            HistoryHeroHeader(pillText: sinceText, trend: nil, minutes: a.totalMinutes)
 
-            Well {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(chartCaption)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(hoveredSixMonthIndex != nil ? t.fg : t.muted)
-                    SixMonthChart(months: model.sixMonths, hoveredIndex: $hoveredSixMonthIndex).frame(height: 128)
+            HistoryVizBox(
+                caption: chartCaption,
+                captionActive: hoveredSixMonthIndex != nil,
+                rightText: growing ? "Growing ↑" : "6 months",
+                rightMint: growing
+            ) {
+                VStack(spacing: 6) {
+                    SixMonthChart(months: model.sixMonths, hoveredIndex: $hoveredSixMonthIndex).frame(height: 142)
                     HStack(spacing: 0) {
                         ForEach(Array(model.sixMonths.enumerated()), id: \.offset) { i, m in
                             let isCurrent = i == model.sixMonths.count - 1
+                            let isHot = hoveredSixMonthIndex == i
                             Text(m.month.formatted(.dateTime.month(.abbreviated)))
-                                .font(.system(size: 11, weight: isCurrent || hoveredSixMonthIndex == i ? .semibold : .regular))
-                                .foregroundStyle(isCurrent || hoveredSixMonthIndex == i ? t.fg : t.muted)
+                                .font(.system(size: 10.5, weight: isCurrent || isHot ? .semibold : .regular))
+                                .foregroundStyle(isCurrent ? (t.dark ? t.brkHi : Color(hex: 0x1F8456)) : (isHot ? t.fg : t.muted))
                                 .frame(maxWidth: .infinity)
                         }
                     }
                 }
-                .padding(14)
             }
 
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Total intervals", value: Text("\(a.totalCount)"),
-                             note: a.activeDays > 0 ? "across \(a.activeDays) day\(a.activeDays == 1 ? "" : "s")" : "no focus yet", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Best day ever",
-                             value: Num.duration(minutes: a.bestDay?.minutes ?? 0, dim: t.dim),
-                             note: a.bestDay.map { $0.day.formatted(.dateTime.month(.abbreviated).day().year()) } ?? "no focus yet", compact: true)
-                }
-            }
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Active-day average", value: Num.duration(minutes: avgPerActiveDay, dim: t.dim),
-                             note: "on days you focused", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Best streak",
-                             value: Num.value("\(model.streaks.best)", unit: model.streaks.best == 1 ? " day" : " days", dim: t.dim),
-                             note: "current: \(model.streaks.current) day\(model.streaks.current == 1 ? "" : "s")", compact: true)
-                }
-            }
+            HistoryStatStrip(items: [
+                HistoryStatItem(
+                    key: "Sessions",
+                    value: "\(a.totalCount)",
+                    unit: "",
+                    note: a.activeDays > 0 ? "\(a.activeDays) active days" : "no focus yet",
+                    mint: false
+                ),
+                HistoryStatItem(
+                    key: "Best ever",
+                    value: bestParts.0,
+                    unit: bestParts.1,
+                    note: a.bestDay.map { $0.day.formatted(.dateTime.month(.abbreviated).day()) } ?? "no focus yet",
+                    mint: false
+                ),
+                HistoryStatItem(
+                    key: "Best streak",
+                    value: "\(model.streaks.best)",
+                    unit: "d",
+                    note: "current \(model.streaks.current)d",
+                    mint: true
+                ),
+            ])
         }
     }
 
-    private func heroHeader(pillText: String, trend: Int?, subtitle: String, minutes: Int) -> some View {
-        VStack(spacing: 4) {
-            Pill(text: pillText, dot: trend == nil ? t.focus : nil, trend: trend)
-            Text(subtitle).font(.system(size: 12.5)).foregroundStyle(t.muted)
-            Num.duration(minutes: minutes, dim: t.dim)
-                .font(t.num(46)).tracking(46 * t.numeralTracking).monospacedDigit()
-                .foregroundStyle(t.fg).themeNumerals(t.focus)
+    static func compactDuration(_ minutes: Int) -> String {
+        minutes >= 60 ? "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m" : "\(minutes)m"
+    }
+
+    static func splitDuration(_ minutes: Int) -> (String, String) {
+        if minutes >= 60 {
+            return ("\(minutes / 60)h \(String(format: "%02d", minutes % 60))", "m")
         }
+        return ("\(minutes)", "m")
     }
 
     private static func hourLabel(_ h: Int) -> String {
@@ -775,6 +894,206 @@ struct HistoryView: View {
         case 1..<12: return "\(h) AM"
         case 12: return "12 PM"
         default: return "\(h - 12) PM"
+        }
+    }
+}
+
+// MARK: - Concept 1A Shared Instrument Primitives
+
+struct HistoryHeroHeader: View {
+    var pillText: String
+    var trend: Int?
+    var minutes: Int
+    @Environment(\.theme) private var t
+
+    private var isPositiveTrend: Bool { (trend ?? -1) >= 0 && trend != nil }
+
+    var body: some View {
+        let brkInk = t.dark ? t.brkHi : Color(hex: 0x1F8456)
+        VStack(spacing: 7) {
+            HStack(spacing: 6) {
+                if let trend {
+                    Triangle()
+                        .fill(trend >= 0 ? brkInk : t.focus)
+                        .frame(width: 8, height: 6)
+                        .rotationEffect(.degrees(trend >= 0 ? 0 : 180))
+                } else {
+                    Circle()
+                        .fill(t.focus)
+                        .frame(width: 6, height: 6)
+                        .shadow(color: t.glow > 0 ? t.focus.opacity(0.7) : .clear, radius: 3)
+                }
+                Text(pillText)
+                    .font(.system(size: 11, weight: .medium))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            .foregroundStyle(isPositiveTrend ? brkInk : t.muted)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 4.5)
+            .background(
+                Capsule().fill(
+                    isPositiveTrend
+                        ? t.brk.opacity(t.dark ? 0.11 : 0.12)
+                        : (t.dark ? Color.white.opacity(0.042) : Color.white.opacity(0.38))
+                )
+            )
+            .overlay(
+                Capsule().strokeBorder(
+                    isPositiveTrend
+                        ? t.brk.opacity(0.42)
+                        : (t.dark ? Color.white.opacity(0.14) : Color.white.opacity(0.86)),
+                    lineWidth: t.highContrast ? 1.5 : 1
+                )
+            )
+
+            DurationHeroText(minutes: minutes, accent: t.focus, height: 33)
+                .padding(.top, 2)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct HistoryVizBox<Content: View>: View {
+    var caption: String
+    var captionActive: Bool
+    var rightText: String
+    var rightMint: Bool
+    @ViewBuilder var content: Content
+    @Environment(\.theme) private var t
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let brkInk = t.dark ? t.brkHi : Color(hex: 0x1F8456)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(caption)
+                    .font(.system(size: 11.5, weight: captionActive ? .semibold : .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(captionActive ? t.fg : t.muted)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(rightText)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(rightMint ? brkInk : t.dim)
+            }
+            content
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 13)
+        .padding(.bottom, 12)
+        .background {
+            if t.highContrast {
+                shape.fill(t.bentoBg)
+            } else {
+                shape.fill(t.dark ? Color.white.opacity(0.042) : Color.white.opacity(0.38))
+            }
+        }
+        .overlay(
+            shape.strokeBorder(
+                t.highContrast
+                    ? t.fg
+                    : (t.dark ? Color.white.opacity(0.14) : Color.white.opacity(0.86)),
+                lineWidth: t.highContrast ? 1.5 : 1
+            )
+        )
+    }
+}
+
+struct HistoryStatItem {
+    var key: String
+    var value: String
+    var unit: String
+    var note: String
+    var mint: Bool
+}
+
+/// 3-column whispered crystal glass stat strip matching Mockup 1A (rests softly at 78%, blooms to 100% on hover).
+struct HistoryStatStrip: View {
+    var items: [HistoryStatItem]
+    @State private var stripHovered = false
+    @Environment(\.theme) private var t
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                StatCell(item: item)
+            }
+        }
+        .compositingGroup()
+        .opacity(stripHovered || t.highContrast ? 1.0 : 0.80)
+        .onHover { inside in
+            withAnimation(.easeOut(duration: 0.22)) { stripHovered = inside }
+        }
+    }
+
+    private struct StatCell: View {
+        var item: HistoryStatItem
+        @State private var hovering = false
+        @Environment(\.theme) private var t
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(item.mint ? t.brk : t.focus)
+                        .frame(width: 4.5, height: 4.5)
+                        .opacity(0.88)
+                    Text(item.key)
+                        .font(.system(size: 10.5, weight: .regular))
+                        .foregroundStyle(t.muted)
+                        .lineLimit(1)
+                }
+                HStack(alignment: .lastTextBaseline, spacing: 1) {
+                    Text(item.value)
+                        .font(.system(size: 16, weight: .semibold))
+                        .tracking(-0.35)
+                        .monospacedDigit()
+                        .foregroundStyle(t.fg)
+                    if !item.unit.isEmpty {
+                        Text(item.unit)
+                            .font(.system(size: 11, weight: .regular))
+                            .foregroundStyle(t.dim)
+                    }
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+
+                Text(item.note)
+                    .font(.system(size: 10))
+                    .foregroundStyle(t.dim)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 11)
+            .padding(.top, 10)
+            .padding(.bottom, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if t.highContrast {
+                    shape.fill(t.bentoBg)
+                } else {
+                    shape.fill(
+                        t.dark
+                            ? Color.white.opacity(hovering ? 0.068 : 0.042)
+                            : Color.white.opacity(hovering ? 0.56 : 0.38)
+                    )
+                }
+            }
+            .overlay(
+                shape.strokeBorder(
+                    t.highContrast
+                        ? t.fg
+                        : (item.mint
+                            ? t.brk.opacity(t.dark ? 0.30 : 0.36)
+                            : (t.dark ? Color.white.opacity(0.14) : Color.white.opacity(0.86))),
+                    lineWidth: t.highContrast ? 1.5 : 1
+                )
+            )
+            .onHover { inside in
+                withAnimation(.easeOut(duration: 0.16)) { hovering = inside }
+            }
         }
     }
 }

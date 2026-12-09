@@ -163,25 +163,28 @@ struct BreakView: View {
     @State private var lastState: AppModel.OverlayState?
     @State private var frozenState: AppModel.OverlayState?
     @State private var waveStopWork: DispatchWorkItem?
-    @State private var guidanceIndex = 0
-
-    private static let breakPrompts = [
-        "Look away from the screen and let your eyes rest.",
-        "Drop your shoulders and take a slow, steady breath.",
-        "Stand up, stretch, or grab a glass of water.",
-        "Unclench your jaw and soften your gaze for a moment.",
-        "Step back from your desk and let your mind wander.",
-    ]
+    @State private var hoveringCard = false
 
     private var state: AppModel.OverlayState { frozenState ?? model.overlayState }
     private var isOver: Bool { state == .over }
     private var glow: Color { isOver ? t.focus : t.brk }
+    private var controlsAwake: Bool { hoveringCard || t.highContrast || NSWorkspace.shared.isVoiceOverEnabled }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !waveActive)) { timeline in
             let waveProgress = currentProgress(at: timeline.date)
             ZStack {
                 t.veil.ignoresSafeArea()
+                if t.glow > 0 {
+                    RadialGradient(
+                        colors: [glow.opacity(t.dark ? 0.18 : 0.16), .clear],
+                        center: .center,
+                        startRadius: 20,
+                        endRadius: 460
+                    )
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                }
                 if let p = waveProgress {
                     BreakBackdropPulse(progress: p, kind: waveKind, accent: waveKind == .breakFinish ? t.focus : t.brk)
                         .ignoresSafeArea()
@@ -199,18 +202,10 @@ struct BreakView: View {
         }
         .onAppear {
             lastState = state
-            guidanceIndex = abs(model.roundsDone) % Self.breakPrompts.count
             triggerWave(for: state)
         }
         .onChange(of: model.overlayState) { _, next in
             guard frozenState == nil, next != lastState else { return }
-            if case .waiting = next {
-                guidanceIndex = (guidanceIndex + 1) % Self.breakPrompts.count
-            } else if case .running = next, case .waiting = lastState {
-                // Keep the same prompt from waiting into running for this break.
-            } else if case .running = next {
-                guidanceIndex = (guidanceIndex + 1) % Self.breakPrompts.count
-            }
             lastState = next
             if next != .hidden { triggerWave(for: next) }
         }
@@ -228,7 +223,7 @@ struct BreakView: View {
 
     @ViewBuilder
     private func wavedCard(progress: Double?) -> some View {
-        let shape = RoundedRectangle(cornerRadius: min(34, t.radius), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 38, style: .continuous)
         let elastic = progress.map { BreakWave.cardElastic(at: $0) } ?? BreakWave.CardElastic.identity
 
         card(progress: progress)
@@ -243,57 +238,38 @@ struct BreakView: View {
 
     private func card(progress: Double?) -> some View {
         let pal = BreakWave.palette(for: waveKind)
-        return VStack(spacing: 16) {
-            Pill(text: eyebrow, dot: glow)
-                .swellTier(yPosition: 0.08, progress: progress, palette: pal, lightMode: !t.dark)
-
-            VStack(spacing: 5) {
-                Text(heading)
-                    .font(.system(size: 28, weight: .semibold))
-                    .tracking(-0.5)
-                    .foregroundStyle(t.fg)
-                    .contentTransition(.opacity)
-                if let guidance {
-                    Text(guidance)
-                        .font(.system(size: 13.5))
-                        .foregroundStyle(t.muted)
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .swellTier(yPosition: 0.22, progress: progress, palette: pal, lightMode: !t.dark)
+        let awake = controlsAwake
+        return VStack(spacing: 18) {
+            Pill(text: eyebrow, dot: glow, ghostSynced: true, revealed: awake)
+                .swellTier(yPosition: 0.10, progress: progress, palette: pal, lightMode: !t.dark)
 
             Ticking(clock: model.clock) {
-                TimerBlock(fraction: dialFraction, accent: glow, seconds: dialSeconds, clockSize: 72, scale: 1.05)
+                TimerBlock(fraction: dialFraction, accent: glow, seconds: dialSeconds, clockSize: 96, scale: 1.52)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(HistoryMath.clock(dialSeconds))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background {
-                PrismBentoSurface(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), isBreak: !isOver)
-            }
-            .swellTier(yPosition: 0.50, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.85)
-
-            if case .running = state {
-            } else {
-                HStack(spacing: 8) {
-                    FrostTile(cool: !isOver, compact: true) { leftTile }
-                    FrostTile(flip: true, cool: !isOver, compact: true) { rightTile }
-                }
-                .swellTier(yPosition: 0.70, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.78)
-            }
+            .padding(.vertical, 4)
+            .swellTier(yPosition: 0.48, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.85)
 
             controls
+                .compositingGroup()
+                .opacity(awake ? 1.0 : 0.16)
+                .saturation(awake ? 1.0 : 0.35)
                 .swellTier(yPosition: 0.84, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.72)
 
-            Text(hint)
-                .font(.system(size: 11.5))
-                .foregroundStyle(t.muted)
-                .swellTier(yPosition: 0.94, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.6)
+            Text("Esc to hide")
+                .font(.system(size: 11))
+                .tracking(0.25)
+                .foregroundStyle(t.fg)
+                .opacity(awake ? 0.48 : 0.18)
+                .padding(.top, -6)
+                .swellTier(yPosition: 0.94, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.55)
         }
-        .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 18)
-        .frame(width: 484)
-        .themeCard(glow: glow, radius: 34)
+        .padding(.horizontal, 24).padding(.top, 26).padding(.bottom, 20)
+        .frame(width: 430)
+        .crystalGlassCard(glow: glow, radius: 38)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: awake)
+        .onHover { hoveringCard = $0 }
     }
 
     private func currentProgress(at date: Date) -> Double? {
@@ -324,29 +300,10 @@ struct BreakView: View {
 
     private var eyebrow: String {
         switch state {
-        case .waiting(let k), .running(let k): return "\(k.title) · round \(model.roundText)"
-        default: return "Next: Focus · round \(model.roundText)"
-        }
-    }
-
-    private var heading: String {
-        switch state {
-        case .waiting: return "Time for a break"
-        case .running: return "On a break"
+        case .waiting(let k), .running(let k): return "\(k.title) · \(model.roundText)"
         default:
             if let c = model.autoFocusCountdown { return "Focus starts in \(c)" }
-            return "Break’s over"
-        }
-    }
-
-    private var guidance: String? {
-        switch state {
-        case .waiting, .running:
-            return Self.breakPrompts[guidanceIndex % Self.breakPrompts.count]
-        case .over:
-            return model.autoFocusCountdown == nil ? "Ready whenever you want to begin your next stretch." : nil
-        case .hidden:
-            return nil
+            return "Focus · \(model.roundText)"
         }
     }
 
@@ -365,53 +322,6 @@ struct BreakView: View {
         }
     }
 
-    @ViewBuilder private var leftTile: some View {
-        switch state {
-        case .waiting:
-            TileText(
-                key: "You focused",
-                value: Num.value("\(model.settings.focusMinutes)", unit: " min", dim: t.dim),
-                note: "this round",
-                compact: true
-            )
-        default:
-            TileText(
-                key: "Today",
-                value: Num.duration(minutes: model.today.minutes, dim: t.dim),
-                note: "\(model.today.focusCount) focus",
-                compact: true
-            )
-        }
-    }
-
-    @ViewBuilder private var rightTile: some View {
-        switch state {
-        case .waiting:
-            let left = TimerEngine.maxDelaysPerBreak - model.engine.delaysThisBreak
-            TileText(
-                key: "Delays left",
-                value: Num.value("\(left)", unit: " of \(TimerEngine.maxDelaysPerBreak)", dim: t.dim),
-                note: "+5 min each",
-                compact: true
-            )
-        default:
-            TileText(
-                key: "Next",
-                value: Num.value("\(model.settings.focusMinutes)", unit: " min", dim: t.dim),
-                note: "focus · round \(model.engine.round)",
-                compact: true
-            )
-        }
-    }
-
-    private var hint: String {
-        switch state {
-        case .running: return "Esc hides this screen. The break keeps running in the menu bar."
-        case .waiting: return "Esc hides this screen. The break waits in the menu bar."
-        default: return "Esc hides this screen."
-        }
-    }
-
     @ViewBuilder private var controls: some View {
         HStack(spacing: 8) {
             switch state {
@@ -419,14 +329,17 @@ struct BreakView: View {
                 Button("Start Break") { model.startBreak() }
                     .themedButton(.primary(t.brk), height: 42)
                     .keyboardShortcut(.defaultAction)
-                Button(model.engine.canDelay ? "+5 min" : "No More Delays") { model.delay() }
+                Button(model.engine.canDelay ? "+5m" : "Max") { model.delay() }
                     .themedButton(.glass, height: 42, fill: false)
                     .disabled(!model.engine.canDelay)
-                    .help(model.engine.canDelay ? "Five more minutes of focus, then this break" : "You can delay a break twice in a row")
-                Button("Skip Break") { model.skip() }
+                    .help(model.engine.canDelay
+                        ? "Five more minutes of focus (\(TimerEngine.maxDelaysPerBreak - model.engine.delaysThisBreak) left)"
+                        : "You can delay a break twice in a row")
+                Button("Skip") { model.skip() }
                     .themedButton(.glass, height: 42, fill: false)
+                    .help("Skip this break")
             case .running:
-                Button("End Break Early") { model.endBreakEarly() }
+                Button("End Early") { model.endBreakEarly() }
                     .themedButton(.glass, height: 42)
                 Button("Hide") { model.hideOverlay() }
                     .themedButton(.primary(t.brk), height: 42)

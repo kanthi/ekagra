@@ -199,6 +199,54 @@ public enum HistoryMath {
                               activeDays: buckets.count, bestDay: best, firstDay: first)
     }
 
+    /// Picks the smallest clean minutes-per-dot step so `maxMinutes` fits inside `rows`.
+    public static func dotStepMinutes(maxMinutes: Int, rows: Int, candidates: [Int]) -> Int {
+        let safeRows = max(1, rows)
+        let target = max(1, maxMinutes)
+        for step in candidates where step > 0 && step * safeRows >= target {
+            return step
+        }
+        return max(candidates.last ?? 1, Int(ceil(Double(target) / Double(safeRows))))
+    }
+
+    /// Number of lit dots (`0...maxRows`) for a duration. Non-zero focus always lights at least 1 dot.
+    public static func dotCount(minutes: Int, stepMinutes: Int, maxRows: Int) -> Int {
+        guard minutes > 0, maxRows > 0 else { return 0 }
+        let step = max(1, stepMinutes)
+        let rounded = Int((Double(minutes) / Double(step)).rounded())
+        return min(maxRows, max(1, rounded))
+    }
+
+    /// Hour with the highest focus minutes today (ties favor the earlier hour), or `nil` if none.
+    public static func peakHour(hours: [HourStat]) -> HourStat? {
+        hours
+            .filter { $0.minutes > 0 }
+            .max { a, b in a.minutes == b.minutes ? a.hour > b.hour : a.minutes < b.minutes }
+    }
+
+    /// Start-of-day dates inside `days` (oldest-first ending at today) that form the active streak.
+    /// Keeps yesterday's streak alive when today has 0 minutes so far.
+    public static func currentStreakDays(days: [DayStat], calendar: Calendar = .current) -> Set<Date> {
+        guard !days.isEmpty else { return [] }
+        var idx = days.count - 1
+        if days[idx].minutes == 0 {
+            guard idx > 0, days[idx - 1].minutes > 0 else { return [] }
+            idx -= 1
+        }
+        var out = Set<Date>()
+        var expected = calendar.startOfDay(for: days[idx].day)
+        while idx >= 0 {
+            let d = days[idx]
+            let start = calendar.startOfDay(for: d.day)
+            guard d.minutes > 0, start == expected else { break }
+            out.insert(start)
+            guard let prev = calendar.date(byAdding: .day, value: -1, to: expected) else { break }
+            expected = prev
+            idx -= 1
+        }
+        return out
+    }
+
     /// "3 h 5 min", "45 min".
     public static func duration(minutes: Int) -> String {
         minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min"

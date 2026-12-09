@@ -37,17 +37,17 @@ final class ReadmeScreenshotsTests: XCTestCase {
             try save(BreakScreenSample(dark: dark, size: CGSize(width: 1280, height: 800)),
                      width: 1280, to: out.appendingPathComponent("aura-\(mode)-break-screen.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 640, height: 800) {
+            try save(FramedSurface(dark: dark, width: 548, height: 790) {
                 SettingsSample(dark: dark)
-            }, width: 640, to: out.appendingPathComponent("aura-\(mode)-settings.jpg"))
+            }, width: 580, to: out.appendingPathComponent("aura-\(mode)-settings.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 640, height: 760) {
+            try save(FramedSurface(dark: dark, width: 492, height: 632) {
                 HistorySample(dark: dark, range: .week)
-            }, width: 640, to: out.appendingPathComponent("aura-\(mode)-history-week.jpg"))
+            }, width: 540, to: out.appendingPathComponent("aura-\(mode)-history-week.jpg"))
 
-            try save(FramedSurface(dark: dark, width: 640, height: 760) {
+            try save(FramedSurface(dark: dark, width: 492, height: 632) {
                 HistorySample(dark: dark, range: .month)
-            }, width: 640, to: out.appendingPathComponent("aura-\(mode)-history-month.jpg"))
+            }, width: 540, to: out.appendingPathComponent("aura-\(mode)-history-month.jpg"))
         }
     }
 
@@ -188,16 +188,15 @@ private struct PanelSample: View {
     var body: some View {
         let t = Theme.make(dark: dark)
         let accent = t.focus
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             HStack {
                 Pill(text: "Focus · 2 of 4", dot: accent)
                 Spacer()
             }
 
-            TimerBlock(fraction: 0.74, accent: accent, seconds: 18 * 60 + 42, clockSize: 56)
+            TimerBlock(fraction: 0.74, accent: accent, seconds: 18 * 60 + 42, clockSize: 78, scale: 1.34)
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background { PrismBentoSurface(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), isBreak: false) }
+                .padding(.vertical, 2)
 
             HStack(spacing: 8) {
                 Button {} label: { Image(systemName: "arrow.counterclockwise") }
@@ -227,8 +226,8 @@ private struct PanelSample: View {
                     .themedButton(.glass, height: 28, fill: false, iconOnly: true)
             }
         }
-        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
-        .frame(width: 344)
+        .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 14)
+        .frame(width: 356)
         .themeCard(glow: accent, radius: 32)
         .background(GlassWallpaperUnderlay(dark: dark, radius: 32))
         .environment(\.theme, t)
@@ -319,8 +318,7 @@ private struct HeadsUpSample: View {
             HStack(spacing: 14) {
                 ZStack {
                     HaloCircle(fraction: 0.8, accent: t.focus, compact: true, dark: t.dark, highContrast: t.highContrast).frame(width: 58, height: 58)
-                    (Text("0") + Text(":08").foregroundColor(t.dim))
-                        .font(t.num(12.5)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).frame(maxWidth: 36).foregroundStyle(t.fg)
+                    ClockText(seconds: 8, size: 15.5, accent: t.focus, compactMinutes: true).frame(maxWidth: 40)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Break in 8 seconds").font(.system(size: 14.5, weight: .semibold)).foregroundStyle(t.fg)
@@ -366,26 +364,32 @@ private struct BreakScreenSample: View {
                 .blur(radius: 26)
                 .scaleEffect(1.06)
             t.veil
-            VStack(spacing: 16) {
-                Pill(text: "Short Break · round 2 of 4", dot: glow)
-                VStack(spacing: 5) {
-                    Text("On a break").font(.system(size: 28, weight: .semibold)).tracking(-0.5).foregroundStyle(t.fg)
-                    Text("Look away from the screen and let your eyes rest.")
-                        .font(.system(size: 13.5)).foregroundStyle(t.muted)
-                }
-                TimerBlock(fraction: 0.72, accent: glow, seconds: 3 * 60 + 36, clockSize: 72, scale: 1.05)
-                    .frame(maxWidth: .infinity).padding(.vertical, 8)
-                    .background { PrismBentoSurface(shape: RoundedRectangle(cornerRadius: 24, style: .continuous), isBreak: true) }
+            RadialGradient(
+                colors: [glow.opacity(dark ? 0.18 : 0.16), .clear],
+                center: .center,
+                startRadius: 20,
+                endRadius: 460
+            )
+            VStack(spacing: 18) {
+                Pill(text: "Short Break · 2 of 4", dot: glow, ghostSynced: true, revealed: false)
+                TimerBlock(fraction: 0.72, accent: glow, seconds: 3 * 60 + 36, clockSize: 96, scale: 1.52)
+                    .padding(.vertical, 4)
                 HStack(spacing: 8) {
-                    Button {} label: { Text("End Break Early") }.themedButton(.glass, height: 42)
+                    Button {} label: { Text("End Early") }.themedButton(.glass, height: 42)
                     Button {} label: { Text("Hide") }.themedButton(.primary(glow), height: 42)
                 }
-                Text("Esc hides this screen. The break keeps running in the menu bar.")
-                    .font(.system(size: 11.5)).foregroundStyle(t.muted)
+                .opacity(0.16)
+                .saturation(0.35)
+                Text("Esc to hide")
+                    .font(.system(size: 11))
+                    .tracking(0.25)
+                    .foregroundStyle(t.fg)
+                    .opacity(0.18)
+                    .padding(.top, -6)
             }
-            .padding(.horizontal, 20).padding(.top, 24).padding(.bottom, 18)
-            .frame(width: 484)
-            .themeCard(glow: glow, radius: 34)
+            .padding(.horizontal, 24).padding(.top, 26).padding(.bottom, 20)
+            .frame(width: 430)
+            .crystalGlassCard(glow: glow, radius: 38)
         }
         .frame(width: size.width, height: size.height)
         .clipped()
@@ -401,19 +405,23 @@ private struct SettingsSample: View {
 
     var body: some View {
         let t = Theme.make(dark: dark)
-        let shape = RoundedRectangle(cornerRadius: min(22, t.radius), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         VStack(spacing: 0) {
             WindowTitleHeader(title: "Settings")
             Rectangle().fill(t.divider).frame(height: 1)
 
             VStack(alignment: .leading, spacing: 10) {
+                SettingsCadenceHeader(focusMinutes: 25, shortBreakMinutes: 5, roundsBeforeLongBreak: 4)
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 2)
+
                 GroupHeading(text: "Appearance")
                 Well {
                     WellRow(divider: false) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Color mode")
-                                Text("Single Aura theme · Halo Circle").font(.system(size: 12)).foregroundStyle(t.muted)
+                                Text("Single Aura theme · Halo Circle").font(.system(size: 11.5)).foregroundStyle(t.muted)
                             }
                             Spacer()
                             ChipPicker(selection: .constant(dark ? AppearanceChoice.dark : .light),
@@ -424,13 +432,13 @@ private struct SettingsSample: View {
 
                 GroupHeading(text: "Intervals")
                 Well {
-                    stepRow("Focus", 25, 5...60, 5, "min", first: true)
-                    stepRow("Short break", 5, 1...15, 1, "min")
-                    stepRow("Long break", 15, 5...40, 5, "min")
-                    stepRow("Long break after", 4, 2...8, 1, "focus")
+                    stepRow("Focus", 25, 5...60, 5, "min", accent: t.focus, first: true)
+                    stepRow("Short break", 5, 1...15, 1, "min", accent: t.brk)
+                    stepRow("Long break", 15, 5...40, 5, "min", accent: t.brk)
+                    stepRow("Long break after", 4, 2...8, 1, "focus", accent: t.focus)
                 }
 
-                GroupHeading(text: "Breaks")
+                GroupHeading(text: "Breaks", mint: true)
                 Well {
                     WellRow(divider: false) {
                         HStack {
@@ -440,9 +448,9 @@ private struct SettingsSample: View {
                                        options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
                         }
                     }
-                    WellRow { Toggle("Heads-up 10 seconds before", isOn: .constant(true)).toggleStyle(ThemeSwitch()) }
-                    WellRow { Toggle("Start breaks automatically", isOn: .constant(false)).toggleStyle(ThemeSwitch()) }
-                    WellRow { Toggle("Start focus automatically", isOn: .constant(false)).toggleStyle(ThemeSwitch()) }
+                    WellRow { Toggle("Heads-up 10 seconds before", isOn: .constant(true)).toggleStyle(ThemeSwitch(accent: t.brk)) }
+                    WellRow { Toggle("Start breaks automatically", isOn: .constant(false)).toggleStyle(ThemeSwitch(accent: t.brk)) }
+                    WellRow { Toggle("Start focus automatically", isOn: .constant(false)).toggleStyle(ThemeSwitch(accent: t.focus)) }
                 }
 
                 GroupHeading(text: "Menu bar")
@@ -457,29 +465,29 @@ private struct SettingsSample: View {
                     }
                 }
             }
-            .font(.system(size: 14))
+            .font(.system(size: 13))
             .foregroundStyle(t.fg)
-            .padding(.horizontal, 24).padding(.top, 14).padding(.bottom, 18)
+            .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 18)
             Spacer(minLength: 0)
         }
-        .frame(width: 580, height: 740)
-        .themeCard(glow: t.focus, radius: 22, glowY: 0.3, shadow: false)
-        .background(GlassWallpaperUnderlay(dark: dark, radius: 22))
+        .frame(width: 488, height: 730)
+        .themeCard(glow: t.focus, radius: 28, glowY: 0.3, shadow: false)
+        .background(GlassWallpaperUnderlay(dark: dark, radius: 28))
         .overlay(alignment: .topLeading) { TrafficLightsOverlay(minimizable: false, dark: dark) }
         .clipShape(shape)
-        .shadow(color: .black.opacity(dark ? 0.55 : 0.22), radius: 22, y: 12)
+        .shadow(color: .black.opacity(dark ? 0.55 : 0.18), radius: 22, y: 12)
         .environment(\.theme, t)
         .environment(\.liveWindowBlur, false)
         .environment(\.colorScheme, t.scheme)
         .tint(t.controlColor)
     }
 
-    private func stepRow(_ title: String, _ value: Int, _ range: ClosedRange<Int>, _ step: Int, _ unit: String, first: Bool = false) -> some View {
+    private func stepRow(_ title: String, _ value: Int, _ range: ClosedRange<Int>, _ step: Int, _ unit: String, accent: Color? = nil, first: Bool = false) -> some View {
         WellRow(divider: !first) {
             HStack {
                 Text(title)
-                Spacer(minLength: 12)
-                DotStepper(value: .constant(value), range: range, step: step, unit: unit)
+                Spacer(minLength: 8)
+                DotStepper(value: .constant(value), range: range, step: step, unit: unit, accent: accent)
             }
         }
     }
@@ -508,7 +516,7 @@ private struct HistorySample: View {
 
     var body: some View {
         let t = Theme.make(dark: dark)
-        let shape = RoundedRectangle(cornerRadius: min(22, t.radius), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         let allDays = Self.demoDays
         let weekDays = Array(allDays.suffix(7))
         let weekStats = PeriodStats(days: weekDays, previousMinutes: 465)
@@ -518,7 +526,7 @@ private struct HistorySample: View {
             WindowTitleHeader(title: "History")
             Rectangle().fill(t.divider).frame(height: 1)
 
-            VStack(spacing: 12) {
+            VStack(spacing: 14) {
                 ChipPicker(selection: .constant(range),
                            options: HistoryRange.allCases.map { ($0, $0.title) })
 
@@ -528,75 +536,63 @@ private struct HistorySample: View {
                     monthContent(days: allDays, stats: monthStats, t: t)
                 }
 
-                Text("Off · on this Mac · A paused interval counts the time that ran.")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(t.muted)
+                Spacer(minLength: 4)
+
+                Text("Off · on this Mac · Skipped intervals don’t count")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(t.fg)
+                    .opacity(0.30)
                     .multilineTextAlignment(.center)
-                    .padding(.top, 2)
             }
-            .padding(.horizontal, 24).padding(.top, 12).padding(.bottom, 20)
-            Spacer(minLength: 0)
+            .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 16)
         }
-        .frame(width: 580, height: 700)
-        .themeCard(glow: t.focus, radius: 22, glowY: 0.45, shadow: false)
-        .background(GlassWallpaperUnderlay(dark: dark, radius: 22))
+        .frame(width: 430, height: 572)
+        .themeCard(glow: t.focus, radius: 28, glowY: 0.42, shadow: false)
+        .background(GlassWallpaperUnderlay(dark: dark, radius: 28))
         .overlay(alignment: .topLeading) { TrafficLightsOverlay(minimizable: true, dark: dark) }
         .clipShape(shape)
-        .shadow(color: .black.opacity(dark ? 0.55 : 0.22), radius: 22, y: 12)
+        .shadow(color: .black.opacity(dark ? 0.55 : 0.18), radius: 22, y: 12)
         .environment(\.theme, t)
         .environment(\.liveWindowBlur, false)
         .environment(\.colorScheme, t.scheme)
         .tint(t.controlColor)
     }
 
-    private func hero(pill: String, trend: Int?, subtitle: String, minutes: Int, t: Theme) -> some View {
-        VStack(spacing: 4) {
-            Pill(text: pill, dot: trend == nil ? t.focus : nil, trend: trend)
-            Text(subtitle).font(.system(size: 12.5)).foregroundStyle(t.muted)
-            Num.duration(minutes: minutes, dim: t.dim)
-                .font(t.num(46)).tracking(46 * t.numeralTracking).monospacedDigit()
-                .foregroundStyle(t.fg).themeNumerals(t.focus)
-        }
-    }
-
     private func weekContent(days: [DayStat], stats s: PeriodStats, t: Theme) -> some View {
         let activeDays = days.filter { $0.minutes > 0 }.count
         let dailyAvg = activeDays > 0 ? s.totalMinutes / activeDays : 0
-        return VStack(spacing: 12) {
-            hero(pill: s.trend.map { "\(abs($0))% vs last week" } ?? "Last 7 days",
-                 trend: s.trend, subtitle: "Last 7 days", minutes: s.totalMinutes, t: t)
-            Well {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Minutes of focus per day").font(.system(size: 12, weight: .medium)).foregroundStyle(t.muted)
-                    WeekChart(days: days).frame(height: 134)
+        let stepMins = WeekChart.stepMinutes(for: days)
+        let bestParts = HistoryView.splitDuration(s.best?.minutes ?? 0)
+        return VStack(spacing: 14) {
+            HistoryHeroHeader(
+                pillText: s.trend.map { "\(abs($0))% vs last week" } ?? "Last 7 days",
+                trend: s.trend,
+                minutes: s.totalMinutes
+            )
+            HistoryVizBox(
+                caption: "Each dot = \(stepMins) min focus",
+                captionActive: false,
+                rightText: "avg \(HistoryView.compactDuration(dailyAvg))/d",
+                rightMint: false
+            ) {
+                VStack(spacing: 6) {
+                    WeekChart(days: days).frame(height: 142)
                     HStack(spacing: 0) {
                         ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                             let isToday = i == days.count - 1
                             Text(isToday ? "Today" : d.day.formatted(.dateTime.weekday(.abbreviated)))
-                                .font(.system(size: 11, weight: isToday ? .semibold : .regular))
-                                .foregroundStyle(isToday ? t.fg : t.muted)
+                                .font(.system(size: 10.5, weight: isToday ? .semibold : .regular))
+                                .foregroundStyle(isToday ? (t.dark ? t.brkHi : Color(hex: 0x1F8456)) : t.muted)
                                 .frame(maxWidth: .infinity)
                         }
                     }
                 }
-                .padding(14)
             }
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Focus intervals", value: Text("\(s.totalCount)"), note: "skipped ones don't count", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Best day", value: Num.duration(minutes: s.best?.minutes ?? 0, dim: t.dim), note: s.bestWeekdayNote, compact: true)
-                }
-            }
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Active-day average", value: Num.duration(minutes: dailyAvg, dim: t.dim), note: "\(activeDays) of 7 days active", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Current streak", value: Num.value("8", unit: " days", dim: t.dim), note: "best 8 days", compact: true)
-                }
-            }
+            HistoryStatStrip(items: [
+                HistoryStatItem(key: "Intervals", value: "\(s.totalCount)", unit: "", note: "\(activeDays) of 7 active", mint: false),
+                HistoryStatItem(key: "Best day", value: bestParts.0, unit: bestParts.1, note: s.bestWeekdayNote, mint: false),
+                HistoryStatItem(key: "Streak", value: "8", unit: "d", note: "best 8 days", mint: true),
+            ])
         }
     }
 
@@ -604,37 +600,25 @@ private struct HistorySample: View {
         let activeDays = days.filter { $0.minutes > 0 }.count
         let activeAvg = activeDays > 0 ? s.totalMinutes / activeDays : 0
         let intervalAvg = s.totalCount > 0 ? s.totalMinutes / s.totalCount : 0
-        return VStack(spacing: 12) {
-            hero(pill: s.trend.map { "\(abs($0))% vs prior 30 days" } ?? "Last 30 days",
-                 trend: s.trend, subtitle: "Last 30 days", minutes: s.totalMinutes, t: t)
-            Well {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Hover a day for details").font(.system(size: 12, weight: .medium)).foregroundStyle(t.muted)
-                        Spacer()
-                        Text("\(activeDays)/30 days").font(.system(size: 11)).foregroundStyle(t.dim).monospacedDigit()
-                    }
-                    MonthHeatmap(days: days, hoveredDay: .constant(nil))
-                }
-                .padding(14)
+        return VStack(spacing: 14) {
+            HistoryHeroHeader(
+                pillText: s.trend.map { "\(abs($0))% vs prior 30d" } ?? "Last 30 days",
+                trend: s.trend,
+                minutes: s.totalMinutes
+            )
+            HistoryVizBox(
+                caption: "30-day dot constellation · size = depth",
+                captionActive: false,
+                rightText: "\(activeDays)/30 active",
+                rightMint: false
+            ) {
+                MonthHeatmap(days: days, hoveredDay: .constant(nil))
             }
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Focus intervals", value: Text("\(s.totalCount)"), note: "avg \(intervalAvg) min each", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Best day", value: Num.duration(minutes: s.best?.minutes ?? 0, dim: t.dim), note: s.bestDateNote, compact: true)
-                }
-            }
-            HStack(spacing: 6) {
-                FrostTile(compact: true) {
-                    TileText(key: "Active days", value: Num.value("\(activeDays)", unit: " of 30", dim: t.dim),
-                             note: "avg \(HistoryMath.duration(minutes: activeAvg))/day", compact: true)
-                }
-                FrostTile(flip: true, compact: true) {
-                    TileText(key: "Current streak", value: Num.value("8", unit: " days", dim: t.dim), note: "best 8 days", compact: true)
-                }
-            }
+            HistoryStatStrip(items: [
+                HistoryStatItem(key: "Active", value: "\(activeDays)", unit: "/30", note: "avg \(HistoryView.compactDuration(activeAvg))/d", mint: false),
+                HistoryStatItem(key: "Intervals", value: "\(s.totalCount)", unit: "", note: "avg \(intervalAvg)m each", mint: false),
+                HistoryStatItem(key: "Streak", value: "8", unit: "d", note: "best 8 days", mint: true),
+            ])
         }
     }
 }

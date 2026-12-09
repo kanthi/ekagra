@@ -35,7 +35,7 @@ ICTOOL = "/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Conten
 C = 512
 K = 1024 / 824  # the old studies drew on an 824 px squircle body; scale their geometry to the full canvas
 
-CORAL_HI, CORAL, CORAL_LO = "#F59E8E", "#E87461", "#D45744"
+CORAL_HI, CORAL, CORAL_LO = "#FFA796", "#F0725E", "#DF5A46"
 NAVY = "#24303C"
 
 
@@ -150,17 +150,26 @@ def write_icon(path, fill, groups, assets):
 
 
 # ------------------------------------------------------- shipping icon: glass dial
-def haze_png(dark):
-    """Soft pastel tomato and pastel green Aura mist behind the dial (zero violet). Glass off."""
+def haze_png(dark=True, deep=False):
+    """Soft pastel tomato (top-left) and pastel sage-mint (bottom-right) Aura mist (zero violet)."""
     from io import BytesIO
     from PIL import Image, ImageDraw, ImageFilter
 
-    blobs = [
-        ((240, 235), 295, "#E87461" if dark else "#F59E8E", 0.62 if dark else 0.78),
-        ((390, 290), 210, "#F59E8E" if dark else "#FBBFB3", 0.30 if dark else 0.44),
-        ((785, 785), 310, "#4EB987" if dark else "#82DBB2", 0.60 if dark else 0.76),
-        ((650, 725), 215, "#82DBB2" if dark else "#B4EED3", 0.28 if dark else 0.42),
-    ]
+    if dark:
+        scale = 0.88 if deep else 1.0
+        blobs = [
+            ((215, 210), 315, "#E87461", 0.72 * scale),
+            ((360, 265), 220, "#F59E8E", 0.34 * scale),
+            ((805, 810), 325, "#4EB987", 0.68 * scale),
+            ((665, 745), 220, "#82DBB2", 0.30 * scale),
+        ]
+    else:
+        blobs = [
+            ((215, 210), 320, "#F39280", 0.84),
+            ((370, 275), 225, "#FBBFB3", 0.48),
+            ((805, 810), 325, "#6AD1A1", 0.82),
+            ((660, 740), 225, "#AEEBD0", 0.46),
+        ]
     out = Image.new("RGBA", (1024, 1024), (0, 0, 0, 0))
     for (x, y), r, hex_, op in blobs:
         x, y, r = (x - C) * K + C, (y - C) * K + C, r * K
@@ -168,81 +177,136 @@ def haze_png(dark):
         rgb = tuple(int(h[i : i + 2], 16) for i in (0, 2, 4))
         blob = Image.new("RGBA", (1024, 1024), rgb + (0,))
         draw = ImageDraw.Draw(blob)
-        draw.ellipse((x - r, y - r, x + r, y + r), fill=rgb + (int(255 * op * 0.50),))
-        draw.ellipse((x - r * 0.60, y - r * 0.60, x + r * 0.60, y + r * 0.60), fill=rgb + (int(255 * op),))
-        out = Image.alpha_composite(out, blob.filter(ImageFilter.GaussianBlur(110 * K)))
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=rgb + (int(255 * op * 0.48),))
+        draw.ellipse((x - r * 0.58, y - r * 0.58, x + r * 0.58, y + r * 0.58), fill=rgb + (int(255 * op),))
+        out = Image.alpha_composite(out, blob.filter(ImageFilter.GaussianBlur(115 * K)))
     buf = BytesIO()
     out.save(buf, "PNG", optimize=True)
     return buf.getvalue()
 
 
-def appicon():
-    R_DIAL, R_GROOVE, W_GROOVE, W_ARC, R_KNOB = 302 * K, 200 * K, 54 * K, 40 * K, 98 * K
+def _shared_icon_assets(tick_color, groove_color, haze_default):
+    R_DIAL, R_GROOVE, W_GROOVE, W_ARC, R_KNOB = 304 * K, 200 * K, 58 * K, 44 * K, 102 * K
     ticks = []
     for i in range(60):
         deg = 6 * i
         if i % 15 == 0:
-            r0, r1, w, op = 274, 248, 8.5, 0.94
+            r0, r1, w, op = 276, 244, 9.5, 0.96
         elif i % 5 == 0:
-            r0, r1, w, op = 272, 256, 5.5, 0.60
+            r0, r1, w, op = 274, 254, 6.0, 0.74
         else:
-            r0, r1, w, op = 270, 262, 2.6, 0.28
+            r0, r1, w, op = 272, 261, 3.2, 0.46
         x0, y0 = polar(C, C, r0 * K, deg)
         x1, y1 = polar(C, C, r1 * K, deg)
-        ticks.append(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="{NAVY}" '
+        ticks.append(f'<line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="{tick_color}" '
                      f'stroke-width="{w * K:.1f}" stroke-linecap="round" opacity="{op}"/>')
 
     tip_x, tip_y = polar(C, C, R_GROOVE, 250)
-    assets = {
-        "haze-light.png": haze_png(False),
-        "haze-dark.png": haze_png(True),
+    return {
+        "haze-default.png": haze_default,
+        "haze-dark.png": haze_png(dark=True, deep=True),
         "1-dial.svg": svg(f'<circle cx="{C}" cy="{C}" r="{R_DIAL:.1f}" fill="#FFFFFF"/>'),
-        "1b-bevel.svg": svg(ring(C, C, R_DIAL - 7 * K, 5 * K, "#FFFFFF")),
+        "1b-bevel.svg": svg(
+            ring(C, C, R_DIAL - 4.5 * K, 4.5 * K, "#FFFFFF")
+            + f'<g opacity="0.34">{ring(C, C, R_GROOVE - W_GROOVE / 2 - 2.5 * K, 2.5 * K, "#FFFFFF")}</g>'
+        ),
         "2-ticks.svg": svg("".join(ticks)),
-        "3-groove.svg": svg(ring(C, C, R_GROOVE, W_GROOVE, NAVY)),
+        "3-groove.svg": svg(ring(C, C, R_GROOVE, W_GROOVE, groove_color)),
         "4-arc.svg": svg(
             f'<path d="{band(C, C, R_GROOVE, W_ARC, 0, 250)}" fill="url(#a)"/>',
             f'<linearGradient id="a" x1="0" y1="0" x2="1" y2="1">'
             f'<stop offset="0" stop-color="{CORAL_HI}"/>'
-            f'<stop offset="0.52" stop-color="{CORAL}"/>'
+            f'<stop offset="0.48" stop-color="{CORAL}"/>'
             f'<stop offset="1" stop-color="{CORAL_LO}"/></linearGradient>'),
         "4b-arc-glint.svg": svg(
-            f'<path d="{band(C, C, R_GROOVE + 7.5 * K, 6.5 * K, 14, 112)}" fill="url(#g1)"/>'
-            f'<circle cx="{tip_x:.1f}" cy="{tip_y:.1f}" r="{9.5 * K:.1f}" fill="#FFFFFF" opacity="0.92"/>',
-            '<linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">'
+            f'<path d="{band(C, C, R_GROOVE + 9.0 * K, 6.0 * K, 6, 236)}" fill="url(#g1)"/>'
+            f'<circle cx="{tip_x:.1f}" cy="{tip_y:.1f}" r="{18.5 * K:.1f}" fill="url(#tipglow)"/>'
+            f'<circle cx="{tip_x:.1f}" cy="{tip_y:.1f}" r="{11.5 * K:.1f}" fill="#FFFFFF" opacity="0.96"/>',
+            '<linearGradient id="g1" x1="0.15" y1="0" x2="0.85" y2="1">'
             '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.72"/>'
-            '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0.10"/></linearGradient>'),
+            '<stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.30"/>'
+            '<stop offset="0.80" stop-color="#FFFFFF" stop-opacity="0.14"/>'
+            '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0.42"/></linearGradient>'
+            '<radialGradient id="tipglow">'
+            '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.76"/>'
+            '<stop offset="0.55" stop-color="#FFD4CC" stop-opacity="0.34"/>'
+            '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0.0"/>'
+            '</radialGradient>'),
         "5-knob.svg": svg(f'<circle cx="{C}" cy="{C}" r="{R_KNOB:.1f}" fill="#FFFFFF"/>'),
-        "5b-knob-glint.svg": svg(f'<path d="{band(C, C, R_KNOB - 8 * K, 4.5 * K, -70, 20)}" fill="url(#g2)"/>',
-                                 '<linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">'
-                                 '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.78"/>'
-                                 '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0.08"/></linearGradient>'),
-        "6-pointer.svg": svg(f'<rect x="{C - 7 * K:.1f}" y="{C - 52 * K:.1f}" width="{14 * K:.1f}" height="{104 * K:.1f}" rx="{7 * K:.1f}" fill="{CORAL}"/>'),
+        "5b-knob-glint.svg": svg(
+            f'<g opacity="0.46">{ring(C, C, R_KNOB - 3.0 * K, 3.0 * K, "#FFFFFF")}</g>'
+            f'<path d="{band(C, C, R_KNOB - 8.5 * K, 4.0 * K, -65, 35)}" fill="url(#g2)"/>',
+            '<linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">'
+            '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.44"/>'
+            '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0.04"/></linearGradient>'),
+        "6-pointer.svg": svg(
+            f'<rect x="{C - 8.5 * K:.1f}" y="{C - 55 * K:.1f}" width="{17.0 * K:.1f}" height="{110 * K:.1f}" rx="{8.5 * K:.1f}" fill="url(#p)"/>',
+            '<linearGradient id="p" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0" stop-color="#FFA595"/>'
+            '<stop offset="0.50" stop-color="#F57762"/>'
+            '<stop offset="1" stop-color="#E45C46"/>'
+            '</linearGradient>'),
     }
+
+
+def appicon():
+    assets = _shared_icon_assets("#FFFFFF", "#000000", haze_png(dark=True, deep=False))
     white = {"solid": col("#FFFFFF")}
     groups = [  # front to back
         group("Knob", [
-            layer("Pointer", "6-pointer.svg", glass=False, fill=({"automatic-gradient": col(CORAL)}, None, white)),
-            layer("Knob Glint", "5b-knob-glint.svg", glass=False, opacity=(0.62, 0.34, 0.3)),
-            layer("Knob", "5-knob.svg", opacity=(0.78, 0.24, 0.5)),
-        ], shadow=("neutral", 0.48)),
+            layer("Pointer", "6-pointer.svg", glass=False, fill=("automatic", None, white)),
+            layer("Knob Glint", "5b-knob-glint.svg", glass=False, opacity=(0.64, 0.56, 0.38)),
+            layer("Knob", "5-knob.svg", opacity=(0.24, 0.20, 0.48)),
+        ], shadow=("neutral", 0.58), translucency=0.45),
         group("Arc", [
-            layer("Arc Glint", "4b-arc-glint.svg", glass=False, opacity=(0.68, 0.52, 0.4)),
+            layer("Arc Glint", "4b-arc-glint.svg", glass=False, opacity=(0.78, 0.74, 0.44)),
             layer("Arc", "4-arc.svg", fill=("automatic", None, white)),
-        ], shadow=("layer-color", 0.52), translucency=None),
+        ], shadow=("layer-color", 0.78), translucency=None),
         group("Dial", [
-            layer("Groove", "3-groove.svg", glass=False, opacity=(0.11, 0.46, 0.25),
-                  fill=("automatic", {"solid": col("#000000")}, None)),
-            layer("Ticks", "2-ticks.svg", glass=False, opacity=(0.56, 0.68, 0.64), fill=("automatic", white, white)),
-            layer("Bevel", "1b-bevel.svg", glass=False, opacity=(0.55, 0.16, 0.25)),
-            layer("Dial", "1-dial.svg", opacity=(0.58, 0.14, 0.3)),
-        ], shadow=("neutral", 0.38), translucency=0.6, lighting="combined"),
+            layer("Groove", "3-groove.svg", glass=False, opacity=(0.50, 0.56, 0.28)),
+            layer("Ticks", "2-ticks.svg", glass=False, opacity=(0.86, 0.84, 0.76), fill=("automatic", white, white)),
+            layer("Bevel", "1b-bevel.svg", glass=False, opacity=(0.38, 0.30, 0.32)),
+            layer("Dial", "1-dial.svg", opacity=(0.17, 0.14, 0.30)),
+        ], shadow=("neutral", 0.48), translucency=0.55, lighting="combined"),
         group("Haze", [
-            layer("Haze", "haze-light.png", glass=False, image_dark="haze-dark.png", hidden=(False, None, True)),
+            layer("Haze", "haze-default.png", glass=False, image_dark="haze-dark.png", hidden=(False, None, True)),
         ], shadow=("none", 0), translucency=None, specular=False),
     ]
-    fill = (gradient("#FCFBFD", "#E6ECF2"), gradient("#1E2430", "#0C1018"), None)
+    # Dark Obsidian Liquid Glass is the Default macOS appearance, with an even deeper nocturnal Dark variant.
+    fill = (gradient("#19202B", "#0B0F16"), gradient("#131822", "#070A0F"), None)
     write_icon(APPICON, fill, groups, assets)
+
+
+def appicon_light():
+    """Matching upgraded Light Pearl Liquid Glass icon (high-visibility slate ticks, rimmed crystal knob & dial)."""
+    light_path = os.path.join(ROOT, "design", "icons", "AppIcon-light.icon")
+    assets = _shared_icon_assets("#1E2833", "#1E2833", haze_png(dark=False))
+    white = {"solid": col("#FFFFFF")}
+    black = {"solid": col("#000000")}
+    groups = [  # front to back
+        group("Knob", [
+            layer("Pointer", "6-pointer.svg", glass=False, fill=("automatic", None, white)),
+            layer("Knob Glint", "5b-knob-glint.svg", glass=False, opacity=(0.76, 0.56, 0.38)),
+            layer("Knob", "5-knob.svg", opacity=(0.82, 0.20, 0.48)),
+        ], shadow=("neutral", 0.54), translucency=0.45),
+        group("Arc", [
+            layer("Arc Glint", "4b-arc-glint.svg", glass=False, opacity=(0.80, 0.74, 0.44)),
+            layer("Arc", "4-arc.svg", fill=("automatic", None, white)),
+        ], shadow=("layer-color", 0.62), translucency=None),
+        group("Dial", [
+            layer("Groove", "3-groove.svg", glass=False, opacity=(0.15, 0.56, 0.28),
+                  fill=("automatic", black, None)),
+            layer("Ticks", "2-ticks.svg", glass=False, opacity=(0.78, 0.84, 0.76), fill=("automatic", white, white)),
+            layer("Bevel", "1b-bevel.svg", glass=False, opacity=(0.72, 0.30, 0.32)),
+            layer("Dial", "1-dial.svg", opacity=(0.64, 0.14, 0.30)),
+        ], shadow=("neutral", 0.44), translucency=0.58, lighting="combined"),
+        group("Haze", [
+            layer("Haze", "haze-default.png", glass=False, image_dark="haze-dark.png", hidden=(False, None, True)),
+        ], shadow=("none", 0), translucency=None, specular=False),
+    ]
+    fill = (gradient("#FCFBFD", "#E6ECF2"), gradient("#131822", "#070A0F"), None)
+    write_icon(light_path, fill, groups, assets)
+    return light_path
 
 
 # ------------------------------------------------------------ new directions
@@ -404,13 +468,28 @@ def sheet(rows, cols, out, px=256, pad=28, label_h=34, bg=(236, 238, 242)):
     img.save(out, optimize=True)
 
 
+def export_icns(icon_path, out_png, out_icns, tmp, name="AppIcon"):
+    render(icon_path, out_png, "Default", 1024)
+    iconset = os.path.join(tmp, f"{name}.iconset")
+    os.makedirs(iconset, exist_ok=True)
+    for s in (16, 32, 128, 256, 512):
+        subprocess.run(["sips", "-z", str(s), str(s), out_png, "--out", os.path.join(iconset, f"icon_{s}x{s}.png")],
+                       check=True, stdout=subprocess.DEVNULL)
+        d = s * 2
+        subprocess.run(["sips", "-z", str(d), str(d), out_png, "--out", os.path.join(iconset, f"icon_{s}x{s}@2x.png")],
+                       check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["iconutil", "-c", "icns", iconset, "-o", out_icns], check=True)
+
+
 def main():
     appicon()
+    light_icon = appicon_light()
     os.makedirs(OPTIONS, exist_ok=True)
     for slug, _, fn in OPTIONS_SPEC:
         fill, groups, assets = fn()
         write_icon(os.path.join(OPTIONS, f"{slug}.icon"), fill, groups, assets)
-    print("wrote", os.path.relpath(APPICON, ROOT), "and", len(OPTIONS_SPEC), "options in", os.path.relpath(OPTIONS, ROOT))
+    print("wrote", os.path.relpath(APPICON, ROOT), ",", os.path.relpath(light_icon, ROOT),
+          "and", len(OPTIONS_SPEC), "options in", os.path.relpath(OPTIONS, ROOT))
 
     if "--render" not in sys.argv:
         return
@@ -420,13 +499,26 @@ def main():
 
     tmp = tempfile.mkdtemp()
     every = ["Default", "Dark", "ClearLight", "ClearDark", "TintedLight", "TintedDark"]
-    pngs = []
+    dark_pngs = []
+    light_pngs = []
     for r in every:
-        p = os.path.join(tmp, f"app-{r}.png")
-        render(APPICON, p, r, 512)
-        pngs.append(p)
-    sheet([("Ekagra (ships)", pngs)], ["Default", "Dark", "Clear light", "Clear dark", "Tinted light", "Tinted dark"],
-          os.path.join(ROOT, "design", "icons", "appicon-appearances.png"))
+        pd = os.path.join(tmp, f"app-{r}.png")
+        pl = os.path.join(tmp, f"app-light-{r}.png")
+        render(APPICON, pd, r, 512)
+        render(light_icon, pl, r, 512)
+        dark_pngs.append(pd)
+        light_pngs.append(pl)
+    sheet(
+        [("Ekagra (Default Dark)", dark_pngs), ("Ekagra (Light)", light_pngs)],
+        ["Default", "Dark", "Clear light", "Clear dark", "Tinted light", "Tinted dark"],
+        os.path.join(ROOT, "design", "icons", "appicon-appearances.png"),
+    )
+
+    # Export official 1024x1024 PNGs and multi-resolution macOS .icns for both Default (Dark) and Light.
+    res_dir = os.path.join(ROOT, "apple", "Resources")
+    icons_dir = os.path.join(ROOT, "design", "icons")
+    export_icns(APPICON, os.path.join(res_dir, "AppIcon-1024.png"), os.path.join(res_dir, "AppIcon.icns"), tmp, "AppIcon")
+    export_icns(light_icon, os.path.join(icons_dir, "AppIcon-light-1024.png"), os.path.join(icons_dir, "AppIcon-light.icns"), tmp, "AppIconLight")
 
     some = ["Default", "Dark", "TintedDark", "ClearLight"]
     rows = [("Current: glass dial", [os.path.join(tmp, f"app-{r}.png") for r in some])]

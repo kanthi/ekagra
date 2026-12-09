@@ -148,22 +148,295 @@ struct Ticking<Content: View>: View {
     var body: some View { content() }
 }
 
-/// Minutes and seconds in SF Pro tabular numerals, seconds dimmed.
+/// Minutes and seconds rendered in the user's chosen `TimerFont` (Dot Matrix, Hairline, Rounded, Ultra-Light, Mono, or Serif).
 struct ClockText: View {
     var seconds: TimeInterval
     var size: CGFloat
     var accent: Color
     var prefix: String?
     var suffix: String?
+    var compactMinutes = false
     @Environment(\.theme) private var t
+
+    private var clockString: String {
+        let raw = HistoryMath.clock(seconds)
+        if compactMinutes, raw.hasPrefix("0"), raw.count == 5 {
+            return String(raw.dropFirst())
+        }
+        return raw
+    }
+
     var body: some View {
-        var text = Num.clock(seconds, dim: t.dim)
-        if let prefix { text = Text(prefix).foregroundColor(accent) + text }
-        if let suffix { text = text + Text(suffix).font(.system(size: size * 0.42, weight: .regular)).foregroundColor(t.dim) }
-        return text
-            .font(t.num(size)).tracking(size * t.numeralTracking).monospacedDigit()
-            .foregroundStyle(t.fg).lineLimit(1).minimumScaleFactor(0.72).allowsTightening(true)
-            .themeNumerals(accent)
+        switch t.timerFont {
+        case .dotMatrix:
+            HStack(alignment: .lastTextBaseline, spacing: 2) {
+                VectorClockCanvas(
+                    clockString: clockString,
+                    prefix: prefix,
+                    height: size * 0.66,
+                    accent: accent,
+                    style: .dotMatrix,
+                    fg: t.fg,
+                    dim: t.dim,
+                    dark: t.dark,
+                    glow: t.glow
+                )
+                if let suffix {
+                    Text(suffix)
+                        .font(.system(size: size * 0.42, weight: .regular))
+                        .foregroundStyle(t.dim)
+                }
+            }
+        case .hairline:
+            HStack(alignment: .lastTextBaseline, spacing: 2) {
+                VectorClockCanvas(
+                    clockString: clockString,
+                    prefix: prefix,
+                    height: size * 0.68,
+                    accent: accent,
+                    style: .hairline,
+                    fg: t.fg,
+                    dim: t.dim,
+                    dark: t.dark,
+                    glow: t.glow
+                )
+                if let suffix {
+                    Text(suffix)
+                        .font(.system(size: size * 0.42, weight: .regular))
+                        .foregroundStyle(t.dim)
+                }
+            }
+        case .rounded, .ultraLight, .mono, .serif:
+            let parts = clockString.split(separator: ":", maxSplits: 1)
+            let base: Text = parts.count == 2
+                ? Text(parts[0]) + Text(":" + parts[1]).foregroundColor(t.dim)
+                : Text(clockString)
+            let prefixed = prefix.map { Text($0).foregroundColor(accent) + base } ?? base
+            let full = suffix.map {
+                prefixed + Text($0).font(.system(size: size * 0.42, weight: .regular)).foregroundColor(t.dim)
+            } ?? prefixed
+            full
+                .font(t.num(size))
+                .tracking(size * t.effectiveNumeralTracking)
+                .monospacedDigit()
+                .foregroundStyle(t.fg)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .allowsTightening(true)
+                .themeNumerals(accent)
+        }
+    }
+}
+
+/// Precision Retina-sharp vector clock renderer for Aura Dot Matrix (Nothing OS style)
+/// and Geometric Hairline Segment (Braun / Teenage Engineering style).
+private struct VectorClockCanvas: View {
+    enum Style { case dotMatrix, hairline }
+
+    var clockString: String
+    var prefix: String?
+    var height: CGFloat
+    var accent: Color
+    var style: Style
+    var fg: Color
+    var dim: Color
+    var dark: Bool
+    var glow: Double
+
+    private static let dotGlyphs: [Character: [UInt8]] = [
+        // Each row is a 5-bit mask (MSB = col 0, LSB = col 4), 7 rows tall.
+        "0": [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
+        "1": [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        "2": [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
+        "3": [0b01110, 0b10001, 0b00001, 0b00110, 0b00001, 0b10001, 0b01110],
+        "4": [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+        "5": [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+        "6": [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
+        "7": [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+        "8": [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+        "9": [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
+        "+": [0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000],
+    ]
+
+    // 7-segment bitmask: bit 0=top, 1=topLeft, 2=topRight, 3=mid, 4=botLeft, 5=botRight, 6=bot.
+    private static let segGlyphs: [Character: UInt8] = [
+        "0": 0b1110111, "1": 0b0100100, "2": 0b1011101, "3": 0b1101101, "4": 0b0101110,
+        "5": 0b1101011, "6": 0b1111011, "7": 0b0100101, "8": 0b1111111, "9": 0b1101111,
+    ]
+
+    private var tokens: [Character] {
+        var out: [Character] = []
+        if let prefix { out.append(contentsOf: prefix) }
+        out.append(contentsOf: clockString)
+        return out
+    }
+
+    private func totalWidth(for h: CGFloat) -> CGFloat {
+        switch style {
+        case .dotMatrix:
+            let step = h / 7.0
+            let digitW = step * 5.0
+            let colonW = step * 2.1
+            let gap = step * 0.92
+            var w: CGFloat = 0
+            for (i, ch) in tokens.enumerated() {
+                if i > 0 { w += gap }
+                w += (ch == ":") ? colonW : digitW
+            }
+            return w
+        case .hairline:
+            let dw = h * 0.54
+            let colonW = h * 0.28
+            let gap = h * 0.22
+            var w: CGFloat = 0
+            for (i, ch) in tokens.enumerated() {
+                if i > 0 { w += gap }
+                w += (ch == ":") ? colonW : (ch == "+" ? dw * 0.72 : dw)
+            }
+            return w
+        }
+    }
+
+    var body: some View {
+        let h = max(10, height)
+        let w = totalWidth(for: h)
+        let toks = tokens
+        Canvas { ctx, size in
+            switch style {
+            case .dotMatrix:
+                drawDotMatrix(ctx: ctx, size: size, tokens: toks)
+            case .hairline:
+                drawHairline(ctx: ctx, size: size, tokens: toks)
+            }
+        }
+        .frame(width: w, height: h)
+        .accessibilityLabel((prefix ?? "") + clockString)
+    }
+
+    private func drawDotMatrix(ctx: GraphicsContext, size: CGSize, tokens: [Character]) {
+        let step = size.height / 7.0
+        let digitW = step * 5.0
+        let colonW = step * 2.1
+        let gap = step * 0.92
+        let r = max(0.7, step * 0.365)
+        let ghostR = r * 0.72
+        let ghostColor = dark ? Color.white.opacity(0.05) : Color.black.opacity(0.055)
+
+        var x: CGFloat = 0
+        var afterColon = false
+
+        for (i, ch) in tokens.enumerated() {
+            if i > 0 { x += gap }
+            if ch == ":" {
+                afterColon = true
+                let cx = x + colonW / 2
+                let cr = r * 0.96
+                for rowY in [2.0, 4.5] {
+                    let cy = CGFloat(rowY) * step + step / 2
+                    let rect = CGRect(x: cx - cr, y: cy - cr, width: cr * 2, height: cr * 2)
+                    ctx.fill(Path(ellipseIn: rect), with: .color(accent.opacity(0.90)))
+                }
+                x += colonW
+                continue
+            }
+            let glyph = Self.dotGlyphs[ch] ?? Self.dotGlyphs["0"]!
+            let isPrefix = ch == "+"
+            let activeColor = isPrefix ? accent : (afterColon ? dim : fg)
+            let shouldGlow = dark && glow > 0 && !afterColon && !isPrefix && size.height >= 24
+
+            for row in 0..<7 {
+                let bits = glyph[row]
+                for col in 0..<5 {
+                    let on = (bits & (1 << (4 - col))) != 0
+                    let cx = x + CGFloat(col) * step + step / 2
+                    let cy = CGFloat(row) * step + step / 2
+                    if on {
+                        if shouldGlow {
+                            let gr = r * 1.48
+                            ctx.fill(
+                                Path(ellipseIn: CGRect(x: cx - gr, y: cy - gr, width: gr * 2, height: gr * 2)),
+                                with: .color(Color.white.opacity(0.14))
+                            )
+                        }
+                        ctx.fill(
+                            Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)),
+                            with: .color(activeColor)
+                        )
+                    } else if !isPrefix && size.height >= 18 {
+                        ctx.fill(
+                            Path(ellipseIn: CGRect(x: cx - ghostR, y: cy - ghostR, width: ghostR * 2, height: ghostR * 2)),
+                            with: .color(ghostColor)
+                        )
+                    }
+                }
+            }
+            x += digitW
+        }
+    }
+
+    private func drawHairline(ctx: GraphicsContext, size: CGSize, tokens: [Character]) {
+        let h = size.height
+        let dw = h * 0.54
+        let colonW = h * 0.28
+        let gap = h * 0.22
+        let sw = max(1.2, h * 0.056)
+        let pad = sw * 0.85
+        let ghostColor = dark ? Color.white.opacity(0.055) : Color.black.opacity(0.055)
+        let strokeStyle = StrokeStyle(lineWidth: sw, lineCap: .round)
+
+        var x: CGFloat = 0
+        var afterColon = false
+
+        for (i, ch) in tokens.enumerated() {
+            if i > 0 { x += gap }
+            if ch == ":" {
+                afterColon = true
+                let cx = x + colonW / 2
+                let cr = max(1.0, sw * 0.78)
+                for frac in [0.33, 0.67] {
+                    let cy = h * CGFloat(frac)
+                    ctx.fill(Path(ellipseIn: CGRect(x: cx - cr, y: cy - cr, width: cr * 2, height: cr * 2)),
+                             with: .color(accent.opacity(0.90)))
+                }
+                x += colonW
+                continue
+            }
+            if ch == "+" {
+                let pw = dw * 0.72
+                let cx = x + pw / 2
+                let cy = h / 2
+                let arm = pw * 0.36
+                var p = Path()
+                p.move(to: CGPoint(x: cx - arm, y: cy)); p.addLine(to: CGPoint(x: cx + arm, y: cy))
+                p.move(to: CGPoint(x: cx, y: cy - arm)); p.addLine(to: CGPoint(x: cx, y: cy + arm))
+                ctx.stroke(p, with: .color(accent), style: strokeStyle)
+                x += pw
+                continue
+            }
+
+            let mask = Self.segGlyphs[ch] ?? Self.segGlyphs["0"]!
+            let color = afterColon ? dim : fg
+            let x0 = x + pad, x1 = x + dw - pad
+            let y0 = pad, ym = h / 2, y1 = h - pad
+            let inset = sw * 0.95
+            let segs: [(CGPoint, CGPoint)] = [
+                (CGPoint(x: x0 + inset, y: y0), CGPoint(x: x1 - inset, y: y0)),
+                (CGPoint(x: x0, y: y0 + inset), CGPoint(x: x0, y: ym - inset)),
+                (CGPoint(x: x1, y: y0 + inset), CGPoint(x: x1, y: ym - inset)),
+                (CGPoint(x: x0 + inset, y: ym), CGPoint(x: x1 - inset, y: ym)),
+                (CGPoint(x: x0, y: ym + inset), CGPoint(x: x0, y: y1 - inset)),
+                (CGPoint(x: x1, y: ym + inset), CGPoint(x: x1, y: y1 - inset)),
+                (CGPoint(x: x0 + inset, y: y1), CGPoint(x: x1 - inset, y: y1)),
+            ]
+            for (bit, seg) in segs.enumerated() {
+                let on = (mask & (1 << bit)) != 0
+                if !on && h < 18 { continue }
+                var p = Path()
+                p.move(to: seg.0); p.addLine(to: seg.1)
+                ctx.stroke(p, with: .color(on ? color : ghostColor), style: strokeStyle)
+            }
+            x += dw
+        }
     }
 }
 
@@ -187,6 +460,209 @@ enum Num {
 
     static func value(_ v: String, unit: String, dim: Color) -> Text {
         Text(v) + Text(unit).foregroundColor(dim)
+    }
+}
+
+/// Large History hero duration rendered in the user's chosen `TimerFont` (defaulting to Aura Dot Matrix).
+struct DurationHeroText: View {
+    var minutes: Int
+    var accent: Color
+    var height: CGFloat = 34
+    @Environment(\.theme) private var t
+
+    private var dotMatrixText: String {
+        if minutes >= 60 {
+            return "\(minutes / 60)h \(String(format: "%02d", minutes % 60))m"
+        }
+        return "\(minutes)m"
+    }
+
+    var body: some View {
+        switch t.timerFont {
+        case .dotMatrix:
+            DotMatrixDurationCanvas(
+                text: dotMatrixText,
+                height: height,
+                fg: t.fg,
+                dim: t.dim,
+                accent: accent,
+                dark: t.dark,
+                glow: t.glow
+            )
+            .accessibilityLabel(HistoryMath.duration(minutes: minutes))
+        case .hairline:
+            HairlineDurationRow(minutes: minutes, height: height, accent: accent, t: t)
+                .accessibilityLabel(HistoryMath.duration(minutes: minutes))
+        case .rounded, .ultraLight, .mono, .serif:
+            Num.duration(minutes: minutes, dim: t.dim)
+                .font(t.num(44))
+                .tracking(44 * t.effectiveNumeralTracking)
+                .monospacedDigit()
+                .foregroundStyle(t.fg)
+                .themeNumerals(accent)
+        }
+    }
+}
+
+/// Precision 1A OLED 5×7 dot-matrix renderer for History duration totals (`10h 35m`, `45m`).
+private struct DotMatrixDurationCanvas: View {
+    var text: String
+    var height: CGFloat
+    var fg: Color
+    var dim: Color
+    var accent: Color
+    var dark: Bool
+    var glow: Double
+
+    private static let glyphs: [Character: [UInt8]] = [
+        "0": [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
+        "1": [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
+        "2": [0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111],
+        "3": [0b01110, 0b10001, 0b00001, 0b00110, 0b00001, 0b10001, 0b01110],
+        "4": [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
+        "5": [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
+        "6": [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
+        "7": [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
+        "8": [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
+        "9": [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
+        "h": [0b10000, 0b10000, 0b10110, 0b11001, 0b10001, 0b10001, 0b10001],
+        "m": [0b00000, 0b00000, 0b11010, 0b10101, 0b10101, 0b10001, 0b10001],
+    ]
+
+    private func layoutWidth(step: CGFloat) -> CGFloat {
+        let digitW = step * 5.0
+        let spaceW = step * 1.9
+        let gap = step * 0.92
+        let chars = Array(text)
+        var w: CGFloat = 0
+        for (i, ch) in chars.enumerated() {
+            if i > 0 { w += gap }
+            w += (ch == " ") ? spaceW : digitW
+        }
+        return max(12, w)
+    }
+
+    var body: some View {
+        let h = max(18, height)
+        let step = h / 7.0
+        let w = layoutWidth(step: step)
+        let pad: CGFloat = 4
+        Canvas { ctx, _ in
+            let chars = Array(text)
+            let digitW = step * 5.0
+            let spaceW = step * 1.9
+            let gap = step * 0.92
+            let r = max(1.1, step * 0.365)
+            let unitR = r * 0.90
+            let ghostR = r * 0.56
+            let ghostColor = dark ? Color.white.opacity(0.055) : Color.black.opacity(0.055)
+
+            var x: CGFloat = pad
+            for (i, ch) in chars.enumerated() {
+                if i > 0 { x += gap }
+                if ch == " " {
+                    x += spaceW
+                    continue
+                }
+                guard let glyph = Self.glyphs[ch] else {
+                    x += digitW
+                    continue
+                }
+                let isUnit = (ch == "h" || ch == "m")
+                let beadR = isUnit ? unitR : r
+                let beadColor = isUnit ? (dark ? fg.opacity(0.44) : fg.opacity(0.40)) : fg
+                let shouldGlow = dark && glow > 0 && !isUnit
+
+                for row in 0..<7 {
+                    let bits = glyph[row]
+                    for col in 0..<5 {
+                        let on = (bits & (1 << (4 - col))) != 0
+                        let cx = x + CGFloat(col) * step + step / 2
+                        let cy = pad + CGFloat(row) * step + step / 2
+                        if on {
+                            if shouldGlow {
+                                let gr = beadR * 1.75
+                                ctx.fill(
+                                    Path(ellipseIn: CGRect(x: cx - gr, y: cy - gr, width: gr * 2, height: gr * 2)),
+                                    with: .radialGradient(
+                                        Gradient(colors: [fg.opacity(0.24), .clear]),
+                                        center: CGPoint(x: cx, y: cy),
+                                        startRadius: beadR * 0.3,
+                                        endRadius: gr
+                                    )
+                                )
+                            }
+                            let rect = CGRect(x: cx - beadR, y: cy - beadR, width: beadR * 2, height: beadR * 2)
+                            ctx.fill(Path(ellipseIn: rect), with: .color(beadColor))
+                        } else if !isUnit {
+                            let grect = CGRect(x: cx - ghostR, y: cy - ghostR, width: ghostR * 2, height: ghostR * 2)
+                            ctx.fill(Path(ellipseIn: grect), with: .color(ghostColor))
+                        }
+                    }
+                }
+                x += digitW
+            }
+        }
+        .frame(width: w + pad * 2, height: h + pad * 2)
+    }
+}
+
+/// Geometric hairline duration display matching `.hairline` timer font.
+private struct HairlineDurationRow: View {
+    var minutes: Int
+    var height: CGFloat
+    var accent: Color
+    var t: Theme
+
+    var body: some View {
+        HStack(alignment: .lastTextBaseline, spacing: 4) {
+            if minutes >= 60 {
+                VectorClockCanvas(
+                    clockString: "\(minutes / 60)",
+                    prefix: nil,
+                    height: height,
+                    accent: accent,
+                    style: .hairline,
+                    fg: t.fg,
+                    dim: t.dim,
+                    dark: t.dark,
+                    glow: t.glow
+                )
+                Text("h")
+                    .font(.system(size: height * 0.52, weight: .ultraLight, design: .rounded))
+                    .foregroundStyle(t.dim)
+                    .padding(.trailing, 4)
+                VectorClockCanvas(
+                    clockString: String(format: "%02d", minutes % 60),
+                    prefix: nil,
+                    height: height,
+                    accent: accent,
+                    style: .hairline,
+                    fg: t.fg,
+                    dim: t.dim,
+                    dark: t.dark,
+                    glow: t.glow
+                )
+                Text("m")
+                    .font(.system(size: height * 0.52, weight: .ultraLight, design: .rounded))
+                    .foregroundStyle(t.dim)
+            } else {
+                VectorClockCanvas(
+                    clockString: "\(minutes)",
+                    prefix: nil,
+                    height: height,
+                    accent: accent,
+                    style: .hairline,
+                    fg: t.fg,
+                    dim: t.dim,
+                    dark: t.dark,
+                    glow: t.glow
+                )
+                Text("min")
+                    .font(.system(size: height * 0.48, weight: .ultraLight, design: .rounded))
+                    .foregroundStyle(t.dim)
+            }
+        }
     }
 }
 
@@ -238,13 +714,19 @@ struct Pill: View {
     var dot: Color?
     /// Positive shows a pastel green ▲, negative a pastel tomato ▼.
     var trend: Int?
+    /// When true, blends softly into the glass background until `revealed` becomes true on hover.
+    var ghostSynced = false
+    var revealed = true
     @Environment(\.theme) private var t
+
+    private var active: Bool { !ghostSynced || revealed || t.highContrast }
 
     var body: some View {
         HStack(spacing: 7) {
             if let dot {
                 Circle().fill(dot).frame(width: 7, height: 7)
-                    .shadow(color: t.glow > 0 ? dot : .clear, radius: 4)
+                    .opacity(active ? 1 : 0.30)
+                    .shadow(color: active && t.glow > 0 ? dot : .clear, radius: 4)
             }
             if let trend {
                 Triangle().fill(trend >= 0 ? t.brk : t.focus)
@@ -252,10 +734,75 @@ struct Pill: View {
             }
             Text(text).font(.system(size: 12.5, weight: .medium)).monospacedDigit().lineLimit(1)
         }
-        .foregroundStyle(t.fg)
+        .foregroundStyle(active ? t.fg : t.fg.opacity(t.dark ? 0.24 : 0.22))
         .padding(.horizontal, 13).padding(.vertical, 5.5)
-        .background(t.bentoBg, in: Capsule())
-        .overlay(Capsule().strokeBorder(t.rim2, lineWidth: t.highContrast ? 1.5 : 1))
+        .background(
+            active ? t.bentoBg : Color.white.opacity(t.dark ? 0.02 : 0.14),
+            in: Capsule()
+        )
+        .overlay(
+            Capsule().strokeBorder(
+                active ? t.rim2 : Color.white.opacity(t.dark ? 0.07 : 0.34),
+                lineWidth: t.highContrast ? 1.5 : 1
+            )
+        )
+    }
+}
+
+/// Direction B Pure Crystal Single-Slab Glass modifier: ultra-translucent glass sheet with subtle
+/// accent glow and crisp top specular rim, letting the full-screen blurred desktop shine through.
+struct CrystalGlassCard: ViewModifier {
+    var glow: Color
+    var radius: CGFloat = 38
+    @Environment(\.theme) private var t
+    @Environment(\.accessibilityReduceTransparency) private var reduce
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: min(radius, 38), style: .continuous)
+        content
+            .background {
+                ZStack {
+                    if reduce || t.highContrast {
+                        t.shellTop
+                    } else {
+                        LinearGradient(
+                            colors: t.dark
+                                ? [Color.white.opacity(0.085), Color.white.opacity(0.025)]
+                                : [Color.white.opacity(0.52), Color.white.opacity(0.24)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                        if t.glow > 0 {
+                            EllipticalGradient(
+                                colors: [glow.opacity(t.dark ? 0.14 : 0.12), .clear],
+                                center: UnitPoint(x: 0.5, y: 0.48),
+                                startRadiusFraction: 0,
+                                endRadiusFraction: 0.55
+                            )
+                        }
+                    }
+                }
+                .clipShape(shape)
+            }
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: t.dark
+                            ? [Color.white.opacity(0.25), Color.white.opacity(0.14), Color.white.opacity(0.09)]
+                            : [Color.white.opacity(0.95), Color.white.opacity(0.74), Color.white.opacity(0.62)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: t.highContrast ? 2 : 1
+                )
+            )
+            .shadow(color: .black.opacity(t.dark ? 0.42 : 0.10), radius: t.dark ? 28 : 22, y: 12)
+    }
+}
+
+extension View {
+    func crystalGlassCard(glow: Color, radius: CGFloat = 38) -> some View {
+        modifier(CrystalGlassCard(glow: glow, radius: radius))
     }
 }
 
@@ -429,45 +976,48 @@ extension ButtonStyle where Self == ThemeButtonStyle {
     }
 }
 
-// MARK: - Controls for Settings & History
+// MARK: - Controls for Settings & History (1A Precision OLED × Crystal Glass)
 
-/// Translucent glass switch: pastel glow track when on + frosted glass bead.
+/// Matte-luminous 1A OLED glass switch: translucent tinted track + crisp flat LED thumb (zero glossy 3D bubble).
 struct ThemeSwitch: ToggleStyle {
+    var accent: Color? = nil
     @Environment(\.theme) private var t
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         let on = configuration.isOn
+        let color = accent ?? t.controlColor
         HStack(spacing: 12) {
             configuration.label.frame(maxWidth: .infinity, alignment: .leading)
             Button { configuration.isOn.toggle() } label: {
                 ZStack(alignment: on ? .trailing : .leading) {
                     Capsule()
-                        .fill(on ? t.controlColor.opacity(t.dark ? 0.42 : 0.36) : t.track)
+                        .fill(
+                            on
+                                ? color.opacity(t.dark ? 0.24 : 0.22)
+                                : (t.dark ? Color.white.opacity(0.055) : Color(hex: 0x141A24, 0.085))
+                        )
                         .overlay(
                             Capsule().strokeBorder(
-                                on ? t.controlColor.opacity(0.70) : t.rim2,
-                                lineWidth: 1
+                                on
+                                    ? color.opacity(t.dark ? 0.58 : 0.56)
+                                    : (t.dark ? Color.white.opacity(0.14) : Color.white.opacity(0.84)),
+                                lineWidth: t.highContrast ? 1.5 : 1
                             )
                         )
-                        .shadow(color: on && t.glow > 0 ? t.controlColor.opacity(0.45) : .clear, radius: 7)
+                        .shadow(color: on && t.dark && t.glow > 0 ? color.opacity(0.32) : .clear, radius: 6)
+
                     Circle()
                         .fill(
-                            RadialGradient(
-                                colors: [
-                                    Color.white.opacity(t.dark ? 0.56 : 0.86),
-                                    Color.white.opacity(t.dark ? 0.24 : 0.54),
-                                ],
-                                center: UnitPoint(x: 0.35, y: 0.30),
-                                startRadius: 0,
-                                endRadius: 16
-                            )
+                            on
+                                ? (t.dark ? Color(hex: 0xF4F7FB) : color)
+                                : (t.dark ? Color.white.opacity(0.42) : Color(hex: 0x151821, 0.36))
                         )
-                        .overlay(Circle().strokeBorder(Color.white.opacity(t.dark ? 0.50 : 0.90), lineWidth: 0.9))
-                        .frame(width: 20, height: 20)
-                        .shadow(color: .black.opacity(t.dark ? 0.42 : 0.20), radius: 3, y: 1)
-                        .padding(2)
+                        .frame(width: 16, height: 16)
+                        .shadow(color: on && t.dark && t.glow > 0 ? color.opacity(0.45) : .clear, radius: 3)
+                        .padding(3)
                 }
-                .frame(width: 44, height: 25)
+                .frame(width: 40, height: 22)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: on)
             }
             .buttonStyle(.plain)
@@ -482,7 +1032,7 @@ struct ThemeSwitch: ToggleStyle {
     }
 }
 
-/// Segmented bento chip track: selected tab uses translucent tinted glass glow (zero solid white).
+/// 1A segmented crystal chip track: selected tab uses crisp translucent coral glass glow.
 struct ChipPicker<T: Hashable>: View {
     @Binding var selection: T
     var options: [(T, String)]
@@ -501,26 +1051,23 @@ struct ChipPicker<T: Hashable>: View {
                     }
                 } label: {
                     Text(title)
-                        .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                        .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                         .allowsTightening(true)
-                        .padding(.horizontal, 11).padding(.vertical, 5)
+                        .padding(.horizontal, 11).padding(.vertical, 4.5)
                         .foregroundStyle(selected ? t.ctaInk(for: t.controlColor) : t.muted)
                         .background {
                             if selected {
                                 Capsule()
-                                    .fill(t.controlColor.opacity(t.dark ? 0.24 : 0.18))
-                                    .overlay(
-                                        Capsule().fill(Color.white.opacity(t.dark ? 0.08 : 0.28))
-                                    )
+                                    .fill(t.controlColor.opacity(t.dark ? 0.22 : 0.18))
                                     .overlay(
                                         Capsule().strokeBorder(
-                                            t.controlColor.opacity(t.dark ? 0.58 : 0.56),
+                                            t.controlColor.opacity(t.dark ? 0.54 : 0.52),
                                             lineWidth: 1
                                         )
                                     )
-                                    .shadow(color: t.controlColor.opacity(t.glow > 0 ? 0.35 : 0), radius: 7)
+                                    .shadow(color: t.controlColor.opacity(t.dark && t.glow > 0 ? 0.28 : 0), radius: 6)
                             }
                         }
                         .contentShape(Capsule())
@@ -529,18 +1076,31 @@ struct ChipPicker<T: Hashable>: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(3)
-        .background(t.bentoBg, in: Capsule())
-        .overlay(Capsule().strokeBorder(t.rim2, lineWidth: t.highContrast ? 1.5 : 1))
+        .padding(2.5)
+        .background(
+            t.highContrast
+                ? t.bentoBg
+                : (t.dark ? Color.white.opacity(0.042) : Color.white.opacity(0.38)),
+            in: Capsule()
+        )
+        .overlay(
+            Capsule().strokeBorder(
+                t.highContrast
+                    ? t.fg
+                    : (t.dark ? Color.white.opacity(0.14) : Color.white.opacity(0.86)),
+                lineWidth: t.highContrast ? 1.5 : 1
+            )
+        )
     }
 }
 
-/// A slider drawn as dots, one per step.
+/// 1A Precision OLED Dot-Matrix slider: flat-luminous LED dots + outer Halo ring on active value.
 struct DotStepper: View {
     @Binding var value: Int
     var range: ClosedRange<Int>
     var step: Int
     var unit: String
+    var accent: Color? = nil
     @Environment(\.theme) private var t
     @Environment(\.liveWindowBlur) private var liveWindowBlur
 
@@ -548,19 +1108,46 @@ struct DotStepper: View {
     private var index: Int { (value - range.lowerBound) / step }
 
     var body: some View {
+        let baseAccent = accent ?? t.controlColor
+        let isEmerald = accent == t.brk
+        let peakFill: Color = isEmerald
+            ? (t.dark ? t.brkMist : Color(hex: 0x2FA56F))
+            : (t.dark ? t.focusMist : Color(hex: 0xDE5D49))
+        let ringColor: Color = isEmerald
+            ? (t.dark ? t.brkMist : Color(hex: 0x258B5D))
+            : (t.dark ? t.focusMist : Color(hex: 0xD45642))
+        let socketColor = t.highContrast
+            ? t.track
+            : (t.dark ? Color.white.opacity(0.08) : Color(hex: 0x141A24, 0.09))
+
         let content = HStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { i in
                 let cur = i == index
-                Circle().fill(cur ? t.controlColor : (i < index ? t.fg.opacity(0.75) : t.track))
-                    .frame(width: cur ? 10 : 6.5, height: cur ? 10 : 6.5)
-                    .shadow(color: cur && t.glow > 0 ? t.controlColor.opacity(0.85) : .clear, radius: 5)
-                    .frame(width: 13, height: 22)
-                    .contentShape(Rectangle())
-                    .onTapGesture { value = range.lowerBound + i * step }
+                let lit = i < index
+                let dotSize: CGFloat = cur ? 7.8 : (lit ? 6.4 : 4.8)
+                ZStack {
+                    if cur {
+                        if t.dark && t.glow > 0 && !t.highContrast {
+                            Circle()
+                                .fill(baseAccent.opacity(0.28))
+                                .frame(width: 14, height: 14)
+                                .blur(radius: 2.5)
+                        }
+                        Circle()
+                            .strokeBorder(ringColor.opacity(t.dark ? 0.68 : 0.78), lineWidth: 0.95)
+                            .frame(width: 12.2, height: 12.2)
+                    }
+                    Circle()
+                        .fill(cur ? peakFill : (lit ? baseAccent.opacity(t.dark ? 0.82 : 0.78) : socketColor))
+                        .frame(width: dotSize, height: dotSize)
+                }
+                .frame(width: 12.5, height: 22)
+                .contentShape(Rectangle())
+                .onTapGesture { value = range.lowerBound + i * step }
             }
             Num.value("\(value)", unit: " \(unit)", dim: t.dim)
-                .font(.system(size: 14, weight: .medium)).monospacedDigit()
-                .frame(minWidth: 66, alignment: .trailing)
+                .font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                .frame(minWidth: 58, alignment: .trailing)
         }
         .help("Click a dot or press Left/Right arrow keys to adjust")
         .accessibilityElement(children: .ignore)
@@ -576,7 +1163,8 @@ struct DotStepper: View {
         if liveWindowBlur {
             content
                 .modifier(DotStepperFocusModifier(
-                    onDecrement: { value = max(range.lowerBound, value - step) },
+                    accent: baseAccent,
+                    onDecrement: { value = max(range.upperBound == range.lowerBound ? value : range.lowerBound, value - step) },
                     onIncrement: { value = min(range.upperBound, value + step) }
                 ))
         } else {
@@ -586,6 +1174,7 @@ struct DotStepper: View {
 }
 
 private struct DotStepperFocusModifier: ViewModifier {
+    var accent: Color
     var onDecrement: () -> Void
     var onIncrement: () -> Void
     @FocusState private var isFocused: Bool
@@ -598,7 +1187,7 @@ private struct DotStepperFocusModifier: ViewModifier {
             .background {
                 if focused {
                     Capsule()
-                        .fill(t.controlColor.opacity(t.dark ? 0.13 : 0.09))
+                        .fill(accent.opacity(t.dark ? 0.13 : 0.09))
                         .overlay(
                             Capsule()
                                 .fill(Color.white.opacity(t.dark ? 0.03 : 0.16))
@@ -610,7 +1199,7 @@ private struct DotStepperFocusModifier: ViewModifier {
                                     lineWidth: t.highContrast ? 1.5 : 0
                                 )
                         )
-                        .shadow(color: t.glow > 0 ? t.controlColor.opacity(t.dark ? 0.34 : 0.24) : .clear, radius: 9)
+                        .shadow(color: t.glow > 0 ? accent.opacity(t.dark ? 0.34 : 0.24) : .clear, radius: 9)
                         .padding(.horizontal, -9)
                         .padding(.vertical, -3)
                         .transition(.opacity.animation(reduceMotion ? nil : .easeOut(duration: 0.18)))
@@ -624,25 +1213,49 @@ private struct DotStepperFocusModifier: ViewModifier {
     }
 }
 
-/// Small uppercase heading over a group in Settings.
+/// Small uppercase heading with a 1A precision micro-dot over each group in Settings.
 struct GroupHeading: View {
     var text: String
+    var mint = false
     @Environment(\.theme) private var t
     var body: some View {
-        Text(text).font(.system(size: 11, weight: .semibold)).tracking(1.2).textCase(.uppercase)
-            .foregroundStyle(t.muted).padding(.horizontal, 8).padding(.top, 6)
+        HStack(spacing: 6) {
+            Circle()
+                .fill(mint ? t.brk : t.focus)
+                .frame(width: 4.5, height: 4.5)
+                .opacity(0.88)
+            Text(text)
+                .font(.system(size: 10.5, weight: .semibold))
+                .tracking(1.1)
+                .textCase(.uppercase)
+                .foregroundStyle(t.muted)
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 6)
     }
 }
 
-/// A frosted bento well that groups rows in Settings and History.
+/// 1A translucent crystal glass well matching `HistoryVizBox`.
 struct Well<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.theme) private var t
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: t.tileRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         VStack(spacing: 0) { content }
-            .background(t.wellBg, in: shape)
-            .overlay(shape.strokeBorder(t.rim2, lineWidth: t.highContrast ? 2 : 1))
+            .background(
+                t.highContrast
+                    ? t.wellBg
+                    : (t.dark ? Color.white.opacity(0.042) : Color.white.opacity(0.38)),
+                in: shape
+            )
+            .overlay(
+                shape.strokeBorder(
+                    t.highContrast
+                        ? t.fg
+                        : (t.dark ? Color.white.opacity(0.14) : Color.white.opacity(0.86)),
+                    lineWidth: t.highContrast ? 1.5 : 1
+                )
+            )
     }
 }
 
@@ -652,8 +1265,13 @@ struct WellRow<Content: View>: View {
     @Environment(\.theme) private var t
     var body: some View {
         VStack(spacing: 0) {
-            if divider { Rectangle().fill(t.divider).frame(height: 1).padding(.leading, 16) }
-            content.padding(.horizontal, 16).padding(.vertical, 11)
+            if divider {
+                Rectangle()
+                    .fill(t.dark ? Color.white.opacity(0.075) : Color(hex: 0x141A24, 0.08))
+                    .frame(height: 1)
+                    .padding(.leading, 14)
+            }
+            content.padding(.horizontal, 14).padding(.vertical, 10)
         }
     }
 }

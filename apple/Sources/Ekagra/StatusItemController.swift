@@ -13,6 +13,7 @@ final class StatusItemController: NSObject {
     private var clickMonitor: Any?
     private var bag = Set<AnyCancellable>()
     private var lastTitle = ""
+    private var lastFont: TimerFont?
 
     init(model: AppModel, windows: WindowManager) {
         self.model = model
@@ -60,10 +61,12 @@ final class StatusItemController: NSObject {
         let title = display == .glyphOnly ? "" : waitingText
         let image = display == .timeOnly ? nil : Glyph.image(glyph)
         if b.image !== image { b.image = image }
-        if title != lastTitle {
+        let fontChoice = model.settings.timerFont
+        if title != lastTitle || fontChoice != lastFont {
             lastTitle = title
+            lastFont = fontChoice
             b.attributedTitle = NSAttributedString(string: title.isEmpty ? "" : " " + title, attributes: [
-                .font: Self.titleFont,
+                .font: Self.menuBarFont(for: fontChoice),
             ])
         }
         let axTime: String
@@ -81,7 +84,27 @@ final class StatusItemController: NSObject {
         if label != lastLabel { lastLabel = label; b.setAccessibilityLabel(label) }
     }
     private var lastLabel = ""
-    private static let titleFont = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+    private static func menuBarFont(for choice: TimerFont) -> NSFont {
+        let size = NSFont.systemFontSize
+        let base: NSFont
+        let design: NSFontDescriptor.SystemDesign
+        switch choice {
+        case .rounded:
+            base = .monospacedDigitSystemFont(ofSize: size, weight: .medium)
+            design = .rounded
+        case .ultraLight:
+            base = .monospacedDigitSystemFont(ofSize: size, weight: .light)
+            design = .default
+        case .mono, .dotMatrix, .hairline:
+            base = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
+            design = .monospaced
+        case .serif:
+            base = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
+            design = .serif
+        }
+        guard design != .default, let desc = base.fontDescriptor.withDesign(design) else { return base }
+        return NSFont(descriptor: desc, size: size) ?? base
+    }
 
     @objc private func clicked() {
         let ev = NSApp.currentEvent

@@ -137,6 +137,10 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(legacy.smartPauseOnCall, true)
         XCTAssertEqual(legacy.idlePauseMinutes, 0)
         XCTAssertEqual(legacy.soundVolume, 0.7)
+        XCTAssertEqual(legacy.timerFont, .dotMatrix)
+
+        let unknownFont = try JSONDecoder().decode(EkagraSettings.self, from: Data(#"{"timerFont":"futureFont"}"#.utf8))
+        XCTAssertEqual(unknownFont.timerFont, .dotMatrix)
 
         // Out-of-range values, NaN volume, unknown shortcut keys, and oversized strings are sanitized.
         var bad = EkagraSettings()

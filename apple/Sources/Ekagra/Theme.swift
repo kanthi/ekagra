@@ -8,6 +8,7 @@ struct Theme {
     var dark = false
     var highContrast = false
     var timer: TimerStyle = .halo
+    var timerFont: TimerFont = .dotMatrix
 
     // Typography & inks
     var fg = Color(hex: 0x151821)
@@ -78,7 +79,28 @@ struct Theme {
     }
 
     func num(_ size: CGFloat) -> Font {
-        .system(size: size, weight: numeralsFontWeight)
+        switch timerFont {
+        case .rounded:
+            return .system(size: size, weight: .medium, design: .rounded)
+        case .ultraLight:
+            return .system(size: size, weight: .ultraLight, design: .default)
+        case .mono:
+            return .system(size: size, weight: .light, design: .monospaced)
+        case .serif:
+            return .system(size: size, weight: .regular, design: .serif)
+        case .dotMatrix, .hairline:
+            return .system(size: size, weight: numeralsFontWeight, design: .monospaced)
+        }
+    }
+
+    var effectiveNumeralTracking: CGFloat {
+        switch timerFont {
+        case .rounded: return -0.03
+        case .ultraLight: return -0.055
+        case .mono: return -0.04
+        case .serif: return -0.025
+        case .dotMatrix, .hairline: return numeralTracking
+        }
     }
 
     private static let cachedLight = build(dark: false, highContrast: false)
@@ -86,13 +108,16 @@ struct Theme {
     private static let cachedLightHC = build(dark: false, highContrast: true)
     private static let cachedDarkHC = build(dark: true, highContrast: true)
 
-    static func make(dark: Bool, highContrast: Bool = false) -> Theme {
+    static func make(dark: Bool, highContrast: Bool = false, timerFont: TimerFont = .dotMatrix) -> Theme {
+        var base: Theme
         switch (dark, highContrast) {
-        case (false, false): return cachedLight
-        case (true, false): return cachedDark
-        case (false, true): return cachedLightHC
-        case (true, true): return cachedDarkHC
+        case (false, false): base = cachedLight
+        case (true, false): base = cachedDark
+        case (false, true): base = cachedLightHC
+        case (true, true): base = cachedDarkHC
         }
+        base.timerFont = timerFont
+        return base
     }
 
     private static func build(dark: Bool, highContrast: Bool) -> Theme {
@@ -229,6 +254,7 @@ extension Color {
 final class LookStore: ObservableObject {
     static let shared = LookStore()
     @Published private(set) var appearance: AppearanceChoice = .system
+    @Published private(set) var timerFont: TimerFont = .dotMatrix
     /// System Settings -> Accessibility -> Display -> Increase contrast.
     @Published private(set) var increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
     private var contrastObserver: NSObjectProtocol?
@@ -246,6 +272,7 @@ final class LookStore: ObservableObject {
 
     func update(from s: EkagraSettings) {
         if appearance != s.appearance { appearance = s.appearance }
+        if timerFont != s.timerFont { timerFont = s.timerFont }
     }
 
     /// Resolved light/dark mode for AppKit chrome (window appearance, break overlay blur).
@@ -254,7 +281,7 @@ final class LookStore: ObservableObject {
         return appearance.isDark(systemDark: system)
     }
 
-    var current: Theme { Theme.make(dark: isDark, highContrast: increaseContrast) }
+    var current: Theme { Theme.make(dark: isDark, highContrast: increaseContrast, timerFont: timerFont) }
 }
 
 private struct ThemeKey: EnvironmentKey {
@@ -276,7 +303,7 @@ struct ThemeRoot<Content: View>: View {
 
     var body: some View {
         let dark = look.appearance.isDark(systemDark: system == .dark)
-        let t = Theme.make(dark: dark, highContrast: look.increaseContrast)
+        let t = Theme.make(dark: dark, highContrast: look.increaseContrast, timerFont: look.timerFont)
         content
             .environment(\.theme, t)
             .environment(\.colorScheme, t.scheme)

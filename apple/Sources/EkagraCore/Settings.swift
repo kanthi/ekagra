@@ -48,6 +48,27 @@ public enum TimerStyle: String, Codable, CaseIterable, Sendable {
     public var title: String { "Halo Circle" }
 }
 
+/// Numeral style used inside timer clocks across the app.
+public enum TimerFont: String, Codable, CaseIterable, Sendable {
+    case dotMatrix
+    case rounded
+    case ultraLight
+    case mono
+    case hairline
+    case serif
+
+    public var title: String {
+        switch self {
+        case .dotMatrix: return "Aura Dot Matrix"
+        case .rounded: return "SF Pro Rounded"
+        case .ultraLight: return "SF Pro Ultra-Light"
+        case .mono: return "SF Mono Light"
+        case .hairline: return "Hairline Segment"
+        case .serif: return "New York Serif"
+        }
+    }
+}
+
 /// Something a global keyboard shortcut can do.
 public enum ShortcutAction: String, Codable, CaseIterable, Sendable {
     case toggle, skip, panel, delay
@@ -130,6 +151,8 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
 
     public var theme: ThemeID = .aura
     public var appearance: AppearanceChoice = .system
+    /// Numeral font style used in timers across Panel, Break, Menu, and Heads-Up.
+    public var timerFont: TimerFont = .dotMatrix
     /// Retained as nil for sync compatibility; `effectiveTimer` is always `.halo`.
     public var timerStyle: TimerStyle?
 
@@ -204,6 +227,7 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
         // Unknown values (say, a theme from a newer version arriving through iCloud) fall back to the defaults.
         theme = (try? c.decodeIfPresent(ThemeID.self, forKey: .theme)) ?? d.theme
         appearance = (try? c.decodeIfPresent(AppearanceChoice.self, forKey: .appearance)) ?? d.appearance
+        timerFont = (try? c.decodeIfPresent(TimerFont.self, forKey: .timerFont)) ?? d.timerFont
         timerStyle = (try? c.decodeIfPresent(TimerStyle.self, forKey: .timerStyle)) ?? nil
     }
 }
