@@ -9,7 +9,7 @@ Product spec: [../docs/product.md](../docs/product.md). Release and permissions:
 | Path | What |
 |---|---|
 | `Sources/EkagraCore/` | Timer engine (including Overtime/Flowtime), settings (`TimerFont`), history maths (dot-matrix scaling, peak hour, streaks). No UI; covered by tests. |
-| `Sources/Ekagra/` | The app: D5 Dock × 1A OLED Hybrid menu-bar glyph, Direction B1 glass panel & full-screen break with Swell Wave, right-click menu, heads-up card, 1A OLED Dot-Matrix Settings & History, SmartAwareness (call/idle), offline synthesized chimes, AppIntents Shortcuts, SwiftData store, notifications. |
+| `Sources/Ekagra/` | The app: B1 Bold Pie Dial menu-bar glyph, Direction B1 glass panel & full-screen break with Swell Wave, right-click menu, heads-up card, 1A OLED Dot-Matrix Settings & History, SmartAwareness (call/idle), offline synthesized chimes, AppIntents Shortcuts, SwiftData store, notifications. |
 | `Tests/EkagraCoreTests/` | Engine and sync-format tests (`swift test`). `SharedFixtureTests` reads `../shared/fixtures/`. |
 | `Resources/AppIcon.icon` | App icon as an Icon Composer file: Liquid Glass layers with default, dark, clear and tinted appearances. `bundle.sh` compiles it with `actool`. See [App icon](#app-icon). |
 | `Resources/AppIcon.icns` | Flat fallback icon for toolchains older than Xcode 26, made by `../design/tools/make_appicon.sh`. |

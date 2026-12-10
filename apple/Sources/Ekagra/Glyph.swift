@@ -1,26 +1,26 @@
 import AppKit
 
-/// Menu-bar glyphs (D5 — Dock Icon × 1A OLED Hybrid):
-/// - Idle / ready / after completion: monochrome template full bezel ring + 3-dot vertical OLED center pillar (no checkmark).
-/// - Paused: monochrome template full bezel ring + 2×3 dot-matrix pause bars (crisp white on dark menu bars).
-/// - Running Focus: full adaptive bezel ring + sweeping coral progress arc with luminous tip dot + 3-dot vertical coral center pillar.
-/// - Running Break: full adaptive bezel ring + sweeping emerald progress arc with luminous tip dot + 3-dot vertical emerald center pillar.
-/// - Overtime: full adaptive bezel ring + full 360° coral inner halo + 3-dot vertical emerald center pillar.
+/// Menu-bar glyphs (B1 — Bold Pie Dial):
+/// - Idle / ready / after completion: bold monochrome template ring with crisp 12-o'clock hand & center dot (no checkmark).
+/// - Paused: bold monochrome template ring with thick solid vertical pause bars (crisp white on dark menu bars).
+/// - Running Focus: bold adaptive outer ring + vivid solid coral pie wedge sweeping clockwise from 12 o'clock.
+/// - Running Break: bold adaptive outer ring + vivid solid emerald pie wedge sweeping clockwise from 12 o'clock.
+/// - Overtime: bold adaptive outer ring + solid coral inner disc with a crisp white `+` symbol.
 @MainActor
 enum Glyph {
-    /// Number of discrete arc sweep steps (15° per step for smooth visual sweep and low wake frequency).
+    /// Number of discrete pie sweep steps (15° per step for smooth visual sweep and low wake frequency).
     nonisolated static let arcSteps = 24
 
     enum State: Hashable {
-        /// Monochrome full bezel ring + 3-dot vertical pillar (idle, ready, and after an interval completes).
+        /// Monochrome bold ring + clock hand & center dot (idle, ready, and after an interval completes).
         case idle
-        /// Monochrome 2×3 dot-matrix pause bars inside the full outer bezel ring.
+        /// Monochrome bold ring + thick solid vertical pause bars.
         case paused
-        /// Full outer bezel + vivid Focus coral sweeping arc + 3-dot vertical coral pillar (`step` in `1...arcSteps`).
+        /// Bold outer ring + vivid solid Focus coral pie wedge (`step` in `1...arcSteps`).
         case focus(step: Int)
-        /// Full outer bezel + vivid Break emerald sweeping arc + 3-dot vertical emerald pillar (`step` in `1...arcSteps`).
+        /// Bold outer ring + vivid solid Break emerald pie wedge (`step` in `1...arcSteps`).
         case rest(step: Int)
-        /// Full outer bezel + complete coral inner halo + 3-dot vertical emerald center pillar.
+        /// Bold outer ring + solid coral inner disc with crisp white `+`.
         case overtime
 
         static func focus(fraction: Double) -> State { .focus(step: quantize(fraction)) }
@@ -56,45 +56,31 @@ enum Glyph {
         NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
 
-    /// Adaptive monochrome ink for the always-full outer bezel ring in colored (non-template) states.
+    /// Adaptive monochrome ink for the always-full bold outer ring in colored (non-template) states.
     private static func ringInk() -> NSColor {
         isDarkMenuBar
-            ? NSColor.white.withAlphaComponent(0.92)
-            : NSColor.black.withAlphaComponent(0.86)
+            ? NSColor.white.withAlphaComponent(0.95)
+            : NSColor.black.withAlphaComponent(0.90)
     }
 
-    /// Subtle recessed track behind the sweeping inner progress arc.
-    private static var trackColor: NSColor {
-        isDarkMenuBar
-            ? NSColor.white.withAlphaComponent(0.18)
-            : NSColor.black.withAlphaComponent(0.14)
-    }
-
-    /// Vivid pastel tomato red matching the app window's Focus accent (#E87461), tuned for 18×18 menu-bar clarity.
+    /// Punchy Focus coral tuned for instant 18×18 menu-bar visibility.
     private static var focusColor: NSColor {
         isDarkMenuBar
-            ? NSColor(srgbRed: 0.94, green: 0.44, blue: 0.36, alpha: 1.0)
-            : NSColor(srgbRed: 0.89, green: 0.37, blue: 0.29, alpha: 1.0)
+            ? NSColor(srgbRed: 1.00, green: 0.42, blue: 0.34, alpha: 1.0)
+            : NSColor(srgbRed: 0.90, green: 0.30, blue: 0.22, alpha: 1.0)
     }
 
-    /// Vivid pastel emerald green matching the app window's Break accent (#4EB987), tuned for 18×18 menu-bar clarity.
+    /// Punchy Break emerald tuned for instant 18×18 menu-bar visibility.
     private static var breakColor: NSColor {
         isDarkMenuBar
-            ? NSColor(srgbRed: 0.33, green: 0.80, blue: 0.58, alpha: 1.0)
-            : NSColor(srgbRed: 0.21, green: 0.62, blue: 0.43, alpha: 1.0)
-    }
-
-    /// Bright tip dot at the leading end of the sweeping arc (echoing the Dock app icon's glowing bead).
-    private static var tipDotColor: NSColor {
-        isDarkMenuBar
-            ? NSColor(srgbRed: 1.0, green: 0.97, blue: 0.95, alpha: 0.96)
-            : NSColor.white.withAlphaComponent(0.95)
+            ? NSColor(srgbRed: 0.24, green: 0.82, blue: 0.55, alpha: 1.0)
+            : NSColor(srgbRed: 0.12, green: 0.64, blue: 0.40, alpha: 1.0)
     }
 
     private static func fullRing(color: NSColor) {
         color.setStroke()
         let p = NSBezierPath(ovalIn: NSRect(x: 1.8, y: 1.8, width: 14.4, height: 14.4))
-        p.lineWidth = 1.25
+        p.lineWidth = 1.65
         p.stroke()
     }
 
@@ -103,82 +89,65 @@ enum Glyph {
         NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: r * 2, height: r * 2)).fill()
     }
 
-    /// Draws the 3-dot vertical OLED center pillar (the Dock icon's `|` translated to 1A Dot-Matrix).
-    private static func centerDotPillar(color: NSColor, radius: CGFloat, spacing: CGFloat) {
-        for dy in [-spacing, CGFloat(0), spacing] {
-            fillDot(x: 9.0, y: 9.0 + dy, radius: radius, color: color)
+    /// Draws the bold solid filled pie wedge sweeping clockwise from 12 o'clock inside the outer ring.
+    private static func filledPie(step: Int, color: NSColor) {
+        let pieR: CGFloat = 5.1
+        if step >= arcSteps {
+            fillDot(x: 9.0, y: 9.0, radius: pieR, color: color)
+            return
         }
-    }
-
-    /// Draws the Dock-inspired inner sweeping arc with recessed track, bright tip dot, and 3-dot OLED pillar.
-    private static func sweepingDockHybrid(step: Int, color: NSColor) {
-        let arcR: CGFloat = 4.8
-        let fraction = Double(min(arcSteps, max(1, step))) / Double(arcSteps)
-
-        // Subtle recessed inner track ring
-        trackColor.setStroke()
-        let track = NSBezierPath(ovalIn: NSRect(x: 9 - arcR, y: 9 - arcR, width: arcR * 2, height: arcR * 2))
-        track.lineWidth = 1.35
-        track.stroke()
-
-        // Sweeping progress arc starting at 12 o'clock clockwise (flipped coordinates: -π/2 -> +angle)
+        let fraction = Double(max(1, step)) / Double(arcSteps)
         let startRad = -CGFloat.pi / 2
-        let sweepRad = CGFloat(min(0.996, max(0.04, fraction))) * 2 * .pi
-        let endRad = startRad + sweepRad
+        let endRad = startRad + CGFloat(fraction) * 2 * .pi
 
         if let cg = NSGraphicsContext.current?.cgContext {
             cg.saveGState()
-            cg.setStrokeColor(color.cgColor)
-            cg.setLineWidth(1.65)
-            cg.setLineCap(.round)
-            if step >= arcSteps {
-                cg.addEllipse(in: CGRect(x: 9 - arcR, y: 9 - arcR, width: arcR * 2, height: arcR * 2))
-            } else {
-                // In flipped AppKit coordinates (y-down), clockwise: false sweeps toward increasing angles (visually clockwise).
-                cg.addArc(center: CGPoint(x: 9, y: 9), radius: arcR, startAngle: startRad, endAngle: endRad, clockwise: false)
-            }
-            cg.strokePath()
+            cg.setFillColor(color.cgColor)
+            cg.move(to: CGPoint(x: 9.0, y: 9.0))
+            // In flipped AppKit coordinates (y-down), clockwise: false sweeps toward increasing angle (visually clockwise).
+            cg.addArc(center: CGPoint(x: 9.0, y: 9.0), radius: pieR, startAngle: startRad, endAngle: endRad, clockwise: false)
+            cg.closePath()
+            cg.fillPath()
             cg.restoreGState()
         }
-
-        // Signature luminous leading tip bead (matches the Dock app icon's arc tip highlight)
-        let tipAngle = step >= arcSteps ? startRad : endRad
-        let tipX = 9.0 + cos(tipAngle) * arcR
-        let tipY = 9.0 + sin(tipAngle) * arcR
-        fillDot(x: tipX, y: tipY, radius: 0.62, color: tipDotColor)
-
-        // 3-dot vertical OLED center pillar
-        centerDotPillar(color: color, radius: 0.90, spacing: 2.35)
     }
 
     private static func draw(_ state: State) {
         switch state {
         case .idle:
-            // Template image: full bezel ring + 3-dot vertical OLED pillar (no checkmark after completion).
+            // Template image: bold full outer ring + crisp 12-o'clock hand & center dot (no checkmark).
             fullRing(color: .black)
-            centerDotPillar(color: .black, radius: 1.0, spacing: 2.65)
+            let hand = NSBezierPath()
+            hand.move(to: NSPoint(x: 9.0, y: 9.0))
+            hand.line(to: NSPoint(x: 9.0, y: 4.65))
+            hand.lineWidth = 1.65
+            hand.lineCapStyle = .round
+            hand.stroke()
+            fillDot(x: 9.0, y: 9.0, radius: 1.55, color: .black)
         case .paused:
-            // Template image: crisp white 2×3 dot-matrix pause bars on dark menu bars, black on light menu bars.
+            // Template image: bold full outer ring + thick solid twin vertical pause bars.
             fullRing(color: .black)
-            for px in [CGFloat(7.05), CGFloat(10.95)] {
-                for py in [CGFloat(6.35), CGFloat(9.0), CGFloat(11.65)] {
-                    fillDot(x: px, y: py, radius: 1.0, color: .black)
-                }
-            }
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: NSRect(x: 6.0, y: 5.4, width: 2.1, height: 7.2), xRadius: 0.9, yRadius: 0.9).fill()
+            NSBezierPath(roundedRect: NSRect(x: 9.9, y: 5.4, width: 2.1, height: 7.2), xRadius: 0.9, yRadius: 0.9).fill()
         case .focus(let step):
             fullRing(color: ringInk())
-            sweepingDockHybrid(step: step, color: focusColor)
+            filledPie(step: step, color: focusColor)
         case .rest(let step):
             fullRing(color: ringInk())
-            sweepingDockHybrid(step: step, color: breakColor)
+            filledPie(step: step, color: breakColor)
         case .overtime:
             fullRing(color: ringInk())
-            let arcR: CGFloat = 4.8
-            focusColor.setStroke()
-            let halo = NSBezierPath(ovalIn: NSRect(x: 9 - arcR, y: 9 - arcR, width: arcR * 2, height: arcR * 2))
-            halo.lineWidth = 1.65
-            halo.stroke()
-            centerDotPillar(color: breakColor, radius: 0.94, spacing: 2.35)
+            fillDot(x: 9.0, y: 9.0, radius: 5.1, color: focusColor)
+            NSColor.white.setStroke()
+            let plus = NSBezierPath()
+            plus.move(to: NSPoint(x: 9.0, y: 6.35))
+            plus.line(to: NSPoint(x: 9.0, y: 11.65))
+            plus.move(to: NSPoint(x: 6.35, y: 9.0))
+            plus.line(to: NSPoint(x: 11.65, y: 9.0))
+            plus.lineWidth = 1.65
+            plus.lineCapStyle = .round
+            plus.stroke()
         }
     }
 }

@@ -10,19 +10,19 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/ekagra-demo.gif" width="760" alt="Ekagra 0.2.1 animated demo — Focus Panel, D5 Dock × 1A OLED Menu Bar Icon, Crystal Glass Break, 1A Dot-Matrix History and Settings">
+  <img src="docs/screenshots/ekagra-demo.gif" width="760" alt="Ekagra 0.2.2 animated demo — Focus Panel, B1 Bold Pie Dial Menu Bar Icon, Crystal Glass Break, 1A Dot-Matrix History and Settings">
 </p>
 
 <p align="center">
-  <strong>Version <code>0.2.1</code> (build 10)</strong> · macOS 14+ (Apple silicon default, optional universal) · App Sandbox ·
+  <strong>Version <code>0.2.2</code> (build 11)</strong> · macOS 14+ (Apple silicon default, optional universal) · App Sandbox ·
   <a href="demo/ekagra-demo.mp4">Watch 1080p demo (MP4)</a>
 </p>
 
 ---
 
-## Highlights in `0.2.1`
+## Highlights in `0.2.2`
 
-- **D5 Dock Icon × 1A OLED Hybrid Menu-Bar Icon.** Translates Ekagra’s Dark Obsidian / Light Pearl Dock icon directly into the menu bar: an always-full bezel ring with a **3-dot vertical OLED center pillar** at idle/completion (no checkmark), crisp **2×3 dot-matrix pause bars** when paused, a **24-step sweeping coral (Focus) or emerald (Break) inner progress arc** with the Dock icon’s **luminous leading tip dot**, and a full coral halo around an emerald 3-dot pillar in Overtime.
+- **B1 Bold Pie Dial Menu-Bar Icon.** Engineered for instant arm’s-length visibility at `18×18 pt`: a bold monochrome outer ring with a 12-o’clock hand & center dot at idle/completion (no checkmark), thick solid **twin pause bars (`||`)** when paused, a vivid **24-step solid coral (Focus) or emerald (Break) pie wedge** sweeping clockwise as time drains, and a solid coral disc with a crisp white **`+`** in Overtime.
 - **6 Timer Fonts (Aura Dot Matrix default).** Switch live between **Aura Dot Matrix** (Nothing OS 5×7 circular LED grid), **Geometric Hairline**, **SF Rounded**, **SF Ultra-Light**, **SF Mono**, and **New York Serif** in Settings — applied consistently across the Start Panel, Break screen, Heads-Up card, History hero totals, and live Settings cadence readout.
 - **Direction B1 Crystal Glass Break & Start Panel.** A single ultra-translucent crystal glass slab over the full-screen blurred desktop with an enlarged spectral **Halo Circle** dial and elastic **Swell Wave** entry/exit transitions. Controls rest subtly faded and bloom smoothly to full clarity on hover. `Esc` always hides the break screen — it never locks you out.
 - **1A Precision OLED Dot-Matrix History.** Compact crystal-glass instrument across **Today** (hourly dot-pulse + session strip), **Week** (7-day dot columns + average rhythm guide), **Month** (30-day graduated dot constellation linked by a glowing emerald streak thread), and **All** (6-month dot matrix + lifetime stats), paired with a 3-column whispered stat strip.
@@ -36,10 +36,10 @@ The full product specification is in [docs/product.md](docs/product.md).
 
 ---
 
-## D5 Menu-Bar Icon States
+## B1 Menu-Bar Icon States
 
 <p align="center">
-  <img src="docs/screenshots/aura-menubar-m2.jpg" width="760" alt="Ekagra D5 Dock Icon × 1A OLED Hybrid menu-bar icon across Dark and Light macOS menu bars">
+  <img src="docs/screenshots/aura-menubar-m2.jpg" width="760" alt="Ekagra B1 Bold Pie Dial menu-bar icon across Dark and Light macOS menu bars">
 </p>
 
 ---
@@ -78,8 +78,8 @@ Pick **System**, **Light**, or **Dark** in Settings → Appearance. With macOS *
 
 | Edition | Folder | Status |
 |---|---|---|
-| **macOS** | [`apple/`](apple/README.md) | **Working release (`0.2.1`).** macOS 14+, Apple silicon (`arm64`) default (`UNIVERSAL=1` opt-in), App Sandbox, Hardened Runtime, zero extra TCC permissions. |
-| **Android** | [`android/`](android/README.md) | Core skeleton (`0.2.1`): Gradle project + shared Kotlin sync format. |
+| **macOS** | [`apple/`](apple/README.md) | **Working release (`0.2.2`).** macOS 14+, Apple silicon (`arm64`) default (`UNIVERSAL=1` opt-in), App Sandbox, Hardened Runtime, zero extra TCC permissions. |
+| **Android** | [`android/`](android/README.md) | Core skeleton (`0.2.2`): Gradle project + shared Kotlin sync format. |
 | **iPhone** | `apple/` (planned) | Will share `apple/Sources/EkagraCore` with macOS. |
 
 All editions share one spec and sync file format (`shared/sync-format.md`) so a Mac and a phone can share the same sync folder.
@@ -90,7 +90,7 @@ All editions share one spec and sync file format (`shared/sync-format.md`) so a 
 
 | Path | What |
 |---|---|
-| `VERSION` | Shared app version (`0.2.1`) read by `apple/scripts/bundle.sh`. |
+| `VERSION` | Shared app version (`0.2.2`) read by `apple/scripts/bundle.sh`. |
 | `apple/` | Swift package: `EkagraCore` (timer engine, settings, history math, sync archive) and `Ekagra` (SwiftUI + AppKit macOS app), unit/snapshot tests, and build/install/notarize scripts. |
 | `android/` | Gradle project: `core` (pure Kotlin, sync format) and `app` (Compose shell). |
 | `shared/` | Cross-platform sync/backup format (`sync-format.md`) and shared JSON fixtures. |

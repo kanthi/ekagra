@@ -650,7 +650,7 @@ private struct MenuBarGlyphBoard: View {
             StudioWallpaper(dark: dark)
             VStack(spacing: 10) {
                 HStack {
-                    Text(dark ? "DARK MENU BAR · D5 DOCK × 1A OLED HYBRID" : "LIGHT MENU BAR · D5 DOCK × 1A OLED HYBRID")
+                    Text(dark ? "DARK MENU BAR · B1 BOLD PIE DIAL" : "LIGHT MENU BAR · B1 BOLD PIE DIAL")
                         .font(.system(size: 9.5, weight: .semibold))
                         .tracking(1.0)
                         .foregroundStyle(dark ? Color.white.opacity(0.55) : Color(hex: 0x151821, 0.55))
