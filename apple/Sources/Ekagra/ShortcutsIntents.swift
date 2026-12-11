@@ -91,6 +91,76 @@ struct GetStatusIntent: AppIntent {
     }
 }
 
+struct SetSessionTagIntent: AppIntent {
+    static var title: LocalizedStringResource = "Set Focus Tag & Intention"
+    static var description = IntentDescription("Sets the optional session tag and 1-line focus intention in Ekagra.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Tag", default: "")
+    var tag: String
+
+    @Parameter(title: "Intention", default: "")
+    var intention: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let msg = AppDelegate.shared?.performIntentAction { model in
+            model.activeSessionTag = tag
+            model.sessionIntention = intention
+            return model.label.isEmpty ? "Cleared session tag." : "Session set to \(model.label)."
+        } ?? "Ekagra is not running."
+        return .result(value: msg, dialog: IntentDialog(stringLiteral: msg))
+    }
+}
+
+struct SetSoundscapeIntent: AppIntent {
+    static var title: LocalizedStringResource = "Set Focus Soundscape"
+    static var description = IntentDescription("Selects an offline ambient noise or Indian focus instrument in Ekagra (e.g. Brown Noise, Tanpura Drone, Bansuri Flute, Sitar Alap, Off).")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Soundscape Name", default: "Tanpura Drone")
+    var soundscapeName: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let msg = AppDelegate.shared?.performIntentAction { model in
+            let needle = soundscapeName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if let match = SoundscapeKind.allCases.first(where: { $0.title.lowercased() == needle || $0.rawValue.lowercased() == needle || $0.title.lowercased().contains(needle) }) {
+                model.settings.soundscape = match
+                return match == .off ? "Soundscape turned off." : "Soundscape set to \(match.title)."
+            }
+            return "Unknown soundscape '\(soundscapeName)'."
+        } ?? "Ekagra is not running."
+        return .result(value: msg, dialog: IntentDialog(stringLiteral: msg))
+    }
+}
+
+struct ApplyCadencePresetIntent: AppIntent {
+    static var title: LocalizedStringResource = "Apply Cadence Preset"
+    static var description = IntentDescription("Switches Ekagra to 25/5, 50/10, 90/20, or 15/3 focus cadence.")
+    static var openAppWhenRun: Bool = false
+
+    @Parameter(title: "Preset (25/5, 50/10, 90/20, or 15/3)", default: "50/10")
+    var presetName: String
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let msg = AppDelegate.shared?.performIntentAction { model in
+            let clean = presetName.replacingOccurrences(of: " ", with: "").lowercased()
+            if let match = CadencePreset.all.first(where: {
+                $0.title.replacingOccurrences(of: " ", with: "").lowercased() == clean
+                    || $0.id == clean
+                    || $0.subtitle.lowercased().contains(clean)
+            }) {
+                model.applyPreset(match)
+                return "Cadence set to \(match.title) (\(match.subtitle))."
+            }
+            return "Unknown preset '\(presetName)'. Try 25/5, 50/10, 90/20, or 15/3."
+        } ?? "Ekagra is not running."
+        return .result(value: msg, dialog: IntentDialog(stringLiteral: msg))
+    }
+}
+
 struct EkagraShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(

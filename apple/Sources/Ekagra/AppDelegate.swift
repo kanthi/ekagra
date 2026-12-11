@@ -9,6 +9,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController!
     private var headsUp: HeadsUpController!
     private var overlay: BreakOverlayController!
+    private var notchPill: NotchPillController!
+    private var ghostHud: GhostHudController!
     private var windows: WindowManager!
     private var notifier: Notifier!
 
@@ -28,14 +30,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notifier = Notifier(model: model)
         headsUp = HeadsUpController(model: model)
         overlay = BreakOverlayController(model: model)
+        notchPill = NotchPillController(model: model)
+        ghostHud = GhostHudController(model: model)
         statusItem = StatusItemController(model: model, windows: windows)
 
         model.onEvent = { [weak self] event in self?.handle(event) }
-        model.onOverlayChange = { [weak self] in self?.overlay.sync() }
+        model.onOverlayChange = { [weak self] in
+            self?.overlay.sync()
+            self?.syncHUDs()
+        }
+        model.onHudChange = { [weak self] in self?.syncHUDs() }
         model.onShortcutsChange = { [weak self] in self?.applyShortcuts() }
         applyShortcuts()
         installMainMenu()
         model.sync.start()
+        syncHUDs()
 
         #if EKAGRA_TEST_HOOKS
         if TestHooks.env("EKAGRA_AUTOSTART") == "1" { model.toggle() }
@@ -108,6 +117,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    private func syncHUDs() {
+        notchPill?.sync()
+        ghostHud?.sync()
+    }
+
     private func applyShortcuts() {
         HotKeys.shared.apply(model.settings.shortcuts) { [weak self] action in self?.run(action) }
     }
@@ -120,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .delay: if model.engine.canDelay { model.delay() } else { NSSound.beep() }
         }
         overlay.sync()
+        syncHUDs()
         statusItem.refresh()
     }
 
@@ -127,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let model else { return "Ekagra is starting up." }
         let message = action(model)
         overlay?.sync()
+        syncHUDs()
         statusItem?.refresh()
         return message
     }

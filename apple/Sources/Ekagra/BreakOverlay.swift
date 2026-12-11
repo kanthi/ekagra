@@ -169,15 +169,24 @@ struct BreakView: View {
     private var isOver: Bool { state == .over }
     private var glow: Color { isOver ? t.focus : t.brk }
     private var controlsAwake: Bool { hoveringCard || t.highContrast || NSWorkspace.shared.isVoiceOverEnabled }
+    private var breathingActive: Bool {
+        guard model.settings.breathingBreakHalo, !isOver else { return false }
+        if case .running = state { return true }
+        if case .waiting = state { return true }
+        return false
+    }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !waveActive)) { timeline in
+        let animateTimeline = waveActive || (breathingActive && !reduceMotion)
+        let interval: TimeInterval = waveActive ? (1.0 / 60.0) : (1.0 / 30.0)
+        TimelineView(.animation(minimumInterval: interval, paused: !animateTimeline)) { timeline in
             let waveProgress = currentProgress(at: timeline.date)
+            let breath = breathingState(at: timeline.date)
             ZStack {
                 t.veil.ignoresSafeArea()
                 if t.glow > 0 {
                     RadialGradient(
-                        colors: [glow.opacity(t.dark ? 0.18 : 0.16), .clear],
+                        colors: [glow.opacity((t.dark ? 0.18 : 0.16) * (breathingActive ? (0.85 + 0.30 * breath.amount) : 1.0)), .clear],
                         center: .center,
                         startRadius: 20,
                         endRadius: 460
@@ -191,7 +200,7 @@ struct BreakView: View {
                         .allowsHitTesting(false)
                 }
                 if showControls {
-                    wavedCard(progress: waveProgress)
+                    wavedCard(progress: waveProgress, breath: breath)
                 } else {
                     Ticking(clock: model.clock) {
                         ClockText(seconds: dialSeconds, size: 92, accent: glow)
@@ -221,12 +230,34 @@ struct BreakView: View {
         }
     }
 
+    private struct BreathSample {
+        var amount: Double // 0 = exhaled, 1 = inhaled
+        var label: String
+        static let rest = BreathSample(amount: 0, label: "")
+    }
+
+    private func breathingState(at date: Date) -> BreathSample {
+        guard breathingActive else { return .rest }
+        let cycle = date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10.0)
+        if cycle < 4.0 {
+            let p = cycle / 4.0
+            let eased = 0.5 - 0.5 * cos(p * .pi)
+            let left = max(1, Int(ceil(4.0 - cycle)))
+            return BreathSample(amount: eased, label: "INHALE · \(left)S")
+        } else {
+            let p = (cycle - 4.0) / 6.0
+            let eased = 0.5 + 0.5 * cos(p * .pi)
+            let left = max(1, Int(ceil(10.0 - cycle)))
+            return BreathSample(amount: eased, label: "EXHALE · \(left)S")
+        }
+    }
+
     @ViewBuilder
-    private func wavedCard(progress: Double?) -> some View {
+    private func wavedCard(progress: Double?, breath: BreathSample) -> some View {
         let shape = RoundedRectangle(cornerRadius: 38, style: .continuous)
         let elastic = progress.map { BreakWave.cardElastic(at: $0) } ?? BreakWave.CardElastic.identity
 
-        card(progress: progress)
+        card(progress: progress, breath: breath)
             .overlay {
                 if let p = progress {
                     BreakWaveCardEffect(progress: p, kind: waveKind, shape: shape, lightMode: !t.dark)
@@ -236,17 +267,55 @@ struct BreakView: View {
             .offset(y: elastic.offsetY)
     }
 
-    private func card(progress: Double?) -> some View {
+    private func card(progress: Double?, breath: BreathSample) -> some View {
         let pal = BreakWave.palette(for: waveKind)
         let awake = controlsAwake
+        let breathScale: CGFloat = (breathingActive && !reduceMotion) ? CGFloat(0.93 + 0.11 * breath.amount) : 1.0
         return VStack(spacing: 18) {
             Pill(text: eyebrow, dot: glow, ghostSynced: true, revealed: awake)
                 .swellTier(yPosition: 0.10, progress: progress, palette: pal, lightMode: !t.dark)
 
             Ticking(clock: model.clock) {
-                TimerBlock(fraction: dialFraction, accent: glow, seconds: dialSeconds, clockSize: 96, scale: 1.52)
+                ZStack {
+                    if breathingActive && !t.highContrast {
+                        let ringSize: CGFloat = 290 * breathScale
+                        Circle()
+                            .fill(
+                                RadialGradient(
+                                    colors: [
+                                        t.brkHi.opacity((t.dark ? 0.24 : 0.20) * (0.45 + 0.55 * breath.amount)),
+                                        t.brk.opacity(0.05),
+                                        .clear,
+                                    ],
+                                    center: .center,
+                                    startRadius: 12,
+                                    endRadius: ringSize * 0.56
+                                )
+                            )
+                            .overlay(
+                                Circle()
+                                    .strokeBorder(
+                                        t.brkMist.opacity((t.dark ? 0.42 : 0.52) * (0.35 + 0.65 * breath.amount)),
+                                        lineWidth: 2
+                                    )
+                            )
+                            .frame(width: ringSize, height: ringSize)
+                            .allowsHitTesting(false)
+                    }
+
+                    TimerBlock(
+                        fraction: dialFraction,
+                        accent: glow,
+                        seconds: dialSeconds,
+                        clockSize: 96,
+                        scale: 1.52,
+                        subtitle: breathingActive ? breath.label : nil
+                    )
+                    .scaleEffect(breathingActive && !reduceMotion ? (0.97 + 0.045 * breath.amount) : 1.0)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(HistoryMath.clock(dialSeconds))
+                    .accessibilityLabel(breathingActive ? "\(HistoryMath.clock(dialSeconds)), \(breath.label)" : HistoryMath.clock(dialSeconds))
+                }
+                .frame(width: 312, height: 312)
             }
             .padding(.vertical, 4)
             .swellTier(yPosition: 0.48, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.85)

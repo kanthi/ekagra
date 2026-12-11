@@ -73,6 +73,39 @@ struct PanelView: View {
                         revealed: pillRevealed
                     )
                     Spacer(minLength: 8)
+                    if model.settings.soundscape != .off {
+                        Button {
+                            model.toggleSoundscapeMute()
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: model.soundscapeMuted ? "speaker.slash" : "waveform")
+                                    .font(.system(size: 10, weight: .semibold))
+                                Text(model.settings.soundscape.title)
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .lineLimit(1)
+                            }
+                            .foregroundStyle(pillRevealed ? t.fg.opacity(0.85) : t.fg.opacity(0.24))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4.5)
+                            .background(
+                                Capsule().fill(
+                                    pillRevealed
+                                        ? (model.soundscapeMuted ? t.bentoBg : t.brk.opacity(t.dark ? 0.16 : 0.14))
+                                        : Color.white.opacity(t.dark ? 0.02 : 0.10)
+                                )
+                            )
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    pillRevealed
+                                        ? (model.soundscapeMuted ? t.rim2 : t.brk.opacity(0.45))
+                                        : Color.white.opacity(t.dark ? 0.07 : 0.28),
+                                    lineWidth: 1
+                                )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .help(model.soundscapeMuted ? "Unmute \(model.settings.soundscape.title)" : "Mute \(model.settings.soundscape.title)")
+                    }
                 }
                 .contentShape(Rectangle())
                 .onHover { hoveringPill = $0 }
@@ -82,6 +115,13 @@ struct PanelView: View {
                 // Hero Spectral Dual-Ring Halo Circle floating directly on the crystal glass panel
                 Ticking(clock: model.clock) {
                     let over = model.isOvertime
+                    let ringSubtitle: String? = {
+                        if over { return "Overtime" }
+                        if model.settings.sessionTagsEnabled && !model.activeSessionTag.isEmpty {
+                            return model.activeSessionTag
+                        }
+                        return nil
+                    }()
                     TimerBlock(
                         fraction: over ? 1.0 : model.fractionLeft,
                         accent: accent,
@@ -89,7 +129,7 @@ struct PanelView: View {
                         clockSize: 78,
                         scale: 1.34,
                         prefix: over ? "+" : nil,
-                        subtitle: over ? "Overtime" : nil
+                        subtitle: ringSubtitle
                     )
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(over
@@ -99,6 +139,12 @@ struct PanelView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 2)
                 .swellTier(yPosition: 0.50, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.55)
+
+                // Optional Track 3 Whisper Tag & 1-Line Intention bar (strictly hidden when OFF)
+                if model.settings.sessionTagsEnabled {
+                    PanelSessionTagBar(model: model, awake: awake)
+                        .swellTier(yPosition: 0.66, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.40)
+                }
 
                 // Controls + Footer zone: almost invisible at rest, blooms to 100% when hovering controls
                 VStack(spacing: 12) {
@@ -236,6 +282,78 @@ struct PanelView: View {
         } else {
             model.restart()
         }
+    }
+}
+
+/// Optional opt-in 1A whisper tag pills and 1-line intention bar on the Start Panel.
+private struct PanelSessionTagBar: View {
+    @ObservedObject var model: AppModel
+    var awake: Bool
+    @State private var hoveringBar = false
+    @FocusState private var fieldFocused: Bool
+    @Environment(\.theme) private var t
+
+    private var visible: Bool { hoveringBar || fieldFocused || awake || !model.sessionIntention.isEmpty || !model.activeSessionTag.isEmpty }
+
+    var body: some View {
+        VStack(spacing: 7) {
+            HStack(spacing: 5) {
+                ForEach(SessionTagFormatter.presetTags, id: \.self) { tag in
+                    let active = model.activeSessionTag == tag
+                    Button {
+                        model.activeSessionTag = active ? "" : tag
+                    } label: {
+                        Text(tag)
+                            .font(.system(size: 10.5, weight: active ? .semibold : .medium, design: .monospaced))
+                            .foregroundStyle(active ? t.ctaInk(for: t.focus) : t.muted)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(
+                                Capsule().fill(
+                                    active
+                                        ? t.focus.opacity(t.dark ? 0.24 : 0.20)
+                                        : (t.dark ? Color.white.opacity(0.04) : Color.white.opacity(0.32))
+                                )
+                            )
+                            .overlay(
+                                Capsule().strokeBorder(
+                                    active
+                                        ? t.focus.opacity(0.55)
+                                        : (t.dark ? Color.white.opacity(0.11) : Color.white.opacity(0.70)),
+                                    lineWidth: 1
+                                )
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            TextField("1-line focus intention (optional)", text: $model.sessionIntention)
+                .textFieldStyle(.plain)
+                .font(.system(size: 11.5))
+                .foregroundStyle(t.fg)
+                .multilineTextAlignment(.center)
+                .focused($fieldFocused)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(t.dark ? Color.black.opacity(0.28) : Color.white.opacity(0.45))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            fieldFocused
+                                ? t.focus.opacity(0.55)
+                                : (t.dark ? Color.white.opacity(0.10) : Color.black.opacity(0.09)),
+                            lineWidth: 1
+                        )
+                )
+                .onSubmit { fieldFocused = false }
+        }
+        .compositingGroup()
+        .opacity(visible ? 1.0 : 0.36)
+        .onHover { hoveringBar = $0 }
     }
 }
 

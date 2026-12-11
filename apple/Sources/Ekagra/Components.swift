@@ -1120,28 +1120,29 @@ struct DotStepper: View {
             ? t.track
             : (t.dark ? Color.white.opacity(0.08) : Color(hex: 0x141A24, 0.09))
 
+        let dotSlotWidth: CGFloat = count > 14 ? 9.6 : 12.5
         let content = HStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { i in
                 let cur = i == index
                 let lit = i < index
-                let dotSize: CGFloat = cur ? 7.8 : (lit ? 6.4 : 4.8)
+                let dotSize: CGFloat = cur ? (count > 14 ? 6.8 : 7.8) : (lit ? (count > 14 ? 5.4 : 6.4) : (count > 14 ? 4.0 : 4.8))
                 ZStack {
                     if cur {
                         if t.dark && t.glow > 0 && !t.highContrast {
                             Circle()
                                 .fill(baseAccent.opacity(0.28))
-                                .frame(width: 14, height: 14)
+                                .frame(width: count > 14 ? 12 : 14, height: count > 14 ? 12 : 14)
                                 .blur(radius: 2.5)
                         }
                         Circle()
                             .strokeBorder(ringColor.opacity(t.dark ? 0.68 : 0.78), lineWidth: 0.95)
-                            .frame(width: 12.2, height: 12.2)
+                            .frame(width: count > 14 ? 10.2 : 12.2, height: count > 14 ? 10.2 : 12.2)
                     }
                     Circle()
                         .fill(cur ? peakFill : (lit ? baseAccent.opacity(t.dark ? 0.82 : 0.78) : socketColor))
                         .frame(width: dotSize, height: dotSize)
                 }
-                .frame(width: 12.5, height: 22)
+                .frame(width: dotSlotWidth, height: 22)
                 .contentShape(Rectangle())
                 .onTapGesture { value = range.lowerBound + i * step }
             }

@@ -182,8 +182,20 @@ extension EkagraSettings {
         s.breakAlert = breakAlert
         s.soundName = soundName
         s.soundVolume = soundVolume
+        s.soundscape = soundscape
+        s.soundscapeVolume = soundscapeVolume
+        s.soundscapeFadeOnBreak = soundscapeFadeOnBreak
         s.smartPauseOnCall = smartPauseOnCall
         s.idlePauseMinutes = idlePauseMinutes
+        s.notchPillEnabled = notchPillEnabled
+        s.ghostHudEnabled = ghostHudEnabled
+        s.ghostHudOpacity = ghostHudOpacity
+        s.ghostHudClickThrough = ghostHudClickThrough
+        s.calendarLoggingEnabled = calendarLoggingEnabled
+        s.obsidianAutoAppendEnabled = obsidianAutoAppendEnabled
+        s.shortcutOnFocusStart = shortcutOnFocusStart
+        s.shortcutOnBreakStart = shortcutOnBreakStart
+        s.shortcutOnFocusComplete = shortcutOnFocusComplete
         return s.clamped()
     }
 }

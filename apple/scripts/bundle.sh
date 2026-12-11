@@ -95,6 +95,7 @@ $ICON_NAME
 <key>NSHighResolutionCapable</key><true/>
 <key>NSSupportsAutomaticGraphicsSwitching</key><true/>
 <key>ITSAppUsesNonExemptEncryption</key><false/>
+<key>NSCalendarsWriteOnlyAccessUsageDescription</key><string>Ekagra logs completed focus intervals to a dedicated "Ekagra" calendar when Calendar logging is enabled in Settings.</string>
 $URL_TYPES
 <key>NSHumanReadableCopyright</key><string>© 2026 Ekagra. Your focus history stays on your Macs.</string>
 </dict></plist>

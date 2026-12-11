@@ -9,5 +9,7 @@
     <!-- Export, Import and the sync folder: only files and folders the user picks in an Open or Save panel. -->
     <key>com.apple.security.files.user-selected.read-write</key><true/>
     <key>com.apple.security.files.bookmarks.app-scope</key><true/>
+    <!-- Opt-in Apple Calendar logging (write-only; only prompts when turned on in Settings). -->
+    <key>com.apple.security.personal-information.calendars</key><true/>
 </dict>
 </plist>

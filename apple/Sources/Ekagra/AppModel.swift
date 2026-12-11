@@ -28,6 +28,9 @@ final class AppModel: ObservableObject {
     private(set) var now = Date() { didSet { clock.now = now } }
     @Published var settings: EkagraSettings { didSet { settingsChanged(oldValue) } }
     @Published var label: String = "" { didSet { engine.label = label } }
+    @Published var activeSessionTag: String = "" { didSet { syncSessionLabel() } }
+    @Published var sessionIntention: String = "" { didSet { syncSessionLabel() } }
+    @Published private(set) var soundscapeMuted = false
     @Published private(set) var today = DayStat(day: Date(), focusCount: 0, minutes: 0)
     @Published private(set) var week: [DayStat] = []
     @Published private(set) var previousWeekMinutes = 0
@@ -53,6 +56,7 @@ final class AppModel: ObservableObject {
 
     var onEvent: ((UIEvent) -> Void)?
     var onOverlayChange: (() -> Void)?
+    var onHudChange: (() -> Void)?
     var onShortcutsChange: (() -> Void)?
 
     private var timer: Timer?
@@ -63,6 +67,7 @@ final class AppModel: ObservableObject {
     /// True while settings arrive from another Mac, so they don't count as an edit here.
     private var applyingSynced = false
     private(set) lazy var sync = SyncController(model: self)
+    private(set) lazy var integrations = WorkflowIntegrations(model: self)
     private var lastOverlay: OverlayState = .hidden
     private var lastOverlayVisible = false
     private static let settingsKey = "ekagra.settings.v1"
@@ -261,6 +266,22 @@ final class AppModel: ObservableObject {
         fresh.syncMethod = syncMethod
         settings = fresh
     }
+    func applyPreset(_ preset: CadencePreset) {
+        var next = settings
+        next.apply(preset: preset)
+        settings = next
+    }
+    func toggleSoundscapeMute() {
+        soundscapeMuted.toggle()
+        AmbientSoundEngine.shared.sync(model: self)
+    }
+    private func syncSessionLabel() {
+        let formatted = SessionTagFormatter.format(tag: activeSessionTag, intention: sessionIntention)
+        if label != formatted { label = formatted }
+    }
+    func syncAmbientAudio() {
+        AmbientSoundEngine.shared.sync(model: self)
+    }
     func delay() {
         pausedForIdle = false
         clearCallDeferral(resumeDeferredBreak: false)
@@ -328,6 +349,7 @@ final class AppModel: ObservableObject {
                 store.add(rec)
                 reloadHistory()
                 sync.historyAdded()
+                integrations.onFocusCompleted(rec)
                 if !(callActive && settings.breakAlert == .fullScreen) {
                     playSound()
                 }
@@ -336,6 +358,9 @@ final class AppModel: ObservableObject {
                     skipNextBreak = false
                     apply(engine.skip(at: Date()))
                     return
+                }
+                if case .breakStarted = e {
+                    integrations.onBreakStarted()
                 }
                 if !userStartedBreak, callActive, settings.breakAlert == .fullScreen {
                     if case .breakStarted = e { engine.pause(at: Date()) }
@@ -350,6 +375,7 @@ final class AppModel: ObservableObject {
             case .focusStarted:
                 autoFocusCountdown = nil
                 pausedForIdle = false
+                integrations.onFocusStarted()
             }
         }
         if !events.isEmpty || !refreshOnly { refresh() }
@@ -403,7 +429,9 @@ final class AppModel: ObservableObject {
             lastOverlay = state
             lastOverlayVisible = overlayVisible
             onOverlayChange?()
+            onHudChange?()
         }
+        AmbientSoundEngine.shared.sync(model: self)
         objectWillChange.send()
         retime()
     }
@@ -415,6 +443,20 @@ final class AppModel: ObservableObject {
         engine.apply(s)
         LookStore.shared.update(from: s)
         if s.shortcuts != old.shortcuts { onShortcutsChange?() }
+        if s.notchPillEnabled != old.notchPillEnabled
+            || s.ghostHudEnabled != old.ghostHudEnabled
+            || s.ghostHudClickThrough != old.ghostHudClickThrough {
+            onHudChange?()
+        }
+        if s.soundscape != old.soundscape && s.soundscape != .off {
+            soundscapeMuted = false
+        }
+        if s.soundscapeVolume != old.soundscapeVolume {
+            AmbientSoundEngine.shared.updateVolume(s.soundscapeVolume)
+        }
+        if s.calendarLoggingEnabled && !old.calendarLoggingEnabled {
+            integrations.requestCalendarAccessIfNeeded()
+        }
         if !s.smartPauseOnCall && breakDeferredForCall {
             clearCallDeferral(resumeDeferredBreak: true)
             overlayDismissed = false

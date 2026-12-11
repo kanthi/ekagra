@@ -281,6 +281,13 @@ final class StatusItemController: NSObject {
             l.append(MenuLine(title: "Add 5 Minutes", shortcut: s.shortcut(for: .delay)?.display ?? "", hint: "\(left) left",
                               symbol: "plus.circle", action: { [weak self] in self?.model.delay() }))
         }
+        if s.soundscape != .off {
+            l.append(MenuLine(
+                title: model.soundscapeMuted ? "Unmute \(s.soundscape.title)" : "Mute \(s.soundscape.title)",
+                symbol: model.soundscapeMuted ? "speaker.wave.2" : "speaker.slash",
+                action: { [weak self] in self?.model.toggleSoundscapeMute() }
+            ))
+        }
         l[l.count - 1].separatorAfter = true
         l += [
             MenuLine(title: "History…", shortcut: "⌘Y", key: "y", symbol: "chart.bar", action: { [weak self] in self?.windows.showHistory() }),

@@ -121,7 +121,10 @@ final class WindowManager {
                 if let o = self.closeObservers.removeValue(forKey: id) { NotificationCenter.default.removeObserver(o) }
                 // let the close finish before the last reference goes
                 DispatchQueue.main.async {
-                    if let s = self.settingsWindow, ObjectIdentifier(s) == id, !s.isVisible { self.settingsWindow = nil }
+                    if let s = self.settingsWindow, ObjectIdentifier(s) == id, !s.isVisible {
+                        self.settingsWindow = nil
+                        AmbientSoundEngine.shared.stopPreview(model: self.model)
+                    }
                     if let h = self.historyWindow, ObjectIdentifier(h) == id, !h.isVisible {
                         self.historyWindow = nil
                         self.model.isHistoryOpen = false
@@ -152,9 +155,17 @@ struct SettingsView: View {
     @ObservedObject var model: AppModel
     @ObservedObject private var hotKeys = HotKeys.shared
     @ObservedObject private var login = LoginItem.shared
+    @ObservedObject private var ambient = AmbientSoundEngine.shared
+    @ObservedObject private var integrations: WorkflowIntegrations
     @Environment(\.theme) private var t
     @State private var confirmReset = false
     @State private var footerHovered = false
+    @State private var showShortcutHooks = false
+
+    init(model: AppModel) {
+        self.model = model
+        _integrations = ObservedObject(wrappedValue: model.integrations)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -213,12 +224,181 @@ struct SettingsView: View {
 
                     GroupHeading(text: "Intervals")
                     Well {
-                        stepRow("Focus", $model.settings.focusMinutes, 5...60, 5, "min", accent: t.focus, first: true)
-                        stepRow("Short break", $model.settings.shortBreakMinutes, 1...15, 1, "min", accent: t.brk)
-                        stepRow("Long break", $model.settings.longBreakMinutes, 5...40, 5, "min", accent: t.brk)
+                        WellRow(divider: false) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Quick presets")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(t.muted)
+                                HStack(spacing: 6) {
+                                    ForEach(CadencePreset.all) { preset in
+                                        let active = preset.matches(model.settings)
+                                        Button {
+                                            model.applyPreset(preset)
+                                        } label: {
+                                            VStack(spacing: 2) {
+                                                Text(preset.title)
+                                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                                    .foregroundStyle(active ? t.ctaInk(for: t.focus) : t.fg)
+                                                Text(preset.subtitle)
+                                                    .font(.system(size: 9.5))
+                                                    .foregroundStyle(active ? t.ctaInk(for: t.focus).opacity(0.75) : t.muted)
+                                                    .lineLimit(1)
+                                            }
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 7)
+                                            .padding(.horizontal, 4)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                                    .fill(
+                                                        active
+                                                            ? t.focus.opacity(t.dark ? 0.22 : 0.18)
+                                                            : (t.dark ? Color.white.opacity(0.035) : Color.white.opacity(0.32))
+                                                    )
+                                            )
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                                    .strokeBorder(
+                                                        active
+                                                            ? t.focus.opacity(0.56)
+                                                            : (t.dark ? Color.white.opacity(0.10) : Color.white.opacity(0.75)),
+                                                        lineWidth: 1
+                                                    )
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+                        stepRow("Focus", $model.settings.focusMinutes, 5...90, 5, "min", accent: t.focus)
+                        stepRow("Short break", $model.settings.shortBreakMinutes, 1...20, 1, "min", accent: t.brk)
+                        stepRow("Long break", $model.settings.longBreakMinutes, 5...45, 5, "min", accent: t.brk)
                         stepRow("Long break after", $model.settings.roundsBeforeLongBreak, 2...8, 1, "focus", accent: t.focus)
                     }
                     note("Changes apply to the next interval, not the one that's running.")
+
+                    GroupHeading(text: "Sensory & Focus Music", mint: true)
+                    Well {
+                        WellRow(divider: false) {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Soundscape")
+                                    Text(model.settings.soundscape.subtitle)
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(t.muted)
+                                        .lineLimit(1)
+                                }
+                                Spacer(minLength: 8)
+                                ChipPicker(
+                                    selection: soundscapeCategoryBinding,
+                                    options: [
+                                        (SoundscapeCategory.off, "Off"),
+                                        (.ambient, "Ambient"),
+                                        (.indian, "Indian"),
+                                    ]
+                                )
+                            }
+                        }
+
+                        if model.settings.soundscape != .off {
+                            let list = model.settings.soundscape.category == .indian
+                                ? SoundscapeKind.indianCases
+                                : SoundscapeKind.ambientCases
+                            WellRow {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack {
+                                        Text(model.settings.soundscape.category == .indian ? "Indian Focus Instruments" : "Ambient & Nature")
+                                            .font(.system(size: 11.5, weight: .medium))
+                                            .foregroundStyle(t.muted)
+                                        Spacer()
+                                        let listening = ambient.previewing == model.settings.soundscape
+                                        Button {
+                                            ambient.togglePreview(model.settings.soundscape, volume: model.settings.soundscapeVolume)
+                                        } label: {
+                                            HStack(spacing: 5) {
+                                                Image(systemName: listening ? "stop.fill" : "play.fill")
+                                                    .font(.system(size: 9.5, weight: .bold))
+                                                Text(listening ? "Stop Preview" : "Listen")
+                                                    .font(.system(size: 11, weight: .semibold))
+                                            }
+                                            .foregroundStyle(listening ? t.ctaInk(for: t.brk) : t.fg)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 4.5)
+                                            .background(
+                                                Capsule().fill(
+                                                    listening
+                                                        ? t.brk.opacity(t.dark ? 0.28 : 0.22)
+                                                        : (t.dark ? Color.white.opacity(0.06) : Color.white.opacity(0.45))
+                                                )
+                                            )
+                                            .overlay(
+                                                Capsule().strokeBorder(
+                                                    listening ? t.brk.opacity(0.60) : t.rim2,
+                                                    lineWidth: 1
+                                                )
+                                            )
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+
+                                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                                        ForEach(list) { kind in
+                                            let selected = model.settings.soundscape == kind
+                                            let accentColor = kind.category == .indian ? t.focus : t.brk
+                                            Button {
+                                                let wasPreviewing = ambient.previewing != nil
+                                                model.settings.soundscape = kind
+                                                if wasPreviewing {
+                                                    ambient.togglePreview(kind, volume: model.settings.soundscapeVolume)
+                                                }
+                                            } label: {
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    HStack(spacing: 5) {
+                                                        Circle()
+                                                            .fill(selected ? accentColor : t.dim.opacity(0.5))
+                                                            .frame(width: 5.5, height: 5.5)
+                                                        Text(kind.title)
+                                                            .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+                                                            .foregroundStyle(selected ? t.ctaInk(for: accentColor) : t.fg)
+                                                            .lineLimit(1)
+                                                        Spacer(minLength: 0)
+                                                    }
+                                                    Text(kind.subtitle)
+                                                        .font(.system(size: 9.5))
+                                                        .foregroundStyle(selected ? t.ctaInk(for: accentColor).opacity(0.75) : t.muted)
+                                                        .lineLimit(1)
+                                                }
+                                                .padding(.horizontal, 9)
+                                                .padding(.vertical, 7)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                .background(
+                                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                                        .fill(
+                                                            selected
+                                                                ? accentColor.opacity(t.dark ? 0.22 : 0.18)
+                                                                : (t.dark ? Color.white.opacity(0.032) : Color.white.opacity(0.30))
+                                                        )
+                                                )
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                                        .strokeBorder(
+                                                            selected
+                                                                ? accentColor.opacity(0.56)
+                                                                : (t.dark ? Color.white.opacity(0.10) : Color.white.opacity(0.72)),
+                                                            lineWidth: 1
+                                                        )
+                                                )
+                                            }
+                                            .buttonStyle(.plain)
+                                        }
+                                    }
+                                }
+                            }
+                            stepRow("Soundscape volume", soundscapeVolumePercentBinding, 10...100, 10, "%", accent: t.brk)
+                            toggleRow("Fade out during breaks", "Gently silences focus audio on breaks and pauses.", $model.settings.soundscapeFadeOnBreak, accent: t.brk)
+                        }
+                    }
+                    note("Synthesized mathematically offline (0 MB audio bundles, 0% CPU when silent).")
 
                     GroupHeading(text: "Breaks", mint: true)
                     Well {
@@ -230,6 +410,7 @@ struct SettingsView: View {
                                            options: [(BreakAlert.fullScreen, "Full screen"), (.notification, "Notification")])
                             }
                         }
+                        toggleRow("Breathing Break Halo", "Gentle 4 s Inhale / 6 s Exhale emerald pacer on the Break screen.", $model.settings.breathingBreakHalo, accent: t.brk)
                         toggleRow("Heads-up 10 seconds before", "Closes automatically 2 seconds before the break starts.", $model.settings.headsUp, accent: t.brk)
                         toggleRow("Start breaks automatically",
                                   model.settings.breakAlert == .fullScreen ? "When off, the full screen waits for Start Break." : "When off, the break waits until you start it.",
@@ -290,6 +471,85 @@ struct SettingsView: View {
                         }
                     }
 
+                    GroupHeading(text: "HUD & Visibility")
+                    Well {
+                        toggleRow("Dynamic Notch Pill", "Hugs the MacBook camera notch with live timer & quick controls — visible even in full-screen Spaces.", $model.settings.notchPillEnabled, accent: t.focus, first: true)
+                        toggleRow("Floating Ghost HUD", "Translucent Aura pill over full-screen apps; rests faded and blooms crisp on hover.", $model.settings.ghostHudEnabled, accent: t.brk)
+                        if model.settings.ghostHudEnabled {
+                            stepRow("Resting opacity", ghostOpacityPercentBinding, 15...95, 10, "%", accent: t.brk)
+                            toggleRow("Click-through mode", "Let pointer clicks pass straight through the Ghost HUD.", $model.settings.ghostHudClickThrough, accent: t.brk)
+                        }
+                    }
+
+                    GroupHeading(text: "Workflow & Data", mint: true)
+                    Well {
+                        toggleRow("Session tags & intention", "Show optional #tag pills and a 1-line focus intention on the Start Panel.", $model.settings.sessionTagsEnabled, accent: t.focus, first: true)
+                        toggleRow("Apple Calendar logging", integrations.calendarStatus, $model.settings.calendarLoggingEnabled, accent: t.brk)
+                        toggleRow("Obsidian Daily Notes", "Auto-append completed focus stretches to YYYY-MM-DD.md.", $model.settings.obsidianAutoAppendEnabled, accent: t.brk)
+                        if model.settings.obsidianAutoAppendEnabled {
+                            WellRow {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("Daily Notes folder")
+                                        Text(integrations.obsidianFolderDisplay)
+                                            .font(.system(size: 11.5))
+                                            .foregroundStyle(t.muted)
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                    }
+                                    Spacer(minLength: 10)
+                                    Button("Choose…") { integrations.chooseObsidianFolder() }
+                                        .buttonStyle(.themed(.glass, height: 28, fill: false)).fixedSize()
+                                }
+                            }
+                        }
+                        WellRow {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Export focus log")
+                                    Text(integrations.exportNote ?? "Local CSV spreadsheet or Obsidian Markdown journal")
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(t.muted)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 10)
+                                Button("CSV…") { integrations.exportCSV() }
+                                    .buttonStyle(.themed(.glass, height: 28, fill: false)).fixedSize()
+                                Button("Markdown…") { integrations.exportMarkdown() }
+                                    .buttonStyle(.themed(.glass, height: 28, fill: false)).fixedSize()
+                            }
+                        }
+                        WellRow {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Button {
+                                    withAnimation(.easeOut(duration: 0.18)) { showShortcutHooks.toggle() }
+                                } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text("Apple Shortcuts hooks")
+                                                .foregroundStyle(t.fg)
+                                            Text("Automatically run a Shortcut on Focus start, Break start, or Focus complete.")
+                                                .font(.system(size: 11.5))
+                                                .foregroundStyle(t.muted)
+                                        }
+                                        Spacer()
+                                        Image(systemName: showShortcutHooks ? "chevron.up" : "chevron.down")
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(t.muted)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+
+                                if showShortcutHooks {
+                                    shortcutHookField("On focus start", text: $model.settings.shortcutOnFocusStart)
+                                    shortcutHookField("On break start", text: $model.settings.shortcutOnBreakStart)
+                                    shortcutHookField("On focus complete", text: $model.settings.shortcutOnFocusComplete)
+                                }
+                            }
+                        }
+                    }
+
                     GroupHeading(text: "Keyboard shortcuts")
                     Well {
                         ForEach(Array(ShortcutAction.allCases.enumerated()), id: \.offset) { i, action in
@@ -342,7 +602,13 @@ struct SettingsView: View {
             .noTopScrollEdgeEffect()
             .clipped()
         }
-        .onAppear { login.refresh() }
+        .onAppear {
+            login.refresh()
+            integrations.refreshCalendarStatus()
+        }
+        .onDisappear {
+            ambient.stopPreview(model: model)
+        }
         .confirmationDialog("Reset all settings to defaults?", isPresented: $confirmReset, titleVisibility: .visible) {
             Button("Reset Settings", role: .destructive) { model.resetSettings() }
             Button("Cancel", role: .cancel) {}
@@ -352,6 +618,83 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .themeCard(glow: t.focus, radius: 28, glowY: 0.3, shadow: false, activeBlur: false)
         .ignoresSafeArea()
+    }
+
+    private var soundscapeCategoryBinding: Binding<SoundscapeCategory> {
+        Binding(
+            get: { model.settings.soundscape.category },
+            set: { nextCategory in
+                ambient.stopPreview(model: model)
+                switch nextCategory {
+                case .off:
+                    model.settings.soundscape = .off
+                case .ambient:
+                    if model.settings.soundscape.category != .ambient {
+                        model.settings.soundscape = .brownNoise
+                    }
+                case .indian:
+                    if model.settings.soundscape.category != .indian {
+                        model.settings.soundscape = .tanpuraDrone
+                    }
+                }
+            }
+        )
+    }
+
+    private var soundscapeVolumePercentBinding: Binding<Int> {
+        Binding(
+            get: { Int((model.settings.soundscapeVolume * 100).rounded() / 10) * 10 },
+            set: { newPct in
+                let clamped = min(max(newPct, 10), 100)
+                model.settings.soundscapeVolume = Double(clamped) / 100.0
+            }
+        )
+    }
+
+    private var ghostOpacityPercentBinding: Binding<Int> {
+        Binding(
+            get: {
+                let pct = Int((model.settings.ghostHudOpacity * 100).rounded())
+                let snapped = ((pct - 15 + 5) / 10) * 10 + 15
+                return min(max(snapped, 15), 95)
+            },
+            set: { newPct in
+                let clamped = min(max(newPct, 15), 95)
+                model.settings.ghostHudOpacity = Double(clamped) / 100.0
+            }
+        )
+    }
+
+    private func shortcutHookField(_ label: String, text: Binding<String>) -> some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.system(size: 11.5))
+                .foregroundStyle(t.muted)
+                .frame(width: 116, alignment: .leading)
+            TextField("Shortcut name (optional)", text: text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(t.dark ? Color.black.opacity(0.28) : Color.white.opacity(0.55))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(t.dark ? Color.white.opacity(0.11) : Color.black.opacity(0.10), lineWidth: 1)
+                )
+            if !text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button {
+                    integrations.runShortcut(named: text.wrappedValue, payload: "Ekagra test")
+                } label: {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 9.5, weight: .bold))
+                }
+                .buttonStyle(.themed(.glass, height: 24, fill: false, iconOnly: true))
+                .help("Test shortcut")
+            }
+        }
     }
 
     private var volumePercentBinding: Binding<Int> {
