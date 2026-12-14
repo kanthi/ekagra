@@ -86,7 +86,15 @@ final class StatusItemController: NSObject {
         if label != lastLabel { lastLabel = label; b.setAccessibilityLabel(label) }
     }
     private var lastLabel = ""
+    private static var titleFonts: [TimerFont: NSFont] = [:]
     private static func menuBarFont(for choice: TimerFont) -> NSFont {
+        if let font = titleFonts[choice] { return font }
+        let font = makeMenuBarFont(for: choice)
+        titleFonts[choice] = font
+        return font
+    }
+
+    private static func makeMenuBarFont(for choice: TimerFont) -> NSFont {
         let size = NSFont.systemFontSize
         let base: NSFont
         let design: NSFontDescriptor.SystemDesign
@@ -256,7 +264,7 @@ final class StatusItemController: NSObject {
         let s = model.settings
         let primarySymbol = model.isOvertime ? "cup.and.saucer.fill" : (model.engine.isRunning ? "pause.fill" : "play.fill")
         var l: [MenuLine] = [
-            MenuLine(title: "Today · \(model.today.focusCount) focus · \(HistoryMath.duration(minutes: model.today.minutes))"),
+            MenuLine(title: "Today · \(model.history.today.focusCount) focus · \(HistoryMath.duration(minutes: model.history.today.minutes))"),
             MenuLine(title: model.sync.shortStatus(s.syncMethod, iCloud: model.store.status),
                      separatorAfter: !model.breakDeferredForCall && !model.pausedForIdle),
         ]

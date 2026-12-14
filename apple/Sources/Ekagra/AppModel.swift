@@ -28,16 +28,12 @@ final class AppModel: ObservableObject {
     private(set) var now = Date() { didSet { clock.now = now } }
     @Published var settings: EkagraSettings { didSet { settingsChanged(oldValue) } }
     @Published var label: String = "" { didSet { engine.label = label } }
-    @Published private(set) var today = DayStat(day: Date(), focusCount: 0, minutes: 0)
-    @Published private(set) var week: [DayStat] = []
-    @Published private(set) var previousWeekMinutes = 0
-    @Published private(set) var todayHours: [HourStat] = []
-    @Published private(set) var todaySessions: [FocusEntry] = []
-    @Published private(set) var monthDays: [DayStat] = []
-    @Published private(set) var previousMonthMinutes = 0
-    @Published private(set) var sixMonths: [MonthStat] = []
-    @Published private(set) var streaks = StreakInfo(current: 0, best: 0)
-    @Published private(set) var allTime = AllTimeSummary()
+    @Published private(set) var history = HistorySnapshot()
+    private let historyReader = HistoryReader()
+    private var historyTask: Task<Void, Never>?
+    private var detailedCalendar: Calendar?
+    private var historyVersion = 0
+    private var pendingFocus: [CompletedFocus] = []
     /// True while the History window is open, so detailed stats refresh automatically on new focus/sync.
     var isHistoryOpen = false
     /// Esc / Hide puts the full screen away; it comes back when the break state changes.
@@ -52,11 +48,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var pausedForIdle = false
 
     var onEvent: ((UIEvent) -> Void)?
+    var onFloatingTimerChange: (() -> Void)?
     var onOverlayChange: (() -> Void)?
     var onShortcutsChange: (() -> Void)?
 
     private var timer: Timer?
     private var callCheckTimer: Timer?
+    private var nextIdleCheck: Date?
+    private var settingsWrite: DispatchWorkItem?
     private var observers = Set<AnyCancellable>()
     private var displaysAsleep = false
     private var liveClockConsumers = 0
@@ -78,6 +77,7 @@ final class AppModel: ObservableObject {
         store.configure(sync: s.syncMethod == .iCloud)
         reloadHistory()
         NotificationCenter.default.publisher(for: .NSCalendarDayChanged)
+            .merge(with: NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange))
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.reloadHistory()
@@ -97,6 +97,7 @@ final class AppModel: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.displaysAsleep = false
+                self?.nextIdleCheck = nil
                 self?.tick()
             }
             .store(in: &observers)
@@ -158,9 +159,9 @@ final class AppModel: ObservableObject {
                     nextDelay = min(nextDelay, max(0.05, r - TimerEngine.headsUpSeconds + 0.05))
                 }
                 if engine.kind == .focus, settings.idlePauseMinutes > 0 {
-                    let threshold = TimeInterval(settings.idlePauseMinutes * 60)
-                    let remainingIdle = max(2.0, threshold - SmartAwareness.idleSeconds() + 0.5)
-                    nextDelay = min(nextDelay, remainingIdle)
+                    let now = Date()
+                    if nextIdleCheck == nil { sampleIdleTime(at: now) }
+                    nextDelay = min(nextDelay, max(0.05, nextIdleCheck?.timeIntervalSince(now) ?? 0))
                 }
                 if !displaysAsleep, engine.total > 0 {
                     let steps = Double(Glyph.arcSteps)
@@ -297,12 +298,22 @@ final class AppModel: ObservableObject {
 
     private var autoFocusTick: Date?
 
+    // New input can only push the threshold later. Recheck at the earliest possible deadline.
+    @discardableResult
+    private func sampleIdleTime(at date: Date) -> Bool {
+        let left = TimeInterval(settings.idlePauseMinutes * 60) - SmartAwareness.idleSeconds()
+        nextIdleCheck = date.addingTimeInterval(max(0, left))
+        return left <= 0
+    }
+
     private func tick() {
         now = Date()
         if settings.idlePauseMinutes > 0,
            engine.kind == .focus,
-           case .running = engine.phase,
-           SmartAwareness.idleSeconds() >= TimeInterval(settings.idlePauseMinutes * 60) {
+           case .running(let end) = engine.phase,
+           now < end,
+           nextIdleCheck.map({ $0 <= now }) ?? true,
+           sampleIdleTime(at: now) {
             engine.pause(at: now)
             pausedForIdle = true
             refresh()
@@ -317,7 +328,9 @@ final class AppModel: ObservableObject {
     }
 
     private func apply(_ events: [TimerEvent], refreshOnly: Bool = false, userStartedBreak: Bool = false) {
-        let callActive = settings.smartPauseOnCall && SmartAwareness.isCallActive()
+        if refreshOnly && events.isEmpty { return }
+        // One hardware sample per alert batch, even when focus completion also starts a break.
+        lazy var callActive = settings.smartPauseOnCall && SmartAwareness.isCallActive()
         for e in events {
             switch e {
             case .headsUp:
@@ -325,10 +338,9 @@ final class AppModel: ObservableObject {
             case .focusOvertimeStarted:
                 if !callActive { playSound() }
             case .focusCompleted(let rec):
-                store.add(rec)
-                reloadHistory()
-                sync.historyAdded()
-                if !(callActive && settings.breakAlert == .fullScreen) {
+                pendingFocus.append(rec)
+                savePendingFocus()
+                if !(settings.breakAlert == .fullScreen && callActive) {
                     playSound()
                 }
             case .breakReady, .breakStarted:
@@ -337,7 +349,7 @@ final class AppModel: ObservableObject {
                     apply(engine.skip(at: Date()))
                     return
                 }
-                if !userStartedBreak, callActive, settings.breakAlert == .fullScreen {
+                if !userStartedBreak, settings.breakAlert == .fullScreen, callActive {
                     if case .breakStarted = e { engine.pause(at: Date()) }
                     deferBreakForCall()
                 } else if !userStartedBreak {
@@ -350,9 +362,10 @@ final class AppModel: ObservableObject {
             case .focusStarted:
                 autoFocusCountdown = nil
                 pausedForIdle = false
+                if settings.playSound { SoundPlayer.prewarm(name: settings.soundName) }
             }
         }
-        if !events.isEmpty || !refreshOnly { refresh() }
+        refresh()
     }
 
     /// Holds the full-screen Break while a microphone or camera is active, checking every 5 s until clear.
@@ -413,7 +426,17 @@ final class AppModel: ObservableObject {
         if s != settings { settings = s; return }
         guard s != old else { return }
         engine.apply(s)
-        LookStore.shared.update(from: s)
+        if s.appearance != old.appearance || s.timerFont != old.timerFont {
+            LookStore.shared.update(from: s)
+        }
+        if s.idlePauseMinutes != old.idlePauseMinutes { nextIdleCheck = nil }
+        if s.playSound && (s.soundName != old.soundName || !old.playSound) {
+            SoundPlayer.prewarm(name: s.soundName)
+        }
+        if s.ghostHudEnabled != old.ghostHudEnabled || s.ghostHudClickThrough != old.ghostHudClickThrough
+            || s.ghostHudCompact != old.ghostHudCompact || s.ghostHudOpacity != old.ghostHudOpacity {
+            onFloatingTimerChange?()
+        }
         if s.shortcuts != old.shortcuts { onShortcutsChange?() }
         if !s.smartPauseOnCall && breakDeferredForCall {
             clearCallDeferral(resumeDeferredBreak: true)
@@ -421,15 +444,39 @@ final class AppModel: ObservableObject {
             onOverlayChange?()
         }
         if s.idlePauseMinutes == 0 && pausedForIdle { pausedForIdle = false }
-        if let data = try? Self.settingsEncoder.encode(s) { UserDefaults.standard.set(data, forKey: Self.settingsKey) }
+        var edited = s; edited.syncMethod = old.syncMethod
+        if edited != old, !applyingSynced { sync.settingsEdited() }
+        settingsWrite?.cancel()
+        let write = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.flushSettings() }
+        }
+        settingsWrite = write
+        if applyingSynced || s.syncMethod != old.syncMethod {
+            flushSettings()
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: write)
+        }
         if s.syncMethod != old.syncMethod {
             store.configure(sync: s.syncMethod == .iCloud)
             reloadHistory()
             sync.methodChanged()
         }
-        var edited = s; edited.syncMethod = old.syncMethod
-        if edited != old, !applyingSynced { sync.settingsEdited() }
-        refresh()
+        if s.breakAlert != old.breakAlert || s.smartPauseOnCall != old.smartPauseOnCall
+            || s.menuBarDisplay != old.menuBarDisplay || s.timerFont != old.timerFont
+            || s.headsUp != old.headsUp || s.overtimeMode != old.overtimeMode
+            || s.idlePauseMinutes != old.idlePauseMinutes || s.seconds(for: kind) != old.seconds(for: kind) {
+            refresh()
+        }
+    }
+
+    func flushSettings() {
+        guard settingsWrite != nil else { return }
+        settingsWrite?.cancel()
+        settingsWrite = nil
+        if let data = try? Self.settingsEncoder.encode(settings) {
+            UserDefaults.standard.set(data, forKey: Self.settingsKey)
+            sync.persistEditTime()
+        }
     }
 
     /// Settings that came from another Mac through folder sync.
@@ -441,32 +488,62 @@ final class AppModel: ObservableObject {
         applyingSynced = false
     }
 
-    func reloadHistory() {
-        let now = Date()
-        let entries = store.entries(since: Calendar.current.date(byAdding: .day, value: -15, to: now) ?? now)
-        let twoWeeks = HistoryMath.lastDays(14, entries: entries, now: now)
-        week = Array(twoWeeks.suffix(7))
-        previousWeekMinutes = twoWeeks.prefix(7).reduce(0) { $0 + $1.minutes }
-        today = week.last ?? DayStat(day: now, focusCount: 0, minutes: 0)
-        if isHistoryOpen { reloadDetailedHistory() }
+    private func savePendingFocus() {
+        while let record = pendingFocus.first {
+            do {
+                try store.add(record)
+                pendingFocus.removeFirst()
+                detailedCalendar = nil
+                historyVersion &+= 1
+                loadHistory(detailed: isHistoryOpen, addition: record)
+                sync.historyAdded()
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = "Focus session couldn’t be saved"
+                alert.informativeText = error.localizedDescription + " Unsaved sessions remain in memory until you quit."
+                alert.addButton(withTitle: "Retry")
+                alert.addButton(withTitle: "Later")
+                if alert.runModal() == .alertFirstButtonReturn {
+                    continue
+                }
+                break
+            }
+        }
     }
 
-    /// Loads full Today / Week / Month / All-time analytics for the History window on demand.
+    // Store changes, imports, sync and day changes invalidate the cached daily and lifetime stats.
+    func reloadHistory() {
+        historyVersion &+= 1
+        detailedCalendar = nil
+        loadHistory(detailed: isHistoryOpen)
+    }
+
     func reloadDetailedHistory() {
-        let now = Date()
-        let all = store.allEntries()
-        let sixtyDays = HistoryMath.lastDays(60, entries: all, now: now)
-        monthDays = Array(sixtyDays.suffix(30))
-        previousMonthMinutes = sixtyDays.prefix(30).reduce(0) { $0 + $1.minutes }
-        let twoWeeks = Array(sixtyDays.suffix(14))
-        week = Array(twoWeeks.suffix(7))
-        previousWeekMinutes = twoWeeks.prefix(7).reduce(0) { $0 + $1.minutes }
-        today = week.last ?? DayStat(day: now, focusCount: 0, minutes: 0)
-        todayHours = HistoryMath.hourly(entries: all, now: now)
-        todaySessions = HistoryMath.todaySessions(entries: all, now: now)
-        sixMonths = HistoryMath.lastMonths(6, entries: all, now: now)
-        streaks = HistoryMath.streaks(entries: all, now: now)
-        allTime = HistoryMath.allTimeSummary(entries: all)
+        let calendar = Calendar.current
+        if store.status != .on, detailedCalendar == calendar, calendar.isDateInToday(history.today.day) { return }
+        loadHistory(detailed: true)
+    }
+
+    private func loadHistory(detailed: Bool, addition: CompletedFocus? = nil) {
+        historyTask?.cancel()
+        guard let container = store.container else {
+            return
+        }
+        let calendar = Calendar.current
+        let version = historyVersion
+        let increment = store.status == .on ? nil : addition
+        historyTask = Task { [weak self, historyReader] in
+            do {
+                let result = try await historyReader.read(container, detailed: detailed, now: Date(), calendar: calendar, version: version, addition: increment)
+                guard let self, !Task.isCancelled else { return }
+                self.detailedCalendar = detailed ? calendar : nil
+                self.history = result
+            } catch is CancellationError {
+                return
+            } catch {
+                NSLog("Ekagra: could not load history: \(error.localizedDescription)")
+            }
+        }
     }
 
     private func playSound() {

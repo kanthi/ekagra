@@ -254,11 +254,125 @@ private enum DotMatrixOLED {
     }
 }
 
+/// Keep the guide and unaffected columns stable as the pointer moves across a chart.
+private enum ChartPeriod {
+    case hourly, weekly, monthly
+
+    var rows: Int { self == .hourly ? TodayHourlyChart.rowCount : WeekChart.rowCount }
+    var bottom: CGFloat { self == .hourly ? 14 : 9 }
+
+    func rowSpacing(_ height: CGFloat) -> CGFloat {
+        max(20, height - bottom - (self == .hourly ? 10 : 11)) / CGFloat(rows - 1)
+    }
+
+    func radius(width: CGFloat, spacing: CGFloat) -> CGFloat {
+        switch self {
+        case .hourly: return min(4.2, max(2.8, min(width * 0.30, spacing * 0.33)))
+        case .weekly: return min(4.6, max(3.5, min(width * 0.125, spacing * 0.34)))
+        case .monthly: return min(4.7, max(3.6, min(width * 0.125, spacing * 0.34)))
+        }
+    }
+}
+
+private struct ChartGuide: View, Equatable {
+    let period: ChartPeriod
+    let level: Double
+    let theme: Theme
+
+    var body: some View {
+        Canvas { ctx, size in
+            let y = size.height - period.bottom - CGFloat(level) * period.rowSpacing(size.height)
+            DotMatrixOLED.drawGuideLine(ctx: ctx, y: y, width: size.width,
+                                       label: period == .hourly ? "30m" : "avg", theme: theme)
+        }
+    }
+}
+
+private struct DotColumn: View, Equatable {
+    let period: ChartPeriod
+    let lit: Int
+    let current: Bool
+    let peak: Bool
+    let hot: Bool
+    let dim: Bool
+    let theme: Theme
+
+    var body: some View {
+        Canvas { ctx, size in
+            let hourly = period == .hourly
+            let cx = size.width / 2
+            let spacing = period.rowSpacing(size.height)
+            let radius = period.radius(width: size.width, spacing: spacing)
+            if hot {
+                let width = hourly ? max(14, min(20, size.width * 0.92))
+                    : min(size.width - 6, max(period == .weekly ? 24 : 26, radius * 5.8))
+                let rect = CGRect(x: cx - width / 2, y: 2, width: width, height: size.height - (hourly ? 6 : 4))
+                DotMatrixOLED.drawHoverPillar(ctx: ctx, rect: rect, theme: theme)
+            }
+            for row in 0..<period.rows {
+                let center = CGPoint(x: cx, y: size.height - period.bottom - CGFloat(row) * spacing)
+                if row < lit {
+                    let colors = DotMatrixOLED.ledColor(row: row, lit: lit, emerald: current, theme: theme)
+                    let top = row == lit - 1
+                    DotMatrixOLED.drawLED(ctx: ctx, center: center,
+                                          radius: hot ? radius * (hourly ? 1.09 : 1.07) : radius,
+                                          fill: colors.fill, ringColor: colors.ring, isPeak: top,
+                                          haloRing: top && (hot || current || peak),
+                                          opacity: dim ? (hourly ? 0.58 : 0.62) : 1, theme: theme)
+                } else {
+                    DotMatrixOLED.drawSocket(ctx: ctx, center: center, radius: radius * (hourly ? 0.55 : 0.58),
+                                             theme: theme, opacityScale: dim ? (hourly ? 0.50 : 0.55) : 1)
+                }
+            }
+            if hourly && current {
+                let rect = CGRect(x: cx - 2.1, y: size.height - 6.6, width: 4.2, height: 4.2)
+                ctx.fill(Path(ellipseIn: rect), with: .color(theme.dark ? theme.brkHi : Color(hex: 0x1F8456)))
+            }
+        }
+    }
+}
+
+private struct DotColumns: View {
+    let period: ChartPeriod
+    let minutes: [Int]
+    let step: Int
+    let current: Int?
+    var peak: Int? = nil
+    let hovered: Int?
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        ZStack {
+            if period == .hourly {
+                ChartGuide(period: period, level: 2.5, theme: theme).equatable()
+            } else if let level = averageLevel {
+                ChartGuide(period: period, level: level, theme: theme).equatable()
+            }
+            HStack(spacing: 0) {
+                ForEach(minutes.indices, id: \.self) { i in
+                    DotColumn(period: period,
+                              lit: HistoryMath.dotCount(minutes: minutes[i], stepMinutes: step, maxRows: period.rows),
+                              current: current == i, peak: peak == i, hot: hovered == i,
+                              dim: hovered != nil && hovered != i, theme: theme)
+                        .equatable()
+                }
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var averageLevel: Double? {
+        let active = minutes.filter { $0 > 0 }
+        guard !active.isEmpty else { return nil }
+        let average = active.reduce(0, +) / active.count
+        return min(Double(period.rows) - 0.6, max(0.3, Double(average) / Double(step) - 0.5))
+    }
+}
+
 /// 7-day Precision OLED Dot-Matrix instrument for History -> Week.
 struct WeekChart: View {
     var days: [DayStat]
     @Binding var hoveredIndex: Int?
-    @Environment(\.theme) private var t
 
     static let rowCount = 10
     static let stepCandidates = [15, 20, 30, 45, 60, 90, 120]
@@ -277,74 +391,9 @@ struct WeekChart: View {
     }
 
     var body: some View {
-        let t = self.t
-        let hovered = hoveredIndex
-        let stepMins = Self.stepMinutes(for: days)
-        let activeDays = days.filter { $0.minutes > 0 }
-        let avgMins = activeDays.isEmpty ? 0 : activeDays.reduce(0) { $0 + $1.minutes } / activeDays.count
-
         GeometryReader { geo in
-            Canvas { ctx, size in
-                guard !days.isEmpty else { return }
-                let rows = Self.rowCount
-                let cols = days.count
-                let colW = size.width / CGFloat(cols)
-                let topPad: CGFloat = 11
-                let botPad: CGFloat = 9
-                let usableH = max(20, size.height - topPad - botPad)
-                let rowStep = usableH / CGFloat(rows - 1)
-                let litR = min(4.6, max(3.5, min(colW * 0.125, rowStep * 0.34)))
-                let ghostR = litR * 0.58
-
-                if avgMins > 0 {
-                    let avgRows = min(Double(rows) - 0.6, max(0.3, Double(avgMins) / Double(stepMins) - 0.5))
-                    let avgY = (size.height - botPad) - CGFloat(avgRows) * rowStep
-                    DotMatrixOLED.drawGuideLine(ctx: ctx, y: avgY, width: size.width, label: "avg", theme: t)
-                }
-
-                if let hot = hovered, hot >= 0, hot < cols {
-                    let pillarW = min(colW - 6, max(24, litR * 5.8))
-                    let cx = (CGFloat(hot) + 0.5) * colW
-                    let pillar = CGRect(x: cx - pillarW / 2, y: 2, width: pillarW, height: size.height - 4)
-                    DotMatrixOLED.drawHoverPillar(ctx: ctx, rect: pillar, theme: t)
-                }
-
-                for (i, d) in days.enumerated() {
-                    let isToday = i == cols - 1
-                    let isHot = hovered == i
-                    let dimOthers = hovered != nil && !isHot
-                    let cx = (CGFloat(i) + 0.5) * colW
-                    let lit = HistoryMath.dotCount(minutes: d.minutes, stepMinutes: stepMins, maxRows: rows)
-
-                    for r in 0..<rows {
-                        let cy = (size.height - botPad) - CGFloat(r) * rowStep
-                        let center = CGPoint(x: cx, y: cy)
-                        if r < lit {
-                            let pal = DotMatrixOLED.ledColor(row: r, lit: lit, emerald: isToday, theme: t)
-                            let isTop = r == lit - 1
-                            DotMatrixOLED.drawLED(
-                                ctx: ctx,
-                                center: center,
-                                radius: isHot ? litR * 1.07 : litR,
-                                fill: pal.fill,
-                                ringColor: pal.ring,
-                                isPeak: isTop,
-                                haloRing: isTop && (isToday || isHot),
-                                opacity: dimOthers ? 0.62 : 1.0,
-                                theme: t
-                            )
-                        } else {
-                            DotMatrixOLED.drawSocket(
-                                ctx: ctx,
-                                center: center,
-                                radius: ghostR,
-                                theme: t,
-                                opacityScale: dimOthers ? 0.55 : 1.0
-                            )
-                        }
-                    }
-                }
-            }
+            DotColumns(period: .weekly, minutes: days.map(\.minutes), step: Self.stepMinutes(for: days),
+                       current: days.indices.last, hovered: hoveredIndex)
             .onContinuousHover { phase in
                 switch phase {
                 case .active(let loc):
@@ -367,7 +416,6 @@ struct TodayHourlyChart: View {
     var hours: [HourStat]
     var currentHour: Int
     @Binding var hoveredHour: Int?
-    @Environment(\.theme) private var t
 
     static let rowCount = 6
     static let stepMinutes = 10
@@ -378,84 +426,14 @@ struct TodayHourlyChart: View {
     }
 
     var body: some View {
-        let t = self.t
-        let hovered = hoveredHour
         let range = Self.visibleRange(for: hours, currentHour: currentHour)
         let visible = hours.count == 24 ? Array(hours[range]) : hours
         let peak = HistoryMath.peakHour(hours: hours)?.hour
-
         GeometryReader { geo in
-            Canvas { ctx, size in
-                guard !visible.isEmpty else { return }
-                let rows = Self.rowCount
-                let cols = visible.count
-                let colW = size.width / CGFloat(cols)
-                let topPad: CGFloat = 10
-                let botPad: CGFloat = 14
-                let usableH = max(20, size.height - topPad - botPad)
-                let rowStep = usableH / CGFloat(rows - 1)
-                let litR = min(4.2, max(2.8, min(colW * 0.30, rowStep * 0.33)))
-                let ghostR = litR * 0.55
-
-                // 30-min midline reference guide
-                let midY = (size.height - botPad) - 2.5 * rowStep
-                DotMatrixOLED.drawGuideLine(ctx: ctx, y: midY, width: size.width, label: "30m", theme: t)
-
-                // Hovered hour spotlight pillar
-                if let hot = hovered, let pos = visible.firstIndex(where: { $0.hour == hot }) {
-                    let pillarW = max(14, min(20, colW * 0.92))
-                    let cx = (CGFloat(pos) + 0.5) * colW
-                    let pillar = CGRect(x: cx - pillarW / 2, y: 2, width: pillarW, height: size.height - 6)
-                    DotMatrixOLED.drawHoverPillar(ctx: ctx, rect: pillar, theme: t)
-                }
-
-                for (pos, h) in visible.enumerated() {
-                    let isNow = h.hour == currentHour
-                    let isHot = hovered == h.hour
-                    let isPeak = peak == h.hour
-                    let dimOthers = hovered != nil && !isHot
-                    let cx = (CGFloat(pos) + 0.5) * colW
-                    let lit = HistoryMath.dotCount(minutes: h.minutes, stepMinutes: Self.stepMinutes, maxRows: rows)
-
-                    for r in 0..<rows {
-                        let cy = (size.height - botPad) - CGFloat(r) * rowStep
-                        let center = CGPoint(x: cx, y: cy)
-                        if r < lit {
-                            let pal = DotMatrixOLED.ledColor(row: r, lit: lit, emerald: isNow, theme: t)
-                            let isTop = r == lit - 1
-                            DotMatrixOLED.drawLED(
-                                ctx: ctx,
-                                center: center,
-                                radius: isHot ? litR * 1.09 : litR,
-                                fill: pal.fill,
-                                ringColor: pal.ring,
-                                isPeak: isTop,
-                                haloRing: isTop && (isHot || isPeak || isNow),
-                                opacity: dimOthers ? 0.58 : 1.0,
-                                theme: t
-                            )
-                        } else {
-                            DotMatrixOLED.drawSocket(
-                                ctx: ctx,
-                                center: center,
-                                radius: ghostR,
-                                theme: t,
-                                opacityScale: dimOthers ? 0.50 : 1.0
-                            )
-                        }
-                    }
-
-                    // Emerald current-hour beacon beneath the active hour column
-                    if isNow {
-                        let beaconY = size.height - 4.5
-                        let br: CGFloat = 2.1
-                        ctx.fill(
-                            Path(ellipseIn: CGRect(x: cx - br, y: beaconY - br, width: br * 2, height: br * 2)),
-                            with: .color(t.dark ? t.brkHi : Color(hex: 0x1F8456))
-                        )
-                    }
-                }
-            }
+            DotColumns(period: .hourly, minutes: visible.map(\.minutes), step: Self.stepMinutes,
+                       current: visible.firstIndex { $0.hour == currentHour },
+                       peak: visible.firstIndex { $0.hour == peak },
+                       hovered: visible.firstIndex { $0.hour == hoveredHour })
             .onContinuousHover { phase in
                 switch phase {
                 case .active(let loc):
@@ -470,6 +448,105 @@ struct TodayHourlyChart: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Today's focus activity by hour")
+    }
+}
+
+
+private struct StreakThread: View, Equatable {
+    let days: [DayStat]
+    let streakSet: Set<Date>
+    let blanks: Int
+    let rowCount: Int
+    let t: Theme
+
+    var body: some View {
+        Canvas { ctx, size in
+            guard !days.isEmpty else { return }
+            let colW = size.width / 7
+            let rowH = (size.height - 4) / CGFloat(rowCount)
+            func centerForSlot(_ slot: Int) -> CGPoint {
+                CGPoint(x: (CGFloat(slot % 7) + 0.5) * colW, y: 2 + (CGFloat(slot / 7) + 0.5) * rowH)
+            }
+            // Subtle luminous emerald streak thread connecting consecutive streak days on the same row
+            for i in 0..<(days.count - 1) {
+                let d0 = days[i].day
+                let d1 = days[i + 1].day
+                guard streakSet.contains(d0), streakSet.contains(d1) else { continue }
+                let s0 = blanks + i
+                let s1 = blanks + i + 1
+                guard s0 / 7 == s1 / 7 else { continue }
+                let p0 = centerForSlot(s0)
+                let p1 = centerForSlot(s1)
+                var line = Path()
+                line.move(to: p0)
+                line.addLine(to: p1)
+                if !t.highContrast && t.dark && t.glow > 0 {
+                    ctx.stroke(line, with: .color(t.brk.opacity(0.18)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
+                }
+                ctx.stroke(
+                    line,
+                    with: .color(t.brk.opacity(t.dark ? 0.62 : 0.55)),
+                    style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
+                )
+            }
+        }
+    }
+}
+
+private struct MonthDot: View, Equatable {
+    let d: DayStat
+    let maxMins: Int
+    let isToday: Bool
+    let isHovered: Bool
+    let inStreak: Bool
+    let t: Theme
+
+    var body: some View {
+        Canvas { ctx, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let maxR = min(10.2, min(size.width, size.height) * 0.34)
+            let minLitR: CGFloat = 4
+            let emptyR: CGFloat = 2.5
+            if isHovered && !t.highContrast {
+                let padR = maxR + 3.8
+                let padRect = CGRect(x: center.x - padR, y: center.y - padR, width: padR * 2, height: padR * 2)
+                ctx.fill(Path(ellipseIn: padRect), with: .color(t.dark ? Color.white.opacity(0.055) : Color.white.opacity(0.52)))
+                ctx.stroke(Path(ellipseIn: padRect), with: .color(t.dark ? Color.white.opacity(0.13) : Color.white.opacity(0.88)), lineWidth: 0.8)
+            }
+
+            if d.minutes > 0 {
+                let f = min(1.0, max(0.0, Double(d.minutes) / Double(maxMins)))
+                let r = (minLitR + CGFloat(f) * (maxR - minLitR)) * (isHovered ? 1.07 : 1.0)
+                let emerald = inStreak || isToday
+                let fill: Color = emerald
+                    ? (f > 0.65 ? (t.dark ? t.brkHi : Color(hex: 0x2FA56F)) : t.brk)
+                    : (f > 0.70 ? (t.dark ? t.focusHi : Color(hex: 0xDE5D49)) : t.focus)
+                let ring = emerald
+                    ? (t.dark ? t.brkMist : Color(hex: 0x258B5D))
+                    : (t.dark ? t.focusMist : Color(hex: 0xD45642))
+                DotMatrixOLED.drawLED(
+                    ctx: ctx,
+                    center: center,
+                    radius: r,
+                    fill: fill,
+                    ringColor: ring,
+                    isPeak: f > 0.65,
+                    haloRing: isToday || isHovered,
+                    opacity: 0.64 + 0.36 * f,
+                    theme: t
+                )
+            } else {
+                DotMatrixOLED.drawSocket(ctx: ctx, center: center, radius: isHovered ? emptyR * 1.2 : emptyR, theme: t)
+                if isToday || isHovered {
+                    let ringR = emptyR + 3.0
+                    ctx.stroke(
+                        Path(ellipseIn: CGRect(x: center.x - ringR, y: center.y - ringR, width: ringR * 2, height: ringR * 2)),
+                        with: .color(isToday ? (t.dark ? t.brkHi : Color(hex: 0x1F8456)) : t.fg.opacity(0.6)),
+                        lineWidth: 1.0
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -511,93 +588,21 @@ struct MonthHeatmap: View {
             }
 
             GeometryReader { geo in
-                Canvas { ctx, size in
-                    guard !days.isEmpty else { return }
-                    let colW = size.width / 7.0
-                    let rowH = (size.height - 4) / CGFloat(rowCount)
-
-                    func centerForSlot(_ slot: Int) -> CGPoint {
-                        let col = slot % 7
-                        let row = slot / 7
-                        return CGPoint(x: (CGFloat(col) + 0.5) * colW, y: 2 + (CGFloat(row) + 0.5) * rowH)
-                    }
-
-                    // 1. Subtle luminous emerald streak thread connecting consecutive streak days on the same row
-                    for i in 0..<(days.count - 1) {
-                        let d0 = cal.startOfDay(for: days[i].day)
-                        let d1 = cal.startOfDay(for: days[i + 1].day)
-                        guard streakSet.contains(d0), streakSet.contains(d1) else { continue }
-                        let s0 = blanks + i
-                        let s1 = blanks + i + 1
-                        guard s0 / 7 == s1 / 7 else { continue }
-                        let p0 = centerForSlot(s0)
-                        let p1 = centerForSlot(s1)
-                        var line = Path()
-                        line.move(to: p0)
-                        line.addLine(to: p1)
-                        if !t.highContrast && t.dark && t.glow > 0 {
-                            ctx.stroke(line, with: .color(t.brk.opacity(0.18)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round))
-                        }
-                        ctx.stroke(
-                            line,
-                            with: .color(t.brk.opacity(t.dark ? 0.62 : 0.55)),
-                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round)
-                        )
-                    }
-
-                    // 2. Flat-luminous precision OLED depth orbs & clean recessed sockets
-                    let maxR = min(10.2, min(colW, rowH) * 0.34)
-                    let minLitR: CGFloat = 4.0
-                    let emptyR: CGFloat = 2.5
-
-                    for (i, d) in days.enumerated() {
+                let width = geo.size.width / 7
+                ZStack(alignment: .topLeading) {
+                    StreakThread(days: days, streakSet: streakSet, blanks: blanks, rowCount: rowCount, t: t)
+                        .equatable()
+                    ForEach(days.indices, id: \.self) { i in
+                        let day = days[i]
                         let slot = blanks + i
-                        let center = centerForSlot(slot)
-                        let isToday = i == days.count - 1
-                        let isHovered = hoveredDay?.day == d.day
-                        let inStreak = streakSet.contains(cal.startOfDay(for: d.day))
-
-                        if isHovered && !t.highContrast {
-                            let padR = maxR + 3.8
-                            let padRect = CGRect(x: center.x - padR, y: center.y - padR, width: padR * 2, height: padR * 2)
-                            ctx.fill(Path(ellipseIn: padRect), with: .color(t.dark ? Color.white.opacity(0.055) : Color.white.opacity(0.52)))
-                            ctx.stroke(Path(ellipseIn: padRect), with: .color(t.dark ? Color.white.opacity(0.13) : Color.white.opacity(0.88)), lineWidth: 0.8)
-                        }
-
-                        if d.minutes > 0 {
-                            let f = min(1.0, max(0.0, Double(d.minutes) / Double(maxMins)))
-                            let r = (minLitR + CGFloat(f) * (maxR - minLitR)) * (isHovered ? 1.07 : 1.0)
-                            let emerald = inStreak || isToday
-                            let fill: Color = emerald
-                                ? (f > 0.65 ? (t.dark ? t.brkHi : Color(hex: 0x2FA56F)) : t.brk)
-                                : (f > 0.70 ? (t.dark ? t.focusHi : Color(hex: 0xDE5D49)) : t.focus)
-                            let ring = emerald
-                                ? (t.dark ? t.brkMist : Color(hex: 0x258B5D))
-                                : (t.dark ? t.focusMist : Color(hex: 0xD45642))
-                            DotMatrixOLED.drawLED(
-                                ctx: ctx,
-                                center: center,
-                                radius: r,
-                                fill: fill,
-                                ringColor: ring,
-                                isPeak: f > 0.65,
-                                haloRing: isToday || isHovered,
-                                opacity: 0.64 + 0.36 * f,
-                                theme: t
-                            )
-                        } else {
-                            DotMatrixOLED.drawSocket(ctx: ctx, center: center, radius: isHovered ? emptyR * 1.2 : emptyR, theme: t)
-                            if isToday || isHovered {
-                                let ringR = emptyR + 3.0
-                                ctx.stroke(
-                                    Path(ellipseIn: CGRect(x: center.x - ringR, y: center.y - ringR, width: ringR * 2, height: ringR * 2)),
-                                    with: .color(isToday ? (t.dark ? t.brkHi : Color(hex: 0x1F8456)) : t.fg.opacity(0.6)),
-                                    lineWidth: 1.0
-                                )
-                            }
-                        }
+                        MonthDot(d: day, maxMins: maxMins, isToday: i == days.count - 1,
+                                 isHovered: hoveredDay?.day == day.day, inStreak: streakSet.contains(day.day), t: t)
+                            .equatable()
+                            .frame(width: width, height: rowHeight)
+                            .position(x: (CGFloat(slot % 7) + 0.5) * width, y: 2 + (CGFloat(slot / 7) + 0.5) * rowHeight)
                     }
                 }
+                .contentShape(Rectangle())
                 .onContinuousHover { phase in
                     switch phase {
                     case .active(let loc):
@@ -648,7 +653,6 @@ struct MonthHeatmap: View {
 struct SixMonthChart: View {
     var months: [MonthStat]
     @Binding var hoveredIndex: Int?
-    @Environment(\.theme) private var t
 
     static let rowCount = 10
     static let stepCandidates = [60, 120, 180, 240, 300, 360, 480, 600, 720, 900, 1200]
@@ -662,74 +666,9 @@ struct SixMonthChart: View {
     }
 
     var body: some View {
-        let t = self.t
-        let hovered = hoveredIndex
-        let stepMins = Self.stepMinutes(for: months)
-        let activeMonths = months.filter { $0.minutes > 0 }
-        let avgMins = activeMonths.isEmpty ? 0 : activeMonths.reduce(0) { $0 + $1.minutes } / activeMonths.count
-
         GeometryReader { geo in
-            Canvas { ctx, size in
-                guard !months.isEmpty else { return }
-                let rows = Self.rowCount
-                let cols = months.count
-                let colW = size.width / CGFloat(cols)
-                let topPad: CGFloat = 11
-                let botPad: CGFloat = 9
-                let usableH = max(20, size.height - topPad - botPad)
-                let rowStep = usableH / CGFloat(rows - 1)
-                let litR = min(4.7, max(3.6, min(colW * 0.125, rowStep * 0.34)))
-                let ghostR = litR * 0.58
-
-                if avgMins > 0 {
-                    let avgRows = min(Double(rows) - 0.6, max(0.3, Double(avgMins) / Double(stepMins) - 0.5))
-                    let avgY = (size.height - botPad) - CGFloat(avgRows) * rowStep
-                    DotMatrixOLED.drawGuideLine(ctx: ctx, y: avgY, width: size.width, label: "avg", theme: t)
-                }
-
-                if let hot = hovered, hot >= 0, hot < cols {
-                    let pillarW = min(colW - 6, max(26, litR * 5.8))
-                    let cx = (CGFloat(hot) + 0.5) * colW
-                    let pillar = CGRect(x: cx - pillarW / 2, y: 2, width: pillarW, height: size.height - 4)
-                    DotMatrixOLED.drawHoverPillar(ctx: ctx, rect: pillar, theme: t)
-                }
-
-                for (i, m) in months.enumerated() {
-                    let isCurrent = i == cols - 1
-                    let isHot = hovered == i
-                    let dimOthers = hovered != nil && !isHot
-                    let cx = (CGFloat(i) + 0.5) * colW
-                    let lit = HistoryMath.dotCount(minutes: m.minutes, stepMinutes: stepMins, maxRows: rows)
-
-                    for r in 0..<rows {
-                        let cy = (size.height - botPad) - CGFloat(r) * rowStep
-                        let center = CGPoint(x: cx, y: cy)
-                        if r < lit {
-                            let pal = DotMatrixOLED.ledColor(row: r, lit: lit, emerald: isCurrent, theme: t)
-                            let isTop = r == lit - 1
-                            DotMatrixOLED.drawLED(
-                                ctx: ctx,
-                                center: center,
-                                radius: isHot ? litR * 1.07 : litR,
-                                fill: pal.fill,
-                                ringColor: pal.ring,
-                                isPeak: isTop,
-                                haloRing: isTop && (isCurrent || isHot),
-                                opacity: dimOthers ? 0.62 : 1.0,
-                                theme: t
-                            )
-                        } else {
-                            DotMatrixOLED.drawSocket(
-                                ctx: ctx,
-                                center: center,
-                                radius: ghostR,
-                                theme: t,
-                                opacityScale: dimOthers ? 0.55 : 1.0
-                            )
-                        }
-                    }
-                }
-            }
+            DotColumns(period: .monthly, minutes: months.map(\.minutes), step: Self.stepMinutes(for: months),
+                       current: months.indices.last, hovered: hoveredIndex)
             .onContinuousHover { phase in
                 switch phase {
                 case .active(let loc):

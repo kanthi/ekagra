@@ -10,7 +10,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var headsUp: HeadsUpController!
     private var overlay: BreakOverlayController!
     private var windows: WindowManager!
+    private var floatingTimer: FloatingTimerController!
     private var notifier: Notifier!
+
+    func applicationWillTerminate(_ notification: Notification) {
+        model?.flushSettings()
+    }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         #if EKAGRA_TEST_HOOKS
@@ -31,7 +36,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = StatusItemController(model: model, windows: windows)
 
         model.onEvent = { [weak self] event in self?.handle(event) }
-        model.onOverlayChange = { [weak self] in self?.overlay.sync() }
+        floatingTimer = FloatingTimerController(model: model)
+        model.onOverlayChange = { [weak self] in
+            self?.overlay.sync()
+            self?.floatingTimer.sync()
+        }
+        model.onFloatingTimerChange = { [weak self] in self?.floatingTimer.sync() }
+        floatingTimer.sync()
         model.onShortcutsChange = { [weak self] in self?.applyShortcuts() }
         applyShortcuts()
         installMainMenu()

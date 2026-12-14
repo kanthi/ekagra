@@ -290,6 +290,28 @@ struct SettingsView: View {
                         }
                     }
 
+                    GroupHeading(text: "Floating timer")
+                    Well {
+                        toggleRow("Show floating timer", "Drag the time to move it across your desktop.",
+                                  $model.settings.ghostHudEnabled, accent: t.brk, first: true)
+                        if model.settings.ghostHudEnabled {
+                            WellRow {
+                                HStack {
+                                    Text("Size")
+                                    Spacer()
+                                    ChipPicker(selection: $model.settings.ghostHudCompact,
+                                               options: [(false, "Standard"), (true, "Compact")])
+                                }
+                            }
+                            stepRow("Resting opacity", Binding(
+                                get: { Int((model.settings.ghostHudOpacity * 100).rounded()) },
+                                set: { model.settings.ghostHudOpacity = Double($0) / 100 }
+                            ), 15...100, 5, "%", accent: t.brk)
+                            toggleRow("Click-through", "Send clicks to the app underneath. Turn off to move the timer.",
+                                      $model.settings.ghostHudClickThrough, accent: t.brk)
+                        }
+                    }
+
                     GroupHeading(text: "Keyboard shortcuts")
                     Well {
                         ForEach(Array(ShortcutAction.allCases.enumerated()), id: \.offset) { i, action in
@@ -511,8 +533,8 @@ struct HistoryView: View {
         Binding(get: { range }, set: { rangeRaw = $0.rawValue })
     }
 
-    private var weekStats: PeriodStats { PeriodStats(days: model.week, previousMinutes: model.previousWeekMinutes) }
-    private var monthStats: PeriodStats { PeriodStats(days: model.monthDays, previousMinutes: model.previousMonthMinutes) }
+    private var weekStats: PeriodStats { PeriodStats(days: model.history.week, previousMinutes: model.history.previousWeekMinutes) }
+    private var monthStats: PeriodStats { PeriodStats(days: model.history.monthDays, previousMinutes: model.history.previousMonthMinutes) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -568,15 +590,15 @@ struct HistoryView: View {
     // MARK: Today
 
     private var todaySection: some View {
-        let day = model.today
-        let sessions = model.todaySessions
+        let day = model.history.today
+        let sessions = model.history.todaySessions
         let avgSession = day.focusCount > 0 ? day.minutes / day.focusCount : 0
         let currentHour = Calendar.current.component(.hour, from: Date())
-        let peak = HistoryMath.peakHour(hours: model.todayHours)
-        let hourRange = TodayHourlyChart.visibleRange(for: model.todayHours, currentHour: currentHour)
+        let peak = HistoryMath.peakHour(hours: model.history.todayHours)
+        let hourRange = TodayHourlyChart.visibleRange(for: model.history.todayHours, currentHour: currentHour)
         let chartCaption: String = {
-            if let h = hoveredHour, h < model.todayHours.count {
-                let s = model.todayHours[h]
+            if let h = hoveredHour, h < model.history.todayHours.count {
+                let s = model.history.todayHours[h]
                 return "\(Self.hourLabel(h)) · \(HistoryMath.duration(minutes: s.minutes)) · \(s.focusCount) focus"
             }
             return "Hourly dot-pulse · 1 dot = \(TodayHourlyChart.stepMinutes) min"
@@ -605,7 +627,7 @@ struct HistoryView: View {
                 rightMint: peak != nil
             ) {
                 VStack(spacing: 4) {
-                    TodayHourlyChart(hours: model.todayHours, currentHour: currentHour, hoveredHour: $hoveredHour)
+                    TodayHourlyChart(hours: model.history.todayHours, currentHour: currentHour, hoveredHour: $hoveredHour)
                         .frame(height: 122)
                     HStack {
                         if hourRange.lowerBound == 0 {
@@ -635,9 +657,9 @@ struct HistoryView: View {
                 ),
                 HistoryStatItem(
                     key: "Streak",
-                    value: "\(model.streaks.current)",
+                    value: "\(model.history.streaks.current)",
                     unit: "d",
-                    note: model.streaks.best > 0 ? "best \(model.streaks.best) days" : "start today",
+                    note: model.history.streaks.best > 0 ? "best \(model.history.streaks.best) days" : "start today",
                     mint: true
                 ),
             ])
@@ -686,13 +708,13 @@ struct HistoryView: View {
 
     private var weekSection: some View {
         let s = weekStats
-        let activeDays = model.week.filter { $0.minutes > 0 }.count
+        let activeDays = model.history.week.filter { $0.minutes > 0 }.count
         let dailyAvg = activeDays > 0 ? s.totalMinutes / activeDays : 0
-        let stepMins = WeekChart.stepMinutes(for: model.week)
+        let stepMins = WeekChart.stepMinutes(for: model.history.week)
         let chartCaption: String = {
-            if let idx = hoveredWeekIndex, idx < model.week.count {
-                let d = model.week[idx]
-                let label = idx == model.week.count - 1 ? "Today" : d.day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+            if let idx = hoveredWeekIndex, idx < model.history.week.count {
+                let d = model.history.week[idx]
+                let label = idx == model.history.week.count - 1 ? "Today" : d.day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
                 return "\(label) · \(HistoryMath.duration(minutes: d.minutes)) · \(d.focusCount) focus"
             }
             return "Each dot = \(stepMins) min focus"
@@ -714,10 +736,10 @@ struct HistoryView: View {
                 rightMint: false
             ) {
                 VStack(spacing: 6) {
-                    WeekChart(days: model.week, hoveredIndex: $hoveredWeekIndex).frame(height: 142)
+                    WeekChart(days: model.history.week, hoveredIndex: $hoveredWeekIndex).frame(height: 142)
                     HStack(spacing: 0) {
-                        ForEach(Array(model.week.enumerated()), id: \.offset) { i, d in
-                            let isToday = i == model.week.count - 1
+                        ForEach(Array(model.history.week.enumerated()), id: \.offset) { i, d in
+                            let isToday = i == model.history.week.count - 1
                             let isHot = hoveredWeekIndex == i
                             Text(isToday ? "Today" : d.day.formatted(.dateTime.weekday(.abbreviated)))
                                 .font(.system(size: 10.5, weight: isToday || isHot ? .semibold : .regular))
@@ -745,9 +767,9 @@ struct HistoryView: View {
                 ),
                 HistoryStatItem(
                     key: "Streak",
-                    value: "\(model.streaks.current)",
+                    value: "\(model.history.streaks.current)",
                     unit: "d",
-                    note: model.streaks.best > 0 ? "best \(model.streaks.best) days" : "no streak yet",
+                    note: model.history.streaks.best > 0 ? "best \(model.history.streaks.best) days" : "no streak yet",
                     mint: true
                 ),
             ])
@@ -758,7 +780,7 @@ struct HistoryView: View {
 
     private var monthSection: some View {
         let s = monthStats
-        let activeDays = model.monthDays.filter { $0.minutes > 0 }.count
+        let activeDays = model.history.monthDays.filter { $0.minutes > 0 }.count
         let activeAvg = activeDays > 0 ? s.totalMinutes / activeDays : 0
         let intervalAvg = s.totalCount > 0 ? s.totalMinutes / s.totalCount : 0
         let caption: String = {
@@ -781,7 +803,7 @@ struct HistoryView: View {
                 rightText: "\(activeDays)/30 active",
                 rightMint: false
             ) {
-                MonthHeatmap(days: model.monthDays, hoveredDay: $hoveredMonthDay)
+                MonthHeatmap(days: model.history.monthDays, hoveredDay: $hoveredMonthDay)
             }
 
             HistoryStatStrip(items: [
@@ -801,9 +823,9 @@ struct HistoryView: View {
                 ),
                 HistoryStatItem(
                     key: "Streak",
-                    value: "\(model.streaks.current)",
+                    value: "\(model.history.streaks.current)",
                     unit: "d",
-                    note: model.streaks.best > 0 ? "best \(model.streaks.best) days" : "no streak yet",
+                    note: model.history.streaks.best > 0 ? "best \(model.history.streaks.best) days" : "no streak yet",
                     mint: true
                 ),
             ])
@@ -813,18 +835,18 @@ struct HistoryView: View {
     // MARK: All Time
 
     private var allTimeSection: some View {
-        let a = model.allTime
+        let a = model.history.allTime
         let sinceText = a.firstDay.map { "Since \($0.formatted(.dateTime.month(.abbreviated).year()))" } ?? "All time"
-        let stepMins = SixMonthChart.stepMinutes(for: model.sixMonths)
+        let stepMins = SixMonthChart.stepMinutes(for: model.history.sixMonths)
         let stepLabel = stepMins % 60 == 0 ? "\(stepMins / 60) h" : "\(stepMins) min"
         let chartCaption: String = {
-            if let idx = hoveredSixMonthIndex, idx < model.sixMonths.count {
-                let m = model.sixMonths[idx]
+            if let idx = hoveredSixMonthIndex, idx < model.history.sixMonths.count {
+                let m = model.history.sixMonths[idx]
                 return "\(m.month.formatted(.dateTime.month(.wide).year())) · \(HistoryMath.duration(minutes: m.minutes)) · \(m.focusCount) focus · \(m.activeDays)d"
             }
             return "6-month dot matrix · 1 dot = \(stepLabel)"
         }()
-        let growing = model.sixMonths.count >= 2 && (model.sixMonths.last?.minutes ?? 0) > (model.sixMonths[model.sixMonths.count - 2].minutes)
+        let growing = model.history.sixMonths.count >= 2 && (model.history.sixMonths.last?.minutes ?? 0) > (model.history.sixMonths[model.history.sixMonths.count - 2].minutes)
         let bestParts = Self.splitDuration(a.bestDay?.minutes ?? 0)
 
         return VStack(spacing: 14) {
@@ -837,10 +859,10 @@ struct HistoryView: View {
                 rightMint: growing
             ) {
                 VStack(spacing: 6) {
-                    SixMonthChart(months: model.sixMonths, hoveredIndex: $hoveredSixMonthIndex).frame(height: 142)
+                    SixMonthChart(months: model.history.sixMonths, hoveredIndex: $hoveredSixMonthIndex).frame(height: 142)
                     HStack(spacing: 0) {
-                        ForEach(Array(model.sixMonths.enumerated()), id: \.offset) { i, m in
-                            let isCurrent = i == model.sixMonths.count - 1
+                        ForEach(Array(model.history.sixMonths.enumerated()), id: \.offset) { i, m in
+                            let isCurrent = i == model.history.sixMonths.count - 1
                             let isHot = hoveredSixMonthIndex == i
                             Text(m.month.formatted(.dateTime.month(.abbreviated)))
                                 .font(.system(size: 10.5, weight: isCurrent || isHot ? .semibold : .regular))
@@ -868,9 +890,9 @@ struct HistoryView: View {
                 ),
                 HistoryStatItem(
                     key: "Best streak",
-                    value: "\(model.streaks.best)",
+                    value: "\(model.history.streaks.best)",
                     unit: "d",
-                    note: "current \(model.streaks.current)d",
+                    note: "current \(model.history.streaks.current)d",
                     mint: true
                 ),
             ])

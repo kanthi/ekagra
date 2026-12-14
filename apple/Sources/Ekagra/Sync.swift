@@ -38,6 +38,8 @@ final class SyncController: ObservableObject {
     private var lastWrittenVersion: UInt64 = 0
     private var peerCache: [URL: FolderIO.CachedPeer] = [:]
     private var running = false
+    private var followUp = false
+    private var forceFollowUp = false
     private var isImporting = false
     private var displaysAsleep = false
     private var lastSyncAt: Date?
@@ -90,17 +92,15 @@ final class SyncController: ObservableObject {
     }()
 
     /// When the settings were last changed by hand on any Mac (as far as this one knows).
-    var settingsChangedAt: Date? {
-        get { UserDefaults.standard.object(forKey: Self.changedKey) as? Date }
-        set { UserDefaults.standard.set(newValue, forKey: Self.changedKey) }
+    private var pendingEdit: Date?
+    private var settingsChangedAt: Date? {
+        pendingEdit ?? UserDefaults.standard.object(forKey: Self.changedKey) as? Date
     }
 
-    func archive(includeSettings: Bool = true) -> EkagraArchive {
-        let m = model
-        return EkagraArchive(savedAt: Date(), device: device,
-                             settings: includeSettings ? m?.settings : nil,
-                             settingsChangedAt: includeSettings ? settingsChangedAt : nil,
-                             history: m?.store.allRecords() ?? [])
+    func persistEditTime() {
+        guard let pendingEdit else { return }
+        UserDefaults.standard.set(pendingEdit, forKey: Self.changedKey)
+        self.pendingEdit = nil
     }
 
     // MARK: Triggers
@@ -111,6 +111,7 @@ final class SyncController: ObservableObject {
 
     func methodChanged() {
         cancelSync()
+        peerCache.removeAll()
         state = .idle
         if method == .folder, folderURL == nil {
             // Picking Folder without one yet asks for it straight away.
@@ -121,7 +122,7 @@ final class SyncController: ObservableObject {
     }
 
     func settingsEdited() {
-        settingsChangedAt = Date()
+        pendingEdit = Date()
         markLocalDirty()
         scheduleSync()
     }
@@ -134,6 +135,8 @@ final class SyncController: ObservableObject {
     private var method: SyncMethod { model?.settings.syncMethod ?? .off }
 
     private func cancelSync() {
+        followUp = false
+        forceFollowUp = false
         syncGeneration &+= 1
         pending?.cancel()
         pending = nil
@@ -175,7 +178,7 @@ final class SyncController: ObservableObject {
         p.canCreateDirectories = true
         p.allowsMultipleSelection = false
         p.prompt = "Use This Folder"
-        p.message = "Pick a folder inside Google Drive, Dropbox, OneDrive or iCloud Drive. Ekagra keeps an \"\(Self.folderName)\" folder in it, and each Mac writes its own file there."
+        p.message = "Pick a folder inside Google Drive, Dropbox, OneDrive or iCloud Drive. Ekagra keeps an \"\(Self.folderName)\" folder in it, and each Mac writes its own file there. Anyone with access can read session labels, times, settings and device names."
         NSApp.activate(ignoringOtherApps: true)
         guard p.runModal() == .OK, let url = p.url else { return }
         do {
@@ -210,8 +213,13 @@ final class SyncController: ObservableObject {
     }
 
     func syncNow(forceWrite: Bool = false) {
-        guard method == .folder, !running, let model else { return }
-        guard model.store.isAvailable else { state = .failed("History database is unavailable."); return }
+        guard method == .folder, let model else { return }
+        if running {
+            followUp = true
+            forceFollowUp = forceFollowUp || forceWrite
+            return
+        }
+        guard let container = model.store.container else { state = .failed("History database is unavailable."); return }
         guard let folder = folderURL else { state = .failed("Choose a folder to sync with."); return }
         running = true
         state = .syncing
@@ -225,6 +233,12 @@ final class SyncController: ObservableObject {
                 if self.syncGeneration == gen {
                     self.running = false
                     self.syncTask = nil
+                    if self.followUp {
+                        let force = self.forceFollowUp
+                        self.followUp = false
+                        self.forceFollowUp = false
+                        self.syncNow(forceWrite: force)
+                    }
                 }
             }
             do {
@@ -234,7 +248,6 @@ final class SyncController: ObservableObject {
                 }.value
                 guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
                 let peersChanged = Self.peerMetadataChanged(old: cacheSnapshot, new: updatedCache)
-                self.peerCache = updatedCache
 
                 let otherCount = Set(others.map(\.device.id)).count
 
@@ -246,13 +259,21 @@ final class SyncController: ObservableObject {
                     return
                 }
 
-                // 2. Merge peer records (single SwiftData fetch).
-                let (added, allRecords) = model.store.insertAndFetchAll(others.flatMap(\.history))
+                // Local edits still require a full outgoing archive, but unchanged peers
+                // don't need to be flattened, hashed and deduplicated again.
+                let changed = updatedCache.keys.sorted { $0.path < $1.path }.compactMap { url -> EkagraArchive? in
+                    guard let peer = updatedCache[url], peer.archive.device.id != me.id else { return nil }
+                    if let old = cacheSnapshot[url], old.modified == peer.modified, old.size == peer.size { return nil }
+                    return peer.archive
+                }
+                let (added, allRecords) = try await model.store.archives.merge(changed, in: container)
                 if added > 0 { model.reloadHistory() }
+                guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
                 var adoptedSettings = false
                 if let (s, at) = ArchiveMerge.newerSettings(than: settingsChangedAt, in: others) {
-                    settingsChangedAt = at
+                    pendingEdit = at
                     model.applySynced(s)
+                    persistEditTime()
                     adoptedSettings = true
                 }
 
@@ -269,6 +290,10 @@ final class SyncController: ObservableObject {
                     guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
                     self.lastWrittenVersion = mutationVersionAtStart
                 }
+                // A capped merge may still have unprocessed records in an unchanged file.
+                if added < HistoryRecord.maxRecordsPerMerge {
+                    self.peerCache = updatedCache
+                }
                 let now = Date()
                 self.lastSyncAt = now
                 state = .synced(now, otherMacs: otherCount)
@@ -276,6 +301,8 @@ final class SyncController: ObservableObject {
                 return
             } catch {
                 guard !Task.isCancelled, self.syncGeneration == gen, self.method == .folder, self.folderURL == folder else { return }
+                // A peer merge may already have committed before the outgoing write failed.
+                self.markLocalDirty()
                 state = .failed(error.localizedDescription)
             }
         }
@@ -333,7 +360,7 @@ final class SyncController: ObservableObject {
     // MARK: Export and import
 
     func exportBackup() {
-        guard let model, model.store.isAvailable else {
+        guard let model, let container = model.store.container else {
             inform("Couldn't export", "History database is unavailable.", style: .warning)
             return
         }
@@ -341,15 +368,29 @@ final class SyncController: ObservableObject {
         p.allowedContentTypes = [.json]
         let day = Date().formatted(.iso8601.year().month().day())
         p.nameFieldStringValue = "Ekagra Backup \(day)\(Self.fileSuffix)"
-        p.message = "Settings and the whole focus history, as one file."
+        p.message = "Includes settings, device name, session labels and times. Without a password, anyone with the file can read it."
+        let protect = NSButton(checkboxWithTitle: "Protect with a password", target: nil, action: nil)
+        protect.sizeToFit()
+        p.accessoryView = protect
         NSApp.activate(ignoringOtherApps: true)
         guard p.runModal() == .OK, let url = p.url else { return }
-        let snap = archive()
-        let count = snap.history.count
+        let password: String?
+        if protect.state == .on {
+            guard let value = BackupProtection.prompt(creating: true) else { return }
+            password = value
+        } else { password = nil }
+        let settings = model.settings
+        let editedAt = settingsChangedAt
         Task {
             do {
+                let records = try await model.store.archives.records(in: container)
+                let count = records.count
+                let snap = EkagraArchive(savedAt: Date(), device: device, settings: settings,
+                                         settingsChangedAt: editedAt, history: records)
                 try await Task.detached {
-                    let data = try snap.encoded()
+                    let raw = try snap.encoded()
+                    let data = try password.map { try BackupProtection.protect(raw, password: $0) } ?? raw
+                    guard data.count <= FolderIO.maxFileBytes else { throw FolderIO.Failure.fileTooLarge }
                     try data.write(to: url, options: .atomic)
                 }.value
                 backupNote = "Exported \(count) focus record\(count == 1 ? "" : "s") and the settings to “\(url.lastPathComponent)”."
@@ -374,7 +415,7 @@ final class SyncController: ObservableObject {
 
     func importBackup() {
         guard !isImporting else { return }
-        guard let model, model.store.isAvailable else {
+        guard let model, let container = model.store.container else {
             inform("Couldn't import", "History database is unavailable.", style: .warning)
             return
         }
@@ -389,20 +430,34 @@ final class SyncController: ObservableObject {
             defer { self?.isImporting = false }
             let a: EkagraArchive
             do {
-                a = try await Task.detached {
-                    let data = try FolderIO.readFileSafely(at: url, allowSymlink: true)
-                    return try EkagraArchive.decode(data)
+                let data = try await Task.detached {
+                    try FolderIO.readFileSafely(at: url, allowSymlink: true)
                 }.value
+                do {
+                    a = try await Task.detached {
+                        try EkagraArchive.decode(BackupProtection.open(data, password: nil))
+                    }.value
+                } catch BackupProtection.Failure.passwordRequired {
+                    guard let password = BackupProtection.prompt(creating: false) else { return }
+                    a = try await Task.detached {
+                        try EkagraArchive.decode(BackupProtection.open(data, password: password))
+                    }.value
+                }
             } catch {
                 self?.inform("Couldn't import", error.localizedDescription, style: .warning)
                 return
             }
             guard let self, let model = self.model else { return }
             let deviceLabel = Self.safeDisplayName(a.device.name)
-            let fresh = ArchiveMerge.newRecords(a.history, existingKeys: Set(model.store.allRecords().map(\.key)))
+            let newCount: Int
+            do { newCount = try await model.store.archives.preview(a, in: container) }
+            catch {
+                inform("Couldn’t read local history", error.localizedDescription, style: .warning)
+                return
+            }
             let alert = NSAlert()
             alert.messageText = "Import from “\(deviceLabel)”?"
-            alert.informativeText = "Saved \(a.savedAt.formatted(date: .abbreviated, time: .shortened)). \(fresh.count) of \(a.history.count) focus records are new here; the rest are already on this Mac."
+            alert.informativeText = "Saved \(a.savedAt.formatted(date: .abbreviated, time: .shortened)). \(newCount) of \(a.history.count) records are new and ready to import."
             alert.addButton(withTitle: a.settings == nil ? "Import History" : "Import History and Settings")
             if a.settings != nil { alert.addButton(withTitle: "History Only") }
             alert.addButton(withTitle: "Cancel")
@@ -410,7 +465,14 @@ final class SyncController: ObservableObject {
             let withSettings = a.settings != nil && r == .alertFirstButtonReturn
             let historyOnly = r == .alertFirstButtonReturn || (a.settings != nil && r == .alertSecondButtonReturn)
             guard historyOnly || withSettings else { return }
-            let added = model.store.insertPrevalidated(fresh)
+            let added: Int
+            do {
+                // Recheck after the dialog in case sync or a timer completion added records.
+                added = try await model.store.archives.merge([a], in: container).0
+            } catch {
+                inform("Couldn’t save imported history", error.localizedDescription, style: .warning)
+                return
+            }
             model.reloadHistory()
             if withSettings, let s = a.settings {
                 model.settings = model.settings.adopting(s) // counts as an edit, so it syncs on

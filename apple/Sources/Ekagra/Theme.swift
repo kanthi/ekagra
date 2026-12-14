@@ -3,7 +3,7 @@ import EkagraCore
 import SwiftUI
 
 /// Single unified Aura theme (Prism Bento Liquid Glass) resolved for Light, Dark, or Increase Contrast.
-struct Theme {
+struct Theme: Equatable {
     var id: ThemeID = .aura
     var dark = false
     var highContrast = false

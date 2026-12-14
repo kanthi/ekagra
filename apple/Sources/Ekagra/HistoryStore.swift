@@ -82,67 +82,15 @@ final class HistoryStore {
         }
     }
 
-    func add(_ r: CompletedFocus) {
-        guard let ctx = container?.mainContext else { return }
+    let archives = ArchiveStore()
+
+    func add(_ r: CompletedFocus) throws {
+        guard let container else { throw CocoaError(.fileWriteUnknown) }
+        let ctx = container.mainContext
         ctx.insert(FocusRecord(start: r.start, end: r.end, seconds: r.seconds, label: r.label, countsAsInterval: r.countsAsInterval))
-        do { try ctx.save() } catch { NSLog("Ekagra: failed to save focus record: \(error.localizedDescription)") }
-    }
-
-    /// Every record, oldest first, for export and sync files.
-    func allRecords() -> [HistoryRecord] {
-        guard let ctx = container?.mainContext else { return [] }
-        let d = FetchDescriptor<FocusRecord>(sortBy: [SortDescriptor(\.start)])
-        return ((try? ctx.fetch(d)) ?? []).map {
-            HistoryRecord(start: $0.start, end: $0.end, seconds: $0.seconds, label: $0.label, countsAsInterval: $0.countsAsInterval)
-        }
-    }
-
-    /// Adds the records this Mac doesn't have yet, returning both how many were added and the full
-    /// combined list (oldest first) using a single SwiftData fetch.
-    func insertAndFetchAll(_ records: [HistoryRecord]) -> (added: Int, all: [HistoryRecord]) {
-        guard let ctx = container?.mainContext else { return (0, []) }
-        var existing = allRecords()
-        let fresh = ArchiveMerge.newRecords(records, existingKeys: Set(existing.map(\.key)))
-        guard !fresh.isEmpty else { return (0, existing) }
-        for r in fresh {
-            ctx.insert(FocusRecord(start: r.start, end: r.end, seconds: r.seconds, label: r.label, countsAsInterval: r.countsAsInterval))
-        }
-        do { try ctx.save() } catch { NSLog("Ekagra: failed to save merged history: \(error.localizedDescription)") }
-        existing.append(contentsOf: fresh)
-        existing.sort { $0.start < $1.start }
-        return (fresh.count, existing)
-    }
-
-    /// Inserts already-filtered, validated records without re-fetching existing history.
-    @discardableResult
-    func insertPrevalidated(_ fresh: [HistoryRecord]) -> Int {
-        guard let ctx = container?.mainContext, !fresh.isEmpty else { return 0 }
-        for r in fresh {
-            ctx.insert(FocusRecord(start: r.start, end: r.end, seconds: r.seconds, label: r.label, countsAsInterval: r.countsAsInterval))
-        }
-        do { try ctx.save() } catch { NSLog("Ekagra: failed to save imported history: \(error.localizedDescription)") }
-        return fresh.count
-    }
-
-    /// Adds the records this Mac doesn't have yet. Returns how many were added.
-    @discardableResult
-    func insert(_ records: [HistoryRecord]) -> Int {
-        insertAndFetchAll(records).added
-    }
-
-    func entries(since: Date) -> [FocusEntry] {
-        guard let ctx = container?.mainContext else { return [] }
-        let d = FetchDescriptor<FocusRecord>(predicate: #Predicate { $0.end >= since })
-        return ((try? ctx.fetch(d)) ?? []).map {
-            FocusEntry(start: $0.start, end: $0.end, seconds: $0.seconds, label: $0.label, countsAsInterval: $0.countsAsInterval)
-        }
-    }
-
-    func allEntries() -> [FocusEntry] {
-        guard let ctx = container?.mainContext else { return [] }
-        let d = FetchDescriptor<FocusRecord>(sortBy: [SortDescriptor(\.end)])
-        return ((try? ctx.fetch(d)) ?? []).map {
-            FocusEntry(start: $0.start, end: $0.end, seconds: $0.seconds, label: $0.label, countsAsInterval: $0.countsAsInterval)
+        do { try ctx.save() } catch {
+            ctx.rollback()
+            throw error
         }
     }
 
@@ -151,5 +99,121 @@ final class HistoryStore {
         guard let task = SecTaskCreateFromSelf(nil) else { return false }
         let v = SecTaskCopyValueForEntitlement(task, "com.apple.developer.icloud-container-identifiers" as CFString, nil)
         return (v as? [String])?.isEmpty == false
+    }
+}
+
+/// Serialize imports and folder merges. A failed save discards the entire private context.
+actor ArchiveStore {
+    func records(in container: ModelContainer) throws -> [HistoryRecord] {
+        let context = ModelContext(container)
+        var records: [HistoryRecord] = []
+        try context.enumerate(FetchDescriptor<FocusRecord>(sortBy: [SortDescriptor(\.start)]), batchSize: 512) { row in
+            try Task.checkCancellation()
+            records.append(HistoryRecord(start: row.start, end: row.end, seconds: row.seconds,
+                                         label: row.label, countsAsInterval: row.countsAsInterval))
+        }
+        return records
+    }
+
+    func preview(_ archive: EkagraArchive, in container: ModelContainer) throws -> Int {
+        let keys = try Set(records(in: container).lazy.map(\.key))
+        return ArchiveMerge.newRecords(archive.history, existingKeys: keys).count
+    }
+
+    func merge(_ archives: [EkagraArchive], in container: ModelContainer) throws -> (Int, [HistoryRecord]) {
+        let local = try records(in: container)
+        guard !archives.isEmpty else { return (0, local) }
+        let incoming = archives.lazy.flatMap(\.history)
+        var fresh = ArchiveMerge.newRecords(incoming, existingKeys: Set(local.lazy.map(\.key)))
+        guard !fresh.isEmpty else { return (0, local) }
+        let ctx = ModelContext(container)
+        ctx.autosaveEnabled = false
+        for record in fresh {
+            try Task.checkCancellation()
+            ctx.insert(FocusRecord(start: record.start, end: record.end, seconds: record.seconds,
+                                   label: record.label, countsAsInterval: record.countsAsInterval))
+        }
+        try Task.checkCancellation()
+        try ctx.save()
+        // Local rows are already ordered. Only sort the new rows.
+        fresh.sort { $0.start < $1.start }
+        var merged: [HistoryRecord] = []
+        merged.reserveCapacity(local.count + fresh.count)
+        var index = 0
+        for row in local {
+            while index < fresh.count && fresh[index].start < row.start {
+                merged.append(fresh[index])
+                index += 1
+            }
+            merged.append(row)
+        }
+        merged.append(contentsOf: fresh[index...])
+        return (fresh.count, merged)
+    }
+}
+
+/// A single publication keeps all four History tabs on the same snapshot.
+struct HistorySnapshot: Sendable {
+    var today = DayStat(day: Date(), focusCount: 0, minutes: 0)
+    var week: [DayStat] = []
+    var previousWeekMinutes = 0
+    var todayHours: [HourStat] = []
+    var todaySessions: [FocusEntry] = []
+    var monthDays: [DayStat] = []
+    var previousMonthMinutes = 0
+    var sixMonths: [MonthStat] = []
+    var streaks = StreakInfo(current: 0, best: 0)
+    var allTime = AllTimeSummary()
+}
+
+/// Only the store container crosses actors. Keep the read context and fetched models here.
+actor HistoryReader {
+    private var cached: (version: Int, calendar: Calendar, day: Date, totals: HistoryMath.DailyTotals, sessions: [FocusEntry])?
+
+    func read(_ container: ModelContainer, detailed: Bool, now: Date, calendar: Calendar,
+              version: Int, addition: CompletedFocus?) throws -> HistorySnapshot {
+        try Task.checkCancellation()
+        let today = calendar.startOfDay(for: now)
+        var totals = HistoryMath.DailyTotals(calendar: calendar)
+        var result = HistorySnapshot()
+        if detailed, let addition, let previous = cached, previous.version &+ 1 == version,
+           previous.calendar == calendar, previous.day == today {
+            totals = previous.totals
+            result.todaySessions = previous.sessions
+            if totals.add(end: addition.end, seconds: addition.seconds, countsAsInterval: addition.countsAsInterval) == today {
+                result.todaySessions.append(FocusEntry(start: addition.start, end: addition.end, seconds: addition.seconds,
+                                                       label: addition.label, countsAsInterval: addition.countsAsInterval))
+            }
+        } else {
+            cached = nil
+            let context = ModelContext(container)
+            var query = FetchDescriptor<FocusRecord>()
+            if !detailed, let tomorrow = calendar.date(byAdding: .day, value: 1, to: today) {
+                query.predicate = #Predicate { $0.end >= today && $0.end < tomorrow }
+            }
+            try context.enumerate(query, batchSize: 512) { record in
+                try Task.checkCancellation()
+                let day = totals.add(end: record.end, seconds: record.seconds, countsAsInterval: record.countsAsInterval)
+                if detailed, day == today {
+                    result.todaySessions.append(FocusEntry(start: record.start, end: record.end, seconds: record.seconds,
+                                                           label: record.label, countsAsInterval: record.countsAsInterval))
+                }
+            }
+        }
+
+        let days = totals.lastDays(detailed ? 60 : 1, now: now)
+        result.today = days.last ?? DayStat(day: today, focusCount: 0, minutes: 0)
+        guard detailed else { return result }
+        result.week = Array(days.suffix(7))
+        result.previousWeekMinutes = days.suffix(14).prefix(7).reduce(0) { $0 + $1.minutes }
+        result.monthDays = Array(days.suffix(30))
+        result.previousMonthMinutes = days.prefix(30).reduce(0) { $0 + $1.minutes }
+        result.todaySessions.sort { $0.end > $1.end }
+        result.todayHours = HistoryMath.hourly(entries: result.todaySessions, now: now, calendar: calendar)
+        result.sixMonths = totals.lastMonths(6, now: now)
+        result.streaks = totals.streaks(now: now)
+        result.allTime = totals.allTimeSummary()
+        cached = (version, calendar, today, totals, result.todaySessions)
+        return result
     }
 }

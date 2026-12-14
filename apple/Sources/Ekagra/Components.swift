@@ -230,7 +230,7 @@ struct ClockText: View {
 
 /// Precision Retina-sharp vector clock renderer for Aura Dot Matrix (Nothing OS style)
 /// and Geometric Hairline Segment (Braun / Teenage Engineering style).
-private struct VectorClockCanvas: View {
+struct VectorClockCanvas: View {
     enum Style { case dotMatrix, hairline }
 
     var clockString: String
@@ -242,6 +242,8 @@ private struct VectorClockCanvas: View {
     var dim: Color
     var dark: Bool
     var glow: Double
+    var widthLimit: CGFloat? = nil
+    var boldDots = false
 
     private static let dotGlyphs: [Character: [UInt8]] = [
         // Each row is a 5-bit mask (MSB = col 0, LSB = col 4), 7 rows tall.
@@ -298,8 +300,10 @@ private struct VectorClockCanvas: View {
     }
 
     var body: some View {
-        let h = max(10, height)
-        let w = totalWidth(for: h)
+        let naturalHeight = max(10, height)
+        let naturalWidth = totalWidth(for: naturalHeight)
+        let w = min(widthLimit ?? naturalWidth, naturalWidth)
+        let h = naturalWidth > w ? naturalHeight * w / naturalWidth : naturalHeight
         let toks = tokens
         Canvas { ctx, size in
             switch style {
@@ -318,8 +322,8 @@ private struct VectorClockCanvas: View {
         let digitW = step * 5.0
         let colonW = step * 2.1
         let gap = step * 0.92
-        let r = max(0.7, step * 0.365)
-        let ghostR = r * 0.72
+        let r = max(0.7, step * (boldDots ? 0.455 : 0.365))
+        let ghostR = max(0.7, step * 0.365) * 0.72
         let ghostColor = dark ? Color.white.opacity(0.05) : Color.black.opacity(0.055)
 
         var x: CGFloat = 0
@@ -344,6 +348,9 @@ private struct VectorClockCanvas: View {
             let activeColor = isPrefix ? accent : (afterColon ? dim : fg)
             let shouldGlow = dark && glow > 0 && !afterColon && !isPrefix && size.height >= 24
 
+            var lit = Path()
+            var ghosts = Path()
+            var bloom = Path()
             for row in 0..<7 {
                 let bits = glyph[row]
                 for col in 0..<5 {
@@ -353,23 +360,17 @@ private struct VectorClockCanvas: View {
                     if on {
                         if shouldGlow {
                             let gr = r * 1.48
-                            ctx.fill(
-                                Path(ellipseIn: CGRect(x: cx - gr, y: cy - gr, width: gr * 2, height: gr * 2)),
-                                with: .color(Color.white.opacity(0.14))
-                            )
+                            bloom.addEllipse(in: CGRect(x: cx - gr, y: cy - gr, width: gr * 2, height: gr * 2))
                         }
-                        ctx.fill(
-                            Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)),
-                            with: .color(activeColor)
-                        )
+                        lit.addEllipse(in: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
                     } else if !isPrefix && size.height >= 18 {
-                        ctx.fill(
-                            Path(ellipseIn: CGRect(x: cx - ghostR, y: cy - ghostR, width: ghostR * 2, height: ghostR * 2)),
-                            with: .color(ghostColor)
-                        )
+                        ghosts.addEllipse(in: CGRect(x: cx - ghostR, y: cy - ghostR, width: ghostR * 2, height: ghostR * 2))
                     }
                 }
             }
+            if shouldGlow { ctx.fill(bloom, with: .color(Color.white.opacity(0.14))) }
+            ctx.fill(lit, with: .color(activeColor))
+            if !ghosts.isEmpty { ctx.fill(ghosts, with: .color(ghostColor)) }
             x += digitW
         }
     }

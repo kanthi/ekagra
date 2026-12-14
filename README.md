@@ -14,13 +14,21 @@
 </p>
 
 <p align="center">
-  <strong>Version <code>0.2.2</code> (build 11)</strong> · macOS 14+ (Apple silicon default, optional universal) · App Sandbox ·
+  <strong>Version <code>0.2.3</code> (build 12)</strong> · macOS 14+ (Apple silicon default, optional universal) · App Sandbox ·
   <a href="demo/ekagra-demo.mp4">Watch 1080p demo (MP4)</a>
 </p>
 
 ---
 
-## Highlights in `0.2.2`
+## What's new in 0.2.3
+
+- Manual backups can be password protected. Keep the password safe. Folder sync and unprotected exports contain readable settings, device names, timestamps and session labels.
+- A floating glass timer stays above other windows. Drag the digits to move it. In Settings → Floating timer, choose Standard or Compact, adjust opacity, or enable click-through. Compact keeps the progress ring and play/pause control and hides Skip.
+- Smart Breaks checks for active calls when an alert is due. Idle detection sleeps until the earliest possible pause.
+- History loads in the background, reuses daily totals, and updates chart highlights as the pointer moves.
+- Folder sync skips unchanged peer histories. Ekagra also prepares chimes during focus and groups rapid settings edits into one save.
+
+## Highlights
 
 - **B1 Bold Pie Dial Menu-Bar Icon.** Engineered for instant arm’s-length visibility at `18×18 pt`: a bold monochrome outer ring with a 12-o’clock hand & center dot at idle/completion (no checkmark), thick solid **twin pause bars (`||`)** when paused, a vivid **24-step solid coral (Focus) or emerald (Break) pie wedge** sweeping clockwise as time drains, and a solid coral disc with a crisp white **`+`** in Overtime.
 - **6 Timer Fonts (Aura Dot Matrix default).** Switch live between **Aura Dot Matrix** (Nothing OS 5×7 circular LED grid), **Geometric Hairline**, **SF Rounded**, **SF Ultra-Light**, **SF Mono**, and **New York Serif** in Settings — applied consistently across the Start Panel, Break screen, Heads-Up card, History hero totals, and live Settings cadence readout.
@@ -78,8 +86,8 @@ Pick **System**, **Light**, or **Dark** in Settings → Appearance. With macOS *
 
 | Edition | Folder | Status |
 |---|---|---|
-| **macOS** | [`apple/`](apple/README.md) | **Working release (`0.2.2`).** macOS 14+, Apple silicon (`arm64`) default (`UNIVERSAL=1` opt-in), App Sandbox, Hardened Runtime, zero extra TCC permissions. |
-| **Android** | [`android/`](android/README.md) | Core skeleton (`0.2.2`): Gradle project + shared Kotlin sync format. |
+| **macOS** | [`apple/`](apple/README.md) | **Working release (`0.2.3`).** macOS 14+, Apple silicon (`arm64`) default (`UNIVERSAL=1` opt-in), App Sandbox, Hardened Runtime, zero extra TCC permissions. |
+| **Android** | [`android/`](android/README.md) | Core skeleton (`0.2.3`): Gradle project + shared Kotlin sync format. |
 | **iPhone** | `apple/` (planned) | Will share `apple/Sources/EkagraCore` with macOS. |
 
 All editions share one spec and sync file format (`shared/sync-format.md`) so a Mac and a phone can share the same sync folder.
@@ -90,7 +98,7 @@ All editions share one spec and sync file format (`shared/sync-format.md`) so a 
 
 | Path | What |
 |---|---|
-| `VERSION` | Shared app version (`0.2.2`) read by `apple/scripts/bundle.sh`. |
+| `VERSION` | Shared app version (`0.2.3`) read by `apple/scripts/bundle.sh`. |
 | `apple/` | Swift package: `EkagraCore` (timer engine, settings, history math, sync archive) and `Ekagra` (SwiftUI + AppKit macOS app), unit/snapshot tests, and build/install/notarize scripts. |
 | `android/` | Gradle project: `core` (pure Kotlin, sync format) and `app` (Compose shell). |
 | `shared/` | Cross-platform sync/backup format (`sync-format.md`) and shared JSON fixtures. |

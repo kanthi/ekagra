@@ -133,7 +133,7 @@ public struct EkagraArchive: Codable, Equatable, Sendable {
 public enum ArchiveMerge {
     /// Records from `incoming` not already present (by `HistoryRecord.key`), without duplicates among themselves.
     /// Rejects non-finite, zero/negative, over-24h, or out-of-range records and caps label length.
-    public static func newRecords(_ incoming: [HistoryRecord], existingKeys: Set<String>) -> [HistoryRecord] {
+    public static func newRecords(_ incoming: some Sequence<HistoryRecord>, existingKeys: Set<String>) -> [HistoryRecord] {
         var seen = existingKeys
         var out: [HistoryRecord] = []
         for var r in incoming {
@@ -179,6 +179,10 @@ extension EkagraSettings {
         s.syncMethod = syncMethod
         s.shortcuts = shortcuts
         s.menuBarDisplay = menuBarDisplay
+        s.ghostHudEnabled = ghostHudEnabled
+        s.ghostHudCompact = ghostHudCompact
+        s.ghostHudOpacity = ghostHudOpacity
+        s.ghostHudClickThrough = ghostHudClickThrough
         s.breakAlert = breakAlert
         s.soundName = soundName
         s.soundVolume = soundVolume

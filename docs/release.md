@@ -24,12 +24,13 @@ Ekagra runs in the **App Sandbox** with the **Hardened Runtime**, and asks for a
 | Keyboard shortcuts | System hot-key service (`RegisterEventHotKey`). It doesn't read other keystrokes, so it needs no Accessibility or Input Monitoring permission. | None |
 | Open at login | Off by default. Turned on in Settings through `SMAppService`, and listed in System Settings → General → Login Items, where it can be turned off. | macOS may ask you to approve it |
 | Screen | The full-screen break is an ordinary window above other apps. It doesn't record the screen. Esc or Skip always closes it. | None |
-| Camera, microphone, location, contacts, files elsewhere | Not used. No usage strings are declared, because none are needed. | — |
+| Camera and microphone capture, location, contacts | Not used. No usage strings are declared, because none are needed. | — |
 
-- **Privacy manifest:** `apple/Resources/PrivacyInfo.xcprivacy` is copied into the app. It declares no tracking and no data collection. The one "required reason" API is UserDefaults, with reason CA92.1 (the app's own data).
-- **URL scheme:** `ekagra://` exists for the VM tests. Its commands, and the `EKAGRA_*` overrides, work only when the app is launched with `EKAGRA_TEST_HOOKS=1`. A normal launch ignores them, so a web page or another app can't start, skip or quit the timer.
-- **Encryption:** `ITSAppUsesNonExemptEncryption` is false. Ekagra uses no encryption beyond what macOS provides.
-- **Category:** `public.app-category.productivity`.
+- **Privacy manifest:** `apple/Resources/PrivacyInfo.xcprivacy` is copied into the app. It declares no tracking and no data collection. The manifest lists preferences (CA92.1), sync file timestamps (C617.1), and system uptime for click timing (35F9.1).
+- **Smart Breaks** checks whether audio input or a camera is active without capturing audio or video. Optional idle pause reads time since input events.
+- **Backup privacy** Manual exports can use an AES-256-GCM envelope with a random salt and a password-derived key (PBKDF2-HMAC-SHA256, 600,000 iterations). The password is never saved. Older versions cannot open protected backups. Unprotected exports and folder sync use readable JSON.
+- **Retention** Turning off sync leaves existing archives in the selected folder. Remove unwanted copies from that folder, backup destinations and any provider trash or version history.
+- **Release checks** Before public distribution, review encryption export declarations, confirm the shipped entitlements and privacy manifest, check third-party dependencies, and complete signing and notarization. VM URL hooks are compiled only into test builds.
 
 ## Entitlements
 
@@ -92,8 +93,8 @@ Checked against the Human Interface Guidelines (The menu bar → Menu bar extras
 | 2.4.5(iv)–(vii) no downloaded code, root, licence screen or own updater | None. |
 | 2.4.5(viii) current OS, no deprecated technologies | Runs on macOS 27. The hot keys use `RegisterEventHotKey`, which is old Carbon API but not marked deprecated; it is still the only way to get global shortcuts without the Accessibility permission. |
 | 2.4.5(ix) localizations in the one bundle | English only so far. SwiftUI text literals are localizable keys, but there's no string catalog yet. |
-| Timers: avoid high-frequency timers while idle; tolerance ≥ 10% | 4 Hz with 20% tolerance only while counting down. Paused or idle, it ticks every 30 s. |
-| Privacy manifest required-reason APIs | UserDefaults only (CA92.1). No file-timestamp, boot-time, disk-space or keyboard APIs are used. |
+| Timers: avoid high-frequency timers while idle; tolerance ≥ 10% | Adaptive one-shot timer, normally 1 Hz with visible seconds. No countdown ticks when paused or idle. |
+| Privacy manifest required-reason APIs | UserDefaults, file timestamps and system uptime. |
 
 ## Interface check against the HIG (2026-11-22)
 

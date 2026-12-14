@@ -13,20 +13,47 @@ enum SoundPlayer {
     private static var activeSound: NSSound?
     private static let cleanupDelegate = SoundCleanupDelegate()
 
-    static func play(name: String, volume: Double) {
-        let clampedVolume = Float(volume.isFinite ? min(max(volume, 0.1), 1.0) : 0.7)
-        let sound: NSSound?
-        if auraChimes.contains(name) {
-            sound = NSSound(data: cachedWAV(for: name))
-        } else if let sys = NSSound(named: NSSound.Name(name))?.copy() as? NSSound {
-            sound = sys
-        } else {
-            sound = NSSound(data: cachedWAV(for: auraChimes[0]))
+    private static var pending: [String: Task<Data, Never>] = [:]
+    private static var playbackID = 0
+
+    @discardableResult
+    static func prewarm(name: String) -> Task<Data, Never>? {
+        guard auraChimes.contains(name), wavCache[name] == nil else { return nil }
+        if let existing = pending[name] { return existing }
+        let task = Task.detached(priority: .utility) { synthesizedWAV(for: name) }
+        pending[name] = task
+        Task {
+            wavCache[name] = await task.value
+            pending[name] = nil
         }
+        return task
+    }
+
+    static func play(name: String, volume: Double) {
+        playbackID &+= 1
+        let id = playbackID
+        let level = Float(volume.isFinite ? min(max(volume, 0.1), 1.0) : 0.7)
+        if !auraChimes.contains(name), let sound = NSSound(named: NSSound.Name(name))?.copy() as? NSSound {
+            start(sound, volume: level)
+            return
+        }
+        let chime = auraChimes.contains(name) ? name : auraChimes[0]
+        if let data = wavCache[chime] {
+            start(NSSound(data: data), volume: level)
+        } else if let task = prewarm(name: chime) {
+            Task {
+                let data = await task.value
+                guard id == playbackID else { return }
+                start(NSSound(data: data), volume: level)
+            }
+        }
+    }
+
+    private static func start(_ sound: NSSound?, volume: Float) {
         guard let sound else { return }
         activeSound?.delegate = nil
         activeSound?.stop()
-        sound.volume = clampedVolume
+        sound.volume = volume
         sound.delegate = cleanupDelegate
         activeSound = sound
         sound.play()
@@ -38,29 +65,18 @@ enum SoundPlayer {
         }
     }
 
-    static func synthesizedWAV(for name: String) -> Data {
-        cachedWAV(for: name)
-    }
-
     // MARK: - Offline Acoustic Synthesis (44.1 kHz, 16-bit mono PCM WAV)
 
-    private static func cachedWAV(for name: String) -> Data {
-        if let cached = wavCache[name] { return cached }
-        let data: Data
+    nonisolated static func synthesizedWAV(for name: String) -> Data {
         switch name {
-        case "Soft Bell":
-            data = synthesizeSoftBell()
-        case "Warm Marimba":
-            data = synthesizeWarmMarimba()
-        default:
-            data = synthesizeAuraBowl()
+        case "Soft Bell": return synthesizeSoftBell()
+        case "Warm Marimba": return synthesizeWarmMarimba()
+        default: return synthesizeAuraBowl()
         }
-        wavCache[name] = data
-        return data
     }
 
     /// Warm Tibetan singing bowl: A4 fundamental with gentle inharmonic shimmer and slow acoustic beat.
-    private static func synthesizeAuraBowl() -> Data {
+    nonisolated private static func synthesizeAuraBowl() -> Data {
         let sr = 44_100.0
         let duration = 2.1
         let n = Int(sr * duration)
@@ -80,7 +96,7 @@ enum SoundPlayer {
     }
 
     /// Pure crystalline meditation bell: soft mallet attack with airy octave harmonics.
-    private static func synthesizeSoftBell() -> Data {
+    nonisolated private static func synthesizeSoftBell() -> Data {
         let sr = 44_100.0
         let duration = 1.55
         let n = Int(sr * duration)
@@ -99,7 +115,7 @@ enum SoundPlayer {
     }
 
     /// Two-note warm wooden marimba interval (C5 -> G5): calm, grounded transition cue.
-    private static func synthesizeWarmMarimba() -> Data {
+    nonisolated private static func synthesizeWarmMarimba() -> Data {
         let sr = 44_100.0
         let duration = 1.25
         let n = Int(sr * duration)
@@ -124,12 +140,12 @@ enum SoundPlayer {
         return encodeWAV(samples: samples, sampleRate: Int(sr), targetPeak: 0.56)
     }
 
-    private static func smoothstep(_ edge0: Double, _ edge1: Double, _ x: Double) -> Double {
+    nonisolated private static func smoothstep(_ edge0: Double, _ edge1: Double, _ x: Double) -> Double {
         let t = min(max((x - edge0) / (edge1 - edge0), 0), 1)
         return t * t * (3 - 2 * t)
     }
 
-    private static func encodeWAV(samples: [Double], sampleRate: Int, targetPeak: Double) -> Data {
+    nonisolated private static func encodeWAV(samples: [Double], sampleRate: Int, targetPeak: Double) -> Data {
         let peak = samples.reduce(0.0) { max($0, abs($1)) }
         let scale = peak > 0 ? (targetPeak / peak) : 1.0
 

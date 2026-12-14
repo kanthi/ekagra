@@ -142,12 +142,13 @@ struct EkagraShortcuts: AppShortcutsProvider {
 @MainActor
 private enum EkagraIntentStatus {
     static func describe(_ model: AppModel) -> String {
+        let now = Date()
         let kind = model.kind.title
         let round = "Round \(model.roundText)"
         if model.isOvertime {
-            return "Focus overtime · +\(HistoryMath.clock(model.overtimeElapsed)) (\(round))"
+            return "Focus overtime · +\(HistoryMath.clock(model.engine.overtimeElapsed(at: now))) (\(round))"
         }
-        let clock = HistoryMath.clock(model.remaining)
+        let clock = HistoryMath.clock(model.engine.remaining(at: now))
         switch model.engine.phase {
         case .ready:
             if model.breakDeferredForCall {
@@ -162,7 +163,7 @@ private enum EkagraIntentStatus {
             }
             return "\(kind) paused · \(clock) left (\(round))"
         case .overtime:
-            return "Focus overtime · +\(HistoryMath.clock(model.overtimeElapsed)) (\(round))"
+            return "Focus overtime · +\(HistoryMath.clock(model.engine.overtimeElapsed(at: now))) (\(round))"
         }
     }
 }

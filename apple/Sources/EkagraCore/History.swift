@@ -78,23 +78,105 @@ public enum HistoryMath {
         return Int(min(max(seconds / 60, 0), maxMinutesDouble).rounded())
     }
 
-    /// The last `days` calendar days ending today, oldest first. Days with nothing are included as zeros.
+    /// Raw seconds stay unrounded until each reporting period is complete.
+    public struct DailyTotals: Sendable {
+        private let calendar: Calendar
+        private var buckets: [Date: (count: Int, seconds: TimeInterval)] = [:]
+        private var totalSecs: TimeInterval = 0
+        private var totalCount = 0
+
+        public init(calendar: Calendar = .current) {
+            self.calendar = calendar
+        }
+
+        fileprivate init(entries: [FocusEntry], calendar: Calendar) {
+            self.init(calendar: calendar)
+            for entry in entries {
+                add(end: entry.end, seconds: entry.seconds, countsAsInterval: entry.countsAsInterval)
+            }
+        }
+
+        @discardableResult
+        public mutating func add(end: Date, seconds: TimeInterval, countsAsInterval: Bool) -> Date? {
+            guard seconds.isFinite, seconds > 0 else { return nil }
+            let day = calendar.startOfDay(for: end)
+            let duration = min(seconds, HistoryRecord.maxSeconds)
+            var bucket = buckets[day] ?? (0, 0)
+            if countsAsInterval {
+                bucket.count += 1
+                totalCount += 1
+            }
+            bucket.seconds += duration
+            totalSecs += duration
+            buckets[day] = bucket
+            return day
+        }
+
+        public func lastDays(_ days: Int, now: Date) -> [DayStat] {
+            let today = calendar.startOfDay(for: now)
+            return (0..<days).reversed().compactMap { offset in
+                guard let d = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
+                let b = buckets[d] ?? (0, 0)
+                return DayStat(day: d, focusCount: b.0, minutes: safeMinutes(b.1))
+            }
+        }
+
+        public func lastMonths(_ months: Int, now: Date) -> [MonthStat] {
+            guard months > 0, let thisMonth = calendar.dateInterval(of: .month, for: now)?.start,
+                  let first = calendar.date(byAdding: .month, value: 1 - months, to: thisMonth),
+                  let end = calendar.date(byAdding: .month, value: 1, to: thisMonth) else { return [] }
+            var monthly: [Date: (count: Int, seconds: TimeInterval, days: Int)] = [:]
+            for (day, bucket) in buckets where day >= first && day < end {
+                guard let month = calendar.dateInterval(of: .month, for: day)?.start else { continue }
+                var b = monthly[month] ?? (0, 0, 0)
+                b.count += bucket.count
+                b.seconds += bucket.seconds
+                b.days += 1
+                monthly[month] = b
+            }
+            return (0..<months).reversed().compactMap { offset in
+                guard let m = calendar.date(byAdding: .month, value: -offset, to: thisMonth) else { return nil }
+                let b = monthly[m] ?? (0, 0, 0)
+                return MonthStat(month: m, focusCount: b.count, minutes: safeMinutes(b.seconds), activeDays: b.days)
+            }
+        }
+
+        public func streaks(now: Date) -> StreakInfo {
+            let activeDays = buckets.keys
+            guard !activeDays.isEmpty else { return StreakInfo(current: 0, best: 0) }
+            let sorted = activeDays.sorted()
+            var best = 1
+            var run = 1
+            for i in 1..<sorted.count {
+                if let next = calendar.date(byAdding: .day, value: 1, to: sorted[i - 1]), next == sorted[i] {
+                    run += 1
+                    if run > best { best = run }
+                } else {
+                    run = 1
+                }
+            }
+            let today = calendar.startOfDay(for: now)
+            let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
+            var current = 0
+            var cursor: Date? = activeDays.contains(today) ? today : (yesterday.flatMap { activeDays.contains($0) ? $0 : nil })
+            while let d = cursor, activeDays.contains(d) {
+                current += 1
+                cursor = calendar.date(byAdding: .day, value: -1, to: d)
+            }
+            return StreakInfo(current: current, best: best)
+        }
+
+        public func allTimeSummary() -> AllTimeSummary {
+            let dayStats = buckets.lazy.map { DayStat(day: $0.key, focusCount: $0.value.0, minutes: safeMinutes($0.value.1)) }
+            let best = dayStats.max { $0.minutes == $1.minutes ? $0.day < $1.day : $0.minutes < $1.minutes }
+            let first = buckets.keys.min()
+            return AllTimeSummary(totalMinutes: safeMinutes(totalSecs), totalCount: totalCount,
+                                  activeDays: buckets.count, bestDay: best, firstDay: first)
+        }
+    }
+
     public static func lastDays(_ days: Int = 7, entries: [FocusEntry], now: Date, calendar: Calendar = .current) -> [DayStat] {
-        let today = calendar.startOfDay(for: now)
-        var buckets: [Date: (Int, TimeInterval)] = [:]
-        for e in entries {
-            guard e.seconds.isFinite, e.seconds > 0 else { continue }
-            let d = calendar.startOfDay(for: e.end)
-            var b = buckets[d] ?? (0, 0)
-            if e.countsAsInterval { b.0 += 1 }
-            b.1 += min(e.seconds, HistoryRecord.maxSeconds)
-            buckets[d] = b
-        }
-        return (0..<days).reversed().compactMap { offset in
-            guard let d = calendar.date(byAdding: .day, value: -offset, to: today) else { return nil }
-            let b = buckets[d] ?? (0, 0)
-            return DayStat(day: d, focusCount: b.0, minutes: safeMinutes(b.1))
-        }
+        DailyTotals(entries: entries, calendar: calendar).lastDays(days, now: now)
     }
 
     public static func today(entries: [FocusEntry], now: Date, calendar: Calendar = .current) -> DayStat {
@@ -124,79 +206,16 @@ public enum HistoryMath {
             .sorted { $0.end > $1.end }
     }
 
-    /// Last `months` calendar months ending with the month of `now`, oldest first.
     public static func lastMonths(_ months: Int = 6, entries: [FocusEntry], now: Date, calendar: Calendar = .current) -> [MonthStat] {
-        guard months > 0 else { return [] }
-        let comps = calendar.dateComponents([.year, .month], from: now)
-        guard let thisMonth = calendar.date(from: comps) else { return [] }
-        var buckets: [Date: (count: Int, seconds: TimeInterval, days: Set<Date>)] = [:]
-        for e in entries {
-            guard e.seconds.isFinite, e.seconds > 0 else { continue }
-            let mc = calendar.dateComponents([.year, .month], from: e.end)
-            guard let mStart = calendar.date(from: mc) else { continue }
-            var b = buckets[mStart] ?? (0, 0, [])
-            if e.countsAsInterval { b.count += 1 }
-            b.seconds += min(e.seconds, HistoryRecord.maxSeconds)
-            b.days.insert(calendar.startOfDay(for: e.end))
-            buckets[mStart] = b
-        }
-        return (0..<months).reversed().compactMap { offset in
-            guard let m = calendar.date(byAdding: .month, value: -offset, to: thisMonth) else { return nil }
-            let b = buckets[m] ?? (0, 0, [])
-            return MonthStat(month: m, focusCount: b.count, minutes: safeMinutes(b.seconds), activeDays: b.days.count)
-        }
+        DailyTotals(entries: entries, calendar: calendar).lastMonths(months, now: now)
     }
 
-    /// Consecutive active-day streaks. Current streak stays alive if yesterday had focus even when today has none yet.
     public static func streaks(entries: [FocusEntry], now: Date, calendar: Calendar = .current) -> StreakInfo {
-        var activeDays = Set<Date>()
-        for e in entries {
-            guard e.seconds.isFinite, e.seconds > 0 else { continue }
-            activeDays.insert(calendar.startOfDay(for: e.end))
-        }
-        guard !activeDays.isEmpty else { return StreakInfo(current: 0, best: 0) }
-        let sorted = activeDays.sorted()
-        var best = 1
-        var run = 1
-        for i in 1..<sorted.count {
-            if let next = calendar.date(byAdding: .day, value: 1, to: sorted[i - 1]), next == sorted[i] {
-                run += 1
-                if run > best { best = run }
-            } else {
-                run = 1
-            }
-        }
-        let today = calendar.startOfDay(for: now)
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
-        var current = 0
-        var cursor: Date? = activeDays.contains(today) ? today : (yesterday.flatMap { activeDays.contains($0) ? $0 : nil })
-        while let d = cursor, activeDays.contains(d) {
-            current += 1
-            cursor = calendar.date(byAdding: .day, value: -1, to: d)
-        }
-        return StreakInfo(current: current, best: best)
+        DailyTotals(entries: entries, calendar: calendar).streaks(now: now)
     }
 
-    /// Lifetime totals and best single day across all entries.
     public static func allTimeSummary(entries: [FocusEntry], calendar: Calendar = .current) -> AllTimeSummary {
-        var buckets: [Date: (Int, TimeInterval)] = [:]
-        var totalSecs: TimeInterval = 0
-        var totalCount = 0
-        for e in entries {
-            guard e.seconds.isFinite, e.seconds > 0 else { continue }
-            let s = min(e.seconds, HistoryRecord.maxSeconds)
-            let d = calendar.startOfDay(for: e.end)
-            var b = buckets[d] ?? (0, 0)
-            if e.countsAsInterval { b.0 += 1; totalCount += 1 }
-            b.1 += s
-            totalSecs += s
-            buckets[d] = b
-        }
-        let dayStats = buckets.map { DayStat(day: $0.key, focusCount: $0.value.0, minutes: safeMinutes($0.value.1)) }
-        let best = dayStats.max { $0.minutes == $1.minutes ? $0.day < $1.day : $0.minutes < $1.minutes }
-        let first = buckets.keys.min()
-        return AllTimeSummary(totalMinutes: safeMinutes(totalSecs), totalCount: totalCount,
-                              activeDays: buckets.count, bestDay: best, firstDay: first)
+        DailyTotals(entries: entries, calendar: calendar).allTimeSummary()
     }
 
     /// Picks the smallest clean minutes-per-dot step so `maxMinutes` fits inside `rows`.

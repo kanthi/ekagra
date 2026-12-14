@@ -124,6 +124,10 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
     /// Auto-pause a running focus interval after this many minutes of input inactivity (0 = off).
     public var idlePauseMinutes: Int = 0
 
+    public var ghostHudEnabled = true
+    public var ghostHudCompact = false
+    public var ghostHudOpacity = 0.85
+    public var ghostHudClickThrough = false
     public var menuBarDisplay: MenuBarDisplay = .glyphAndTime
     /// How this Mac syncs. Never taken from another Mac's settings.
     public var syncMethod: SyncMethod = .off
@@ -183,6 +187,7 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
         s.longBreakMinutes = min(max(s.longBreakMinutes, 1), 60)
         s.roundsBeforeLongBreak = min(max(s.roundsBeforeLongBreak, 2), 8)
         s.idlePauseMinutes = min(max(s.idlePauseMinutes, 0), 30)
+        s.ghostHudOpacity = s.ghostHudOpacity.isFinite ? min(max(s.ghostHudOpacity, 0.15), 1) : 0.85
         s.soundVolume = s.soundVolume.isFinite ? min(max(s.soundVolume, 0.1), 1.0) : 0.7
         if s.soundName.count > 64 { s.soundName = String(s.soundName.prefix(64)) }
         let validActions = Set(ShortcutAction.allCases.map(\.rawValue))
@@ -215,6 +220,10 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
         overtimeMode = (try? c.decodeIfPresent(Bool.self, forKey: .overtimeMode)) ?? d.overtimeMode
         smartPauseOnCall = (try? c.decodeIfPresent(Bool.self, forKey: .smartPauseOnCall)) ?? d.smartPauseOnCall
         idlePauseMinutes = (try? c.decodeIfPresent(Int.self, forKey: .idlePauseMinutes)) ?? d.idlePauseMinutes
+        ghostHudEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .ghostHudEnabled)) ?? d.ghostHudEnabled
+        ghostHudCompact = (try? c.decodeIfPresent(Bool.self, forKey: .ghostHudCompact)) ?? d.ghostHudCompact
+        ghostHudOpacity = (try? c.decodeIfPresent(Double.self, forKey: .ghostHudOpacity)) ?? d.ghostHudOpacity
+        ghostHudClickThrough = (try? c.decodeIfPresent(Bool.self, forKey: .ghostHudClickThrough)) ?? d.ghostHudClickThrough
         menuBarDisplay = try c.decodeIfPresent(MenuBarDisplay.self, forKey: .menuBarDisplay) ?? d.menuBarDisplay
         if let m = try? c.decodeIfPresent(SyncMethod.self, forKey: .syncMethod) {
             syncMethod = m
