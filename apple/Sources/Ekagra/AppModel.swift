@@ -49,6 +49,7 @@ final class AppModel: ObservableObject {
 
     var onEvent: ((UIEvent) -> Void)?
     var onFloatingTimerChange: (() -> Void)?
+    var onResetSettings: (() -> Void)?
     var onOverlayChange: (() -> Void)?
     var onShortcutsChange: (() -> Void)?
 
@@ -257,6 +258,7 @@ final class AppModel: ObservableObject {
         refresh()
     }
     func resetSettings() {
+        onResetSettings?()
         let syncMethod = settings.syncMethod
         var fresh = EkagraSettings()
         fresh.syncMethod = syncMethod

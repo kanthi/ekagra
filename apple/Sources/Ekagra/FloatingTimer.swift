@@ -8,12 +8,17 @@ import SwiftUI
 @MainActor
 final class FloatingTimerController {
     private let model: AppModel
+    private let defaults: UserDefaults
     private var panel: TimerPanel?
+    private var store: FloatingTimerPlacementStore
+    private var currentDisplayID: String?
+    private var hasMigrated: Bool
     private var bag = Set<AnyCancellable>()
-    private static let originXKey = "ekagra.ghosthud.originX"
-    private static let originYKey = "ekagra.ghosthud.originY"
+    private static let placementsKey = "ekagra.ghosthud.placements.v2"
+    private static let legacyPlacementKey = "ekagra.ghosthud.placement"
+    private static let legacyOriginXKey = "ekagra.ghosthud.originX"
+    private static let legacyOriginYKey = "ekagra.ghosthud.originY"
 
-    private static let placementKey = "ekagra.ghosthud.placement"
     private var movement: AnyCancellable?
     private var visibility: AnyCancellable?
     private var clockActive = false
@@ -26,24 +31,40 @@ final class FloatingTimerController {
         if visible { model.beginLiveClock() } else { model.endLiveClock() }
     }
 
-    init(model: AppModel) {
+    init(model: AppModel, defaults: UserDefaults = .standard) {
         self.model = model
+        self.defaults = defaults
+        if let data = defaults.data(forKey: Self.placementsKey),
+           let decoded = FloatingTimerPlacementStore.decode(data) {
+            self.store = decoded
+            self.hasMigrated = true
+        } else {
+            self.store = FloatingTimerPlacementStore()
+            self.hasMigrated = false
+        }
+
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification)
             .merge(with: workspace.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification))
             .receive(on: RunLoop.main)
             .sink { [weak self] notification in
-                self?.sessionActive = notification.name == NSWorkspace.sessionDidBecomeActiveNotification
-                self?.updateClock()
+                guard let self else { return }
+                let active = notification.name == NSWorkspace.sessionDidBecomeActiveNotification
+                if !active {
+                    self.panel?.cancelDrag()
+                }
+                self.sessionActive = active
+                self.updateClock()
             }
             .store(in: &bag)
+
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .merge(with: workspace.publisher(for: NSWorkspace.screensDidWakeNotification),
                    workspace.publisher(for: NSWorkspace.didWakeNotification),
                    workspace.publisher(for: NSWorkspace.sessionDidBecomeActiveNotification))
             .merge(with: workspace.publisher(for: NSWorkspace.activeSpaceDidChangeNotification))
             .debounce(for: .milliseconds(250), scheduler: RunLoop.main)
-            .sink { [weak self] _ in self?.clampPositionToVisibleScreens() }
+            .sink { [weak self] _ in self?.reconcilePosition() }
             .store(in: &bag)
     }
 
@@ -52,9 +73,11 @@ final class FloatingTimerController {
         if !visible || panel?.compact != model.settings.ghostHudCompact {
             if let panel {
                 movement = nil
-                panel.orderOut(nil)
-                self.panel = nil
                 visibility = nil
+                panel.onDragCommitted = nil
+                panel.onDragCancelled = nil
+                self.panel = nil
+                panel.orderOut(nil)
                 updateClock()
             }
         }
@@ -63,21 +86,46 @@ final class FloatingTimerController {
         panel?.updateInteraction(model.settings)
     }
 
+    func resetPlacements() {
+        store = FloatingTimerPlacementStore()
+        hasMigrated = true
+        currentDisplayID = nil
+        defaults.removeObject(forKey: Self.placementsKey)
+        defaults.removeObject(forKey: Self.legacyPlacementKey)
+        defaults.removeObject(forKey: Self.legacyOriginXKey)
+        defaults.removeObject(forKey: Self.legacyOriginYKey)
+        reconcilePosition()
+    }
+
     private func createAndShow() {
+        let screens = NSScreen.ekagraScreenDescriptors()
+        guard !screens.isEmpty else { return }
+
         let p = TimerPanel(model: model)
-        p.onPositionCommitted = { [weak self] frame in self?.remember(frame) }
-        let origin = restoredOrigin(for: p.frame.size)
-        p.setFrameOrigin(origin)
-        // Migrate the old global coordinates and pin the initial default to its display.
-        if UserDefaults.standard.object(forKey: Self.placementKey) == nil {
-            remember(NSRect(origin: origin, size: p.frame.size))
+        let itemSize = PlacementSize(p.frame.size)
+        migrateIfNeeded(itemSize: itemSize, screens: screens)
+        if let resolved = store.resolve(for: itemSize, in: screens, currentDisplayID: currentDisplayID) {
+            currentDisplayID = resolved.displayID
+            p.moveProgrammatically(to: resolved.origin.nsPoint, force: true)
+        }
+
+        p.onDragCommitted = { [weak self] frame in
+            self?.commitDrag(frame)
+        }
+        p.onDragCancelled = { [weak self] in
+            self?.reconcilePosition()
         }
         panel = p
-        // WindowServer may move the panel during unlock without a display change.
+
+        // WindowServer may move the panel during unlock or display reconfiguration.
         movement = NotificationCenter.default.publisher(for: NSWindow.didMoveNotification, object: p)
-            .filter { [weak p] _ in p?.isDraggingTimer == false }
+            .merge(with: NotificationCenter.default.publisher(for: NSWindow.didChangeScreenNotification, object: p))
+            .filter { [weak p] _ in
+                guard let p else { return false }
+                return !p.isDraggingTimer && !p.isProgrammaticMove
+            }
             .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
-            .sink { [weak self] _ in self?.clampPositionToVisibleScreens() }
+            .sink { [weak self] _ in self?.reconcilePosition() }
         visibility = NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification, object: p)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateClock() }
@@ -85,78 +133,189 @@ final class FloatingTimerController {
         updateClock()
     }
 
-    private func remember(_ frame: NSRect) {
-        let center = NSPoint(x: frame.midX, y: frame.midY)
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(center) }) else { return }
-        let origin = screen.timerBounds.clampedOrigin(for: frame)
-        UserDefaults.standard.set([
-            "display": screen.timerDisplayID,
-            "x": Double(origin.x - screen.frame.minX),
-            "y": Double(origin.y - screen.frame.minY)
-        ], forKey: Self.placementKey)
+    private func migrateIfNeeded(itemSize: PlacementSize, screens: [ScreenDescriptor]) {
+        guard !hasMigrated, !screens.isEmpty else { return }
+        hasMigrated = true
+
+        let v1: LegacyPlacementV1? = {
+            guard let saved = defaults.dictionary(forKey: Self.legacyPlacementKey),
+                  let display = saved["display"] as? String,
+                  let x = (saved["x"] as? NSNumber)?.doubleValue,
+                  let y = (saved["y"] as? NSNumber)?.doubleValue else {
+                return nil
+            }
+            return LegacyPlacementV1(display: display, x: x, y: y)
+        }()
+
+        let v0: LegacyPlacementV0? = {
+            guard defaults.object(forKey: Self.legacyOriginXKey) != nil,
+                  defaults.object(forKey: Self.legacyOriginYKey) != nil else {
+                return nil
+            }
+            return LegacyPlacementV0(
+                x: defaults.double(forKey: Self.legacyOriginXKey),
+                y: defaults.double(forKey: Self.legacyOriginYKey)
+            )
+        }()
+
+        if store.migrate(v1: v1, v0: v0, itemSize: itemSize, in: screens) {
+            persistStore()
+        }
     }
 
-    private func restoredOrigin(for size: NSSize) -> NSPoint {
-        let defaults = UserDefaults.standard
-        if let saved = defaults.dictionary(forKey: Self.placementKey),
-           let id = saved["display"] as? String,
-           let x = saved["x"] as? Double, let y = saved["y"] as? Double {
-            // Temporary display loss or a smaller desktop must never overwrite the preferred position.
-            if let screen = NSScreen.screens.first(where: { $0.timerDisplayID == id }) ?? NSScreen.screens.first {
-                let point = NSPoint(x: screen.frame.minX + x, y: screen.frame.minY + y)
-                return screen.timerBounds.clampedOrigin(for: NSRect(origin: point, size: size))
+    private func persistStore() {
+        if let data = store.encoded() {
+            defaults.set(data, forKey: Self.placementsKey)
+        }
+    }
+
+    private func commitDrag(_ frame: NSRect) {
+        let screens = NSScreen.ekagraScreenDescriptors()
+        guard !screens.isEmpty else { return }
+        if let resolved = store.recordPlacement(frame: PlacementRect(frame), in: screens) {
+            currentDisplayID = resolved.displayID
+            persistStore()
+            panel?.moveProgrammatically(to: resolved.origin.nsPoint)
+        }
+    }
+
+    private func reconcilePosition() {
+        let screens = NSScreen.ekagraScreenDescriptors()
+        guard !screens.isEmpty else { return }
+        guard let panel else {
+            if model.settings.ghostHudEnabled && !model.overlayVisible {
+                sync()
             }
-        } else if defaults.object(forKey: Self.originXKey) != nil,
-           defaults.object(forKey: Self.originYKey) != nil {
-            let saved = NSPoint(x: defaults.double(forKey: Self.originXKey), y: defaults.double(forKey: Self.originYKey))
-            let candidate = NSRect(origin: saved, size: size)
-            if let screen = NSScreen.screens.first(where: { $0.frame.contains(NSPoint(x: candidate.midX, y: candidate.midY)) }) {
-                return screen.timerBounds.clampedOrigin(for: candidate)
+            return
+        }
+        if panel.hasPendingDrag {
+            if (NSEvent.pressedMouseButtons & 1) == 0 {
+                panel.cancelDrag(notify: false)
+            } else {
+                return
             }
         }
-        let vf = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
-        return NSPoint(x: vf.maxX - size.width - 24, y: vf.minY + 24)
+        let itemSize = PlacementSize(panel.frame.size)
+        migrateIfNeeded(itemSize: itemSize, screens: screens)
+        guard let resolved = store.resolve(for: itemSize, in: screens, currentDisplayID: currentDisplayID) else {
+            return
+        }
+        currentDisplayID = resolved.displayID
+        panel.moveProgrammatically(to: resolved.origin.nsPoint)
     }
+}
 
-    private func clampPositionToVisibleScreens() {
-        guard let panel, !panel.isDraggingTimer, !NSScreen.screens.isEmpty else { return }
-        let origin = restoredOrigin(for: panel.frame.size)
-        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+private extension PlacementPoint {
+    var nsPoint: NSPoint { NSPoint(x: x, y: y) }
+}
+
+private extension PlacementSize {
+    init(_ size: NSSize) {
+        self.init(width: Double(size.width), height: Double(size.height))
+    }
+}
+
+private extension PlacementRect {
+    init(_ rect: NSRect) {
+        self.init(
+            x: Double(rect.origin.x),
+            y: Double(rect.origin.y),
+            width: Double(rect.size.width),
+            height: Double(rect.size.height)
+        )
     }
 }
 
 private extension NSScreen {
-    // visibleFrame excludes the whole Dock strip, including the space beside its icons.
-    // Keep the menu bar clear but allow placement all the way to the other three edges.
-    var timerBounds: NSRect {
-        var bounds = frame
-        bounds.size.height = visibleFrame.maxY - frame.minY
-        return bounds
-    }
-
-    var timerDisplayID: String {
-        guard let number = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
-              let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else {
-            return localizedName
+    static func ekagraScreenDescriptors() -> [ScreenDescriptor] {
+        let screens = NSScreen.screens
+        let primary = screens.first
+        var descriptors = screens.compactMap { screen in
+            screen.ekagraScreenDescriptor(isMain: screen == primary)
         }
-        return CFUUIDCreateString(nil, uuid) as String
-    }
-}
 
-private extension NSRect {
-    func clampedOrigin(for rect: NSRect) -> NSPoint {
-        NSPoint(x: max(minX, min(rect.minX, maxX - rect.width)),
-                y: max(minY, min(rect.minY, maxY - rect.height)))
+        // Deterministically disambiguate any colliding fallback IDs by geometry order (minX, minY).
+        var indicesByID: [String: [Int]] = [:]
+        for index in descriptors.indices {
+            indicesByID[descriptors[index].id, default: []].append(index)
+        }
+        for (rawID, indices) in indicesByID where indices.count > 1 {
+            let sorted = indices.sorted { lhs, rhs in
+                let lf = descriptors[lhs].frame
+                let rf = descriptors[rhs].frame
+                if lf.minX != rf.minX { return lf.minX < rf.minX }
+                if lf.minY != rf.minY { return lf.minY < rf.minY }
+                return lhs < rhs
+            }
+            for (rank, index) in sorted.enumerated() {
+                descriptors[index].id = "\(rawID)#\(rank + 1)"
+            }
+        }
+        return descriptors
+    }
+
+    func ekagraScreenDescriptor(isMain: Bool) -> ScreenDescriptor? {
+        let frameRect = PlacementRect(frame)
+        let visibleRect = PlacementRect(visibleFrame)
+        guard frameRect.isFinite,
+              visibleRect.isFinite,
+              frameRect.size.width >= 1,
+              frameRect.size.height >= 1 else {
+            return nil
+        }
+
+        let cgID = (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        let isBuiltin = cgID.map { CGDisplayIsBuiltin($0) != 0 } ?? false
+
+        var hardwareKey: String?
+        var modelKey: String?
+        if isBuiltin {
+            hardwareKey = "builtin"
+        } else if let cgID {
+            let vendor = CGDisplayVendorNumber(cgID)
+            let model = CGDisplayModelNumber(cgID)
+            let serial = CGDisplaySerialNumber(cgID)
+            if vendor != 0 && model != 0 {
+                modelKey = "model:\(vendor):\(model)"
+                let validSerial = serial != 0 && serial != 0x01010101 && serial != 0xFFFFFFFF
+                if validSerial {
+                    hardwareKey = "edid:\(vendor):\(model):\(serial)"
+                }
+            }
+        }
+
+        let uuidString: String? = cgID.flatMap { id in
+            CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue()
+        }.map { CFUUIDCreateString(nil, $0) as String }
+
+        let name = localizedName.isEmpty ? nil : localizedName
+        let displayID = uuidString ?? hardwareKey ?? "name:\(localizedName)"
+
+        return ScreenDescriptor(
+            id: displayID,
+            hardwareKey: hardwareKey,
+            modelKey: modelKey,
+            localizedName: name,
+            frame: frameRect,
+            visibleFrame: visibleRect,
+            topSafeInset: Double(safeAreaInsets.top),
+            isMain: isMain,
+            isBuiltin: isBuiltin
+        )
     }
 }
 
 private final class TimerPanel: NSPanel {
     let compact: Bool
-    var onPositionCommitted: ((NSRect) -> Void)?
+    var onDragCommitted: ((NSRect) -> Void)?
+    var onDragCancelled: (() -> Void)?
     private var restingOpacity: CGFloat = 1
     private var hovering = false
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
+    nonisolated(unsafe) private var globalMouseUpMonitor: Any?
     private(set) var isDraggingTimer = false
+    private(set) var isProgrammaticMove = false
+    var hasPendingDrag: Bool { dragStart != nil || isDraggingTimer }
 
     init(model: AppModel) {
         compact = model.settings.ghostHudCompact
@@ -198,20 +357,89 @@ private final class TimerPanel: NSPanel {
         }
     }
 
+    deinit {
+        if let monitor = globalMouseUpMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+    }
+
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 
+    override func orderOut(_ sender: Any?) {
+        cancelDrag()
+        super.orderOut(sender)
+    }
+
+    func moveProgrammatically(to origin: NSPoint, force: Bool = false) {
+        if !force, abs(frame.origin.x - origin.x) <= 0.5 && abs(frame.origin.y - origin.y) <= 0.5 {
+            return
+        }
+        isProgrammaticMove = true
+        defer { isProgrammaticMove = false }
+        setFrame(NSRect(origin: origin, size: frame.size), display: true)
+    }
+
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        // Allow crossing display boundaries during a drag. Clamp on release.
-        guard !isDraggingTimer, let screen else { return frameRect }
-        return NSRect(origin: screen.timerBounds.clampedOrigin(for: frameRect), size: frameRect.size)
+        // Allow crossing display boundaries during drags and cross-display programmatic restores.
+        if isDraggingTimer || isProgrammaticMove {
+            return frameRect
+        }
+        let descriptors = NSScreen.ekagraScreenDescriptors()
+        let rect = PlacementRect(frameRect)
+        let target = FloatingTimerPlacementStore.targetScreen(for: rect, in: descriptors)
+            ?? screen.flatMap { $0.ekagraScreenDescriptor(isMain: $0 == NSScreen.screens.first) }
+        guard let target else { return frameRect }
+        let clamped = target.timerBounds.clampedOrigin(for: rect.size, proposed: rect.origin)
+        return NSRect(x: clamped.x, y: clamped.y, width: frameRect.width, height: frameRect.height)
     }
 
     func updateInteraction(_ settings: EkagraSettings) {
         ignoresMouseEvents = settings.ghostHudClickThrough
         restingOpacity = settings.ghostHudOpacity
-        if ignoresMouseEvents { hovering = false }
+        if ignoresMouseEvents {
+            hovering = false
+            cancelDrag()
+        }
         updateOpacity()
+    }
+
+    func cancelDrag(notify: Bool = true) {
+        guard dragStart != nil || isDraggingTimer || globalMouseUpMonitor != nil else { return }
+        let wasDragging = isDraggingTimer
+        dragStart = nil
+        isDraggingTimer = false
+        removeGlobalMouseUpMonitor()
+        if notify && wasDragging {
+            onDragCancelled?()
+        }
+    }
+
+    private func installGlobalMouseUpMonitor() {
+        removeGlobalMouseUpMonitor()
+        globalMouseUpMonitor = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.finishDragIfNeeded()
+            }
+        }
+    }
+
+    private func removeGlobalMouseUpMonitor() {
+        if let monitor = globalMouseUpMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalMouseUpMonitor = nil
+        }
+    }
+
+    private func finishDragIfNeeded() {
+        guard dragStart != nil else { return }
+        let wasDragging = isDraggingTimer
+        dragStart = nil
+        isDraggingTimer = false
+        removeGlobalMouseUpMonitor()
+        if wasDragging {
+            onDragCommitted?(frame)
+        }
     }
 
     private func updateOpacity() {
@@ -227,7 +455,17 @@ private final class TimerPanel: NSPanel {
         case .leftMouseDown where dragArea.contains(event.locationInWindow.x):
             dragStart = (NSEvent.mouseLocation, frame.origin)
             isDraggingTimer = false
+            installGlobalMouseUpMonitor()
+        case .leftMouseDown:
+            if dragStart != nil {
+                cancelDrag()
+            }
+            super.sendEvent(event)
         case .leftMouseDragged where dragStart != nil:
+            guard (NSEvent.pressedMouseButtons & 1) != 0 else {
+                finishDragIfNeeded()
+                return
+            }
             guard let start = dragStart else { return }
             let mouse = NSEvent.mouseLocation
             let dx = mouse.x - start.mouse.x, dy = mouse.y - start.mouse.y
@@ -235,12 +473,7 @@ private final class TimerPanel: NSPanel {
             isDraggingTimer = true
             setFrameOrigin(NSPoint(x: (start.origin.x + dx).rounded(), y: (start.origin.y + dy).rounded()))
         case .leftMouseUp where dragStart != nil:
-            if isDraggingTimer, let screen {
-                setFrameOrigin(screen.timerBounds.clampedOrigin(for: frame))
-                onPositionCommitted?(frame)
-            }
-            dragStart = nil
-            isDraggingTimer = false
+            finishDragIfNeeded()
         default:
             super.sendEvent(event)
         }

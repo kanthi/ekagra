@@ -42,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.floatingTimer.sync()
         }
         model.onFloatingTimerChange = { [weak self] in self?.floatingTimer.sync() }
+        model.onResetSettings = { [weak self] in self?.floatingTimer.resetPlacements() }
         floatingTimer.sync()
         model.onShortcutsChange = { [weak self] in self?.applyShortcuts() }
         applyShortcuts()
