@@ -179,6 +179,7 @@ extension EkagraSettings {
         s.syncMethod = syncMethod
         s.shortcuts = shortcuts
         s.menuBarDisplay = menuBarDisplay
+        s.dockIcon = dockIcon
         s.ghostHudEnabled = ghostHudEnabled
         s.ghostHudCompact = ghostHudCompact
         s.ghostHudOpacity = ghostHudOpacity

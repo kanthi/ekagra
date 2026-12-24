@@ -100,7 +100,7 @@ struct PanelView: View {
                 .padding(.vertical, 2)
                 .swellTier(yPosition: 0.50, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.55)
 
-                // Controls + Footer zone: almost invisible at rest, blooms to 100% when hovering controls
+                // Controls + Footer zone: dimmed at rest, blooms to 100% when hovering controls
                 VStack(spacing: 12) {
                     HStack(spacing: 8) {
                         Button {
@@ -185,7 +185,7 @@ struct PanelView: View {
                     .swellTier(yPosition: 0.92, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.35)
                 }
                 .compositingGroup()
-                .opacity(awake ? 1.0 : 0.14)
+                .opacity(awake ? 1.0 : 0.50)
                 .saturation(awake ? 1.0 : 0.30)
                 .contentShape(Rectangle())
                 .onHover { hoveringControls = $0 }

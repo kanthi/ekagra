@@ -56,21 +56,22 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Glass controls, menus, toolbars) by the linked SDK, so stamp the SDK the app was really built with.
 SDK="$(xcrun --sdk macosx --show-sdk-version)"
 vtool -set-build-version macos "$MIN_OS" "$SDK" -replace -output "$APP/Contents/MacOS/Ekagra" "$BIN"
-# App icon. Resources/AppIcon.icon is the Icon Composer file (Liquid Glass layers with default, dark, clear
-# and tinted appearances; regenerate with ../design/tools/make_icon_composer.py). actool (Xcode 26+) compiles
-# it into Assets.car, which also carries the flat 16-1024 px images macOS 14-15 show, plus AppIcon.icns.
-# An older actool can't read .icon files, so the flat Resources/AppIcon.icns is used instead.
+# App icon. Resources/Relay.icon is the Icon Composer file (Liquid Glass layers with default, dark, clear
+# and tinted appearances; regenerate with ../design/tools/make_relay_icons.sh). actool (Xcode 26+) compiles
+# it into Assets.car, which also carries the flat 16-1024 px images macOS 14-15 show, plus Relay.icns.
+# An older actool can't read .icon files, so the flat Resources/Relay.icns is used instead.
 ICON_NAME=""
 # actool resolves relative paths against another folder, so pass absolute ones.
-if xcrun actool "$PWD/Resources/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" --platform macosx \
-     --minimum-deployment-target "$MIN_OS" --app-icon AppIcon --output-partial-info-plist "$PWD/build/AppIcon-partial.plist" \
+if xcrun actool "$PWD/Resources/Relay.icon" --compile "$PWD/$APP/Contents/Resources" --platform macosx \
+     --minimum-deployment-target "$MIN_OS" --app-icon Relay --output-partial-info-plist "$PWD/build/AppIcon-partial.plist" \
      --errors --warnings >build/actool.log 2>&1 && [ -f "$APP/Contents/Resources/Assets.car" ]; then
-  ICON_NAME="<key>CFBundleIconName</key><string>AppIcon</string>"
+  ICON_NAME="<key>CFBundleIconName</key><string>Relay</string>"
 else
-  echo "actool could not compile Resources/AppIcon.icon (needs Xcode 26+; see build/actool.log). Using the flat AppIcon.icns."
+  echo "actool could not compile Resources/Relay.icon (needs Xcode 26+; see build/actool.log). Using the flat Relay.icns."
   rm -f "$APP/Contents/Resources/Assets.car"
-  cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+  cp Resources/Relay.icns "$APP/Contents/Resources/Relay.icns"
 fi
+cp -R Sources/Ekagra/DockIcons "$APP/Contents/Resources/"
 cp Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/PrivacyInfo.xcprivacy"
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
@@ -82,7 +83,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleName</key><string>Ekagra</string>
 <key>CFBundleDisplayName</key><string>Ekagra</string>
 <key>CFBundleExecutable</key><string>Ekagra</string>
-<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleIconFile</key><string>Relay</string>
 $ICON_NAME
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g fill="#fff">
+    <g opacity=".65">
+      <circle cx="142" cy="143" r="30"/><circle cx="882" cy="143" r="30"/>
+      <rect x="114" y="776" width="166" height="112" rx="53"/>
+      <rect x="744" y="776" width="166" height="112" rx="53"/>
+    </g>
+    <rect x="338" y="753" width="348" height="157" rx="76"/>
+    <g fill="none" stroke="#fff">
+      <rect x="86" y="255" width="852" height="440" rx="139" stroke-width="24" opacity=".65"/>
+      <path d="M261 90H770 M261 143H770 M261 196H770" stroke-width="25" stroke-dasharray="1 41" stroke-linecap="round" opacity=".65"/>
+      <path d="M290 384h.1 M326 348h.1 M362 348h.1 M398 348h.1 M434 348h.1 M470 384h.1
+        M470 420h.1 M434 456h.1 M398 492h.1 M362 528h.1 M326 564h.1 M290 600h.1
+        M326 600h.1 M362 600h.1 M398 600h.1 M434 600h.1 M470 600h.1
+        M554 348h.1 M590 348h.1 M626 348h.1 M662 348h.1 M698 348h.1 M734 348h.1
+        M554 384h.1 M554 420h.1 M554 456h.1 M590 456h.1 M626 456h.1 M662 456h.1 M698 456h.1
+        M734 492h.1 M734 528h.1 M734 564h.1 M698 600h.1 M662 600h.1 M626 600h.1 M590 600h.1 M554 564h.1"
+        stroke-width="32" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

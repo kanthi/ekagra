@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ekagra · Icon studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#20212a;font:15px -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:1160px;margin:auto;padding:32px 4%}header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header{border-bottom:1px solid #ddd;padding-bottom:18px}h1{font-size:26px;letter-spacing:-1px;margin:0}small{font-size:12px;letter-spacing:2px;font-weight:600;color:#70747c}article{display:grid;grid-template-columns:repeat(4,1fr);gap:32px 3%;margin:30px 0}section{text-align:center}i{display:block;aspect-ratio:1;background-repeat:no-repeat;background-size:contain;margin:auto;width:90%}h2{font-size:19px;letter-spacing:-.4px;margin:12px 0 4px}span{color:#70747c;font-size:14px}footer{border-top:1px solid #ddd;padding-top:20px}label,div{display:flex;align-items:center;gap:14px}input{accent-color:#f65c32}output{width:48px;font-variant-numeric:tabular-nums}div{justify-content:space-evenly;min-height:90px;gap:0;margin:14px auto 0;background:#fafafa;border:1px solid #eee;border-radius:24px}div i{width:min(var(--size,48px),10%);mix-blend-mode:multiply}@media(max-width:670px){article{grid-template-columns:1fr 1fr}div{position:sticky;bottom:0}span{font-size:12px}}
+</style>
+<main><header><h1>Ekagra</h1><small>APP ICON STUDIES &nbsp; / &nbsp; macOS</small></header><article></article><footer><small>DOCK PREVIEW</small><label>Size <input type="range" min="16" max="80" value="48"><output>48 px</output></label></footer><div></div></main>
+<script>
+const items=[['Dial','Current icon','../../../apple/Resources/AppIcon-1024.png'],['Orbit','First concept','../orbit/orbit.png'],['Ember','Molten hourglass',270,262],['Pomodoro','Enamel kitchen timer',766,262],['Still','Folded paper crane',1264,262],['Relay','Dot-matrix timer',270,762],['Sentry','Headphone owl',766,762],['Solstice','Layered paper landscape',1264,762]]
+for(let [name,sub,x,y] of items){
+let a=document.createElement('section'),i=document.createElement('i')
+i.title=name
+if(y){let d=490;i.style.backgroundImage='url(concepts.png)';i.style.backgroundSize=153600/d+'% auto';i.style.backgroundPosition=(x-d/2)*100/(1536-d)+'% '+(y-d/2)*100/(1024-d)+'%'}
+else i.style.backgroundImage='url('+x+')'
+a.append(i);a.insertAdjacentHTML('beforeend','<h2>'+name+'</h2><span>'+sub+'</span>');document.querySelector('article').append(a);document.querySelector('div').append(i.cloneNode())
+}
+document.querySelector('input').oninput=e=>{document.documentElement.style.setProperty('--size',e.target.value+'px');document.querySelector('output').value=e.target.value+' px'}
+</script>

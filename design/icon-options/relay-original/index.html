@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ekagra — Relay Original</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px -apple-system,BlinkMacSystemFont,sans-serif;color:#202124}
+main{max-width:1050px;padding:24px 5% 30px;margin:auto}
+header,footer,label,aside,nav,.pair{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding-bottom:18px;border-bottom:1px solid #ddd}
+h1{font-size:34px;letter-spacing:-1.4px;margin:6px 0 0;font-weight:640}
+small{font:600 12px ui-monospace,monospace;letter-spacing:1.5px;color:#646569}
+aside{font-size:14px;font-weight:500}
+article{display:grid;grid-template-columns:repeat(4,1fr);gap:30px 2%;margin:28px 0}
+button{font:inherit;color:inherit;background:none;cursor:pointer;border:0;padding:0;border-radius:12px}
+i{display:block;aspect-ratio:1;margin:auto;width:91%;background-repeat:no-repeat;mix-blend-mode:multiply;transition:transform .2s}
+button:hover i{transform:translateY(-3px)}
+aside i{width:68px}
+b{display:block;font-size:20px;letter-spacing:-.5px;margin:10px 0 4px}
+span{color:#67696c;font-size:14px}
+footer{border-top:1px solid #ddd;padding:15px 0}
+input{accent-color:#ed641a;width:120px}
+output{width:46px;font-variant-numeric:tabular-nums}
+nav{justify-content:space-evenly;gap:0;padding:14px 0;border-radius:22px;background:#f4f4f5}
+nav i{width:var(--size,48px)}
+nav i:first-child{margin-right:2%;position:relative}
+nav i:first-child:after{content:'';position:absolute;right:calc(-14% - 10px);height:100%;border-right:1px solid #ccc}
+dialog{border:0;border-radius:22px;max-width:96vw;padding:22px}
+dialog::backdrop{background:#1316229c;backdrop-filter:blur(6px)}
+.pair{margin:18px 0 4px;gap:3vw;text-align:center}
+.pair i{width:min(36vw,460px,65vh)}
+dialog button{color:#ad4612;padding:6px 12px;background:#fdf2e9}
+@media(max-width:680px){article{grid-template-columns:1fr 1fr}main{padding:16px 3%}aside{flex-direction:column-reverse;gap:3px;font-size:12px}aside i{width:50px}span{font-size:12px}h1{font-size:24px}small{font-size:10px}footer,label{gap:6px}input{width:90px}nav i:first-child:after{right:-19%}}
+</style>
+<main>
+<header><div><small>EKAGRA &nbsp; / &nbsp; APP ICON</small><h1>Relay Original</h1></div><span>Choose a finish to compare</span></header>
+<article aria-label="Select a finish to compare with the original"></article>
+<footer><small>DOCK PREVIEW</small><label>Size <input type="range" min="16" max="80" value="48"><output></output></label></footer>
+<nav aria-label="Original followed by seven finishes"></nav>
+</main>
+<dialog><header><small>RELAY &nbsp; / &nbsp; COMPARISON</small><button onclick="this.closest('dialog').close()">Close</button></header><div class="pair"></div></dialog>
+<script>
+const data=[
+ ['Original Relay','Matte graphite',270,762],
+ ['Crystal','Clear optical glass',668,220],
+ ['Studio','Brushed titanium',1109,220],
+ ['Porcelain','Ivory ceramic',1549,220],
+ ['Carbon','Woven carbon fiber',230,662],
+ ['Signal','Anodized orange',668,662],
+ ['Ghost','Translucent ice blue',1109,662],
+ ['Hi-Fi','Walnut and brass',1549,662]
+]
+const $=s=>document.querySelector(s)
+function icon(n){
+ const [name,,x,y]=data[n],i=document.createElement('i')
+ const [w,h,d,src]=n?[1774,887,420,'materials.png']:[1536,1024,490,'../studies/concepts.png']
+ i.title=name
+ i.style.backgroundImage='url('+src+')'
+ i.style.backgroundSize=w*100/d+'% auto'
+ i.style.backgroundPosition=(x-d/2)*100/(w-d)+'% '+(y-d/2)*100/(h-d)+'%'
+ return i
+}
+function card(n,compare){
+ const [name,detail]=data[n], el=document.createElement(compare?'div':'button')
+ el.append(icon(n))
+ el.insertAdjacentHTML('beforeend','<b>'+name+'</b>')
+ if(!compare){
+  el.insertAdjacentHTML('beforeend','<span>'+detail+'</span>')
+  el.title='Compare '+(n?name:'Crystal')+' with original Relay'
+  el.onclick=()=>{$('.pair').replaceChildren(card(0,true),card(n||1,true));$('dialog').showModal()}
+ }
+ return el
+}
+
+data.forEach((_,n)=>{$('article').append(card(n,false));$('nav').append(icon(n))})
+function size(){
+ const slider=$('input')
+ slider.max=Math.min(80,Math.floor($('nav').clientWidth/9))
+ $('nav').style.setProperty('--size',slider.value+'px')
+ $('output').value=slider.value+' px'
+}
+$('input').oninput=window.onresize=size
+size()
+</script>
+</html>

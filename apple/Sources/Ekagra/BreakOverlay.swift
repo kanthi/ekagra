@@ -253,7 +253,7 @@ struct BreakView: View {
 
             controls
                 .compositingGroup()
-                .opacity(awake ? 1.0 : 0.16)
+                .opacity(awake ? 1.0 : 0.50)
                 .saturation(awake ? 1.0 : 0.35)
                 .swellTier(yPosition: 0.84, progress: progress, palette: pal, lightMode: !t.dark, stretchWeight: 0.72)
 

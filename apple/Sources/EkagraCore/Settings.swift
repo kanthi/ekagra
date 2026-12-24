@@ -13,6 +13,11 @@ public enum MenuBarDisplay: String, Codable, CaseIterable, Sendable {
     case timeOnly
 }
 
+/// Dock overrides are local to this Mac. Relay uses the native bundle icon.
+public enum DockIcon: String, Codable, CaseIterable, Sendable {
+    case relay, crystal, studio, porcelain, carbon, signal, ghost, walnut
+}
+
 /// The single unified Ekagra theme (Aura Prism Bento Liquid Glass).
 public enum ThemeID: String, Codable, CaseIterable, Sendable {
     case aura
@@ -129,6 +134,7 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
     public var ghostHudOpacity = 0.85
     public var ghostHudClickThrough = false
     public var menuBarDisplay: MenuBarDisplay = .glyphAndTime
+    public var dockIcon: DockIcon = .relay
     /// How this Mac syncs. Never taken from another Mac's settings.
     public var syncMethod: SyncMethod = .off
 
@@ -225,6 +231,7 @@ public struct EkagraSettings: Codable, Equatable, Sendable {
         ghostHudOpacity = (try? c.decodeIfPresent(Double.self, forKey: .ghostHudOpacity)) ?? d.ghostHudOpacity
         ghostHudClickThrough = (try? c.decodeIfPresent(Bool.self, forKey: .ghostHudClickThrough)) ?? d.ghostHudClickThrough
         menuBarDisplay = try c.decodeIfPresent(MenuBarDisplay.self, forKey: .menuBarDisplay) ?? d.menuBarDisplay
+        dockIcon = (try? c.decodeIfPresent(DockIcon.self, forKey: .dockIcon)) ?? d.dockIcon
         if let m = try? c.decodeIfPresent(SyncMethod.self, forKey: .syncMethod) {
             syncMethod = m
         } else {

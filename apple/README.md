@@ -11,8 +11,8 @@ Product spec: [../docs/product.md](../docs/product.md). Release and permissions:
 | `Sources/EkagraCore/` | Timer engine (including Overtime/Flowtime), settings (`TimerFont`), history maths (dot-matrix scaling, peak hour, streaks). No UI; covered by tests. |
 | `Sources/Ekagra/` | The app: B1 Bold Pie Dial menu-bar glyph, Direction B1 glass panel & full-screen break with Swell Wave, right-click menu, heads-up card, 1A OLED Dot-Matrix Settings & History, SmartAwareness (call/idle), offline synthesized chimes, AppIntents Shortcuts, SwiftData store, notifications. |
 | `Tests/EkagraCoreTests/` | Engine and sync-format tests (`swift test`). `SharedFixtureTests` reads `../shared/fixtures/`. |
-| `Resources/AppIcon.icon` | App icon as an Icon Composer file: Liquid Glass layers with default, dark, clear and tinted appearances. `bundle.sh` compiles it with `actool`. See [App icon](#app-icon). |
-| `Resources/AppIcon.icns` | Flat fallback icon for toolchains older than Xcode 26, made by `../design/tools/make_appicon.sh`. |
+| `Resources/Relay.icon` | Relay Original in Icon Composer with default, dark, clear and tinted appearances. `bundle.sh` compiles it with `actool`. See [App icon](#app-icon). |
+| `Resources/Relay.icns` | Multi-resolution fallback for older toolchains. |
 | `Resources/*.entitlements`, `Resources/PrivacyInfo.xcprivacy` | Sandbox entitlements (local and distribution) and the privacy manifest. |
 | `scripts/bundle.sh` | Builds `build/Ekagra.app`: Apple silicon (`arm64`) by default (pass `UNIVERSAL=1` for universal `arm64 + x86_64`), sandboxed, Hardened Runtime, ad-hoc signed (or Developer ID with `SIGN_IDENTITY`). Builds only; never launches. |
 | `scripts/notarize.sh` | Notarizes and staples a Developer ID build. |
@@ -62,21 +62,17 @@ These are for the VM scripts, and work only when the app is launched with `EKAGR
 
 ## App icon
 
-`Resources/AppIcon.icon` is an Icon Composer document written by a script, not by hand. It is the glass dial in four groups (back to front: Haze, Dial, Arc, Knob) over a gradient fill. Each layer is a flat SVG, or a PNG for the soft haze, on a 1024 px square canvas with no mask. The system adds the rounded-rect mask, the specular highlights, translucency and shadows. Dark overrides and tinted (mono) overrides live in `icon.json`; the system derives the clear and tinted renditions from the mono settings.
+Relay Original is the bundled icon. Settings → Appearance → Dock icon changes the running app’s icon while Settings or History is open. The choice stays on this Mac. Selecting Relay Original clears the override so macOS can apply the system appearance. Finder always uses the bundle icon.
 
-To regenerate the icon and its previews (from the repo root, needs Pillow and Xcode 26+):
+The bundle script compiles `Resources/Relay.icon` with `actool`. The default and dark appearances use the graphite artwork. A dedicated monochrome SVG supplies the clear and tinted appearances. Older toolchains use `Resources/Relay.icns`. Settings offers the eight Relay finishes. The original Glass Dial artwork remains in `Resources/AppIcon.icon`, and saved Glass Dial selections fall back to Relay Original.
+
+To regenerate the resources from the approved artwork, run this from the repository root with Xcode 26 or newer.
 
 ```bash
-python3 design/tools/make_icon_composer.py --render
+bash design/tools/make_relay_icons.sh
 ```
 
-- This rewrites `Resources/AppIcon.icon`.
-- `--render` uses Apple's `ictool`, inside Icon Composer.app, to draw every appearance into `design/icons/appicon-appearances.png`. It also draws the alternative directions in `design/icon-options/*.icon` into `design/icon-options/options-sheet.png`.
-- To fine-tune by hand, open the `.icon` in Icon Composer (Xcode → Open Developer Tool), but the script will overwrite manual edits; port them back into the script.
-- `bundle.sh` runs `actool` on the `.icon`. That writes `Assets.car` (the Liquid Glass icon for macOS 26+, plus flat 16–1024 px images for macOS 14–15) and `AppIcon.icns`, and sets `CFBundleIconName`. If `actool` can't read `.icon` files (Xcode before 26), it copies the flat `Resources/AppIcon.icns` instead.
-- To check a build without launching it: `assetutil --info build/Ekagra.app/Contents/Resources/Assets.car` should list `IconImageStack` for `NSAppearanceNameAqua`, `NSAppearanceNameDarkAqua` and `ISAppearanceTintable`.
-
-To ship one of the options instead, copy its `design/icon-options/<name>.icon` over `Resources/AppIcon.icon` (or move it into `appicon()` in the script).
+The script exports the 1024 px artwork, the multi-resolution fallback, six previews in `apple/build/relay/` and nine 256 px images in `apple/Sources/Ekagra/DockIcons/`. SwiftPM and the signed app both include the Dock images.
 
 ## Sync
 

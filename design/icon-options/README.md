@@ -1,6 +1,6 @@
 # App icon versions
 
-**Shipping: the glass dial** (chosen 2026-11-24). Its Icon Composer file is `apple/Resources/AppIcon.icon`. The appearances are rendered in `design/icons/appicon-appearances.png`.
+**Shipping icon** is Relay Original in `apple/Resources/Relay.icon`. The finish studies live in `relay-original/`. See [App icon](../../apple/README.md#app-icon) for regeneration instructions. The glass dial and the historical studies below remain available.
 
 Everything else is kept for the future, not shipped.
 
@@ -11,4 +11,4 @@ Everything else is kept for the future, not shipped.
 | `design/icons/frost-*.svg`, `instrument-*.svg` | Earlier studies: Soft Frost and Instrument (dropped 2026-11-21). |
 | `icon/AppIcon.*`, `icon/variants/` | The first icons: classic and skeuo sets in light, dark and glass. |
 
-To regenerate the `.icon` files and the sheets, run `python3 design/tools/make_icon_composer.py --render`. To ship an option, copy its `.icon` over `apple/Resources/AppIcon.icon`, or move it into `appicon()` in that script so a regenerate keeps it. See the "App icon" section in `apple/README.md`.
+To regenerate the `.icon` files and the sheets, run `python3 design/tools/make_icon_composer.py --render`. The earlier glass dial generator leaves Relay untouched.

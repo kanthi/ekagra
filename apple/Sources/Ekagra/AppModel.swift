@@ -425,6 +425,7 @@ final class AppModel: ObservableObject {
         let s = settings.clamped()
         if s != settings { settings = s; return }
         guard s != old else { return }
+        if s.dockIcon != old.dockIcon { s.dockIcon.apply() }
         engine.apply(s)
         if s.appearance != old.appearance || s.timerFont != old.timerFont {
             LookStore.shared.update(from: s)
@@ -445,6 +446,7 @@ final class AppModel: ObservableObject {
         }
         if s.idlePauseMinutes == 0 && pausedForIdle { pausedForIdle = false }
         var edited = s; edited.syncMethod = old.syncMethod
+        edited.dockIcon = old.dockIcon
         if edited != old, !applyingSynced { sync.settingsEdited() }
         settingsWrite?.cancel()
         let write = DispatchWorkItem { [weak self] in

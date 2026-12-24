@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="apple/Resources/AppIcon-1024.png" width="104" alt="Ekagra Dark Obsidian Liquid Glass app icon">
+  <img src="apple/Resources/Relay-1024.png" width="104" alt="Ekagra Relay Original app icon">
 </p>
 
 <h1 align="center">Ekagra</h1>

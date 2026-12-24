@@ -103,7 +103,10 @@ final class WindowManager {
 
     private func present(_ w: NSWindow) {
         applyAppearance()
-        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+            model.settings.dockIcon.apply()
+        }
         NSApp.activate(ignoringOtherApps: true)
         w.makeKeyAndOrderFront(nil)
         releaseOnClose(w)
@@ -208,6 +211,9 @@ struct SettingsView: View {
                                 .pickerStyle(.menu)
                                 .fixedSize()
                             }
+                        }
+                        WellRow {
+                            DockIconPicker(selection: $model.settings.dockIcon)
                         }
                     }
 
@@ -369,7 +375,7 @@ struct SettingsView: View {
             Button("Reset Settings", role: .destructive) { model.resetSettings() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Intervals, break behavior, and shortcuts will return to their defaults. Your focus history and sync folder are kept.")
+            Text("Intervals, break behavior, the Dock icon, and shortcuts will return to their defaults. Your focus history and sync folder are kept.")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .themeCard(glow: t.focus, radius: 28, glowY: 0.3, shadow: false, activeBlur: false)
